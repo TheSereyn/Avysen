@@ -1,0 +1,334 @@
+# Avysen architecture
+
+This is the technical design of the Avysen MVP. Product scope and the core workflows are in [product.md](product.md). Decisions that change this design are recorded in [decisions/](decisions/), and this document is updated to match.
+
+## Overview
+
+Avysen is a single-user desktop app for Linux and Windows. It runs as two processes:
+
+- An **Electron shell** (TypeScript) that owns windows, the tray, notifications and other native integration. It has no application logic and never touches the database.
+- A **.NET 10 host** (C#) that owns all data, logic and background services. It serves the UI as Blazor in Interactive Server render mode, over a loopback-only Kestrel endpoint, to the Electron window.
+
+All data lives in one SQLite database and an attachments folder in the app's data directory. JavaScript in the UI is limited to the document editor and small, named interop islands.
+
+Closing the window only hides it. The host, its background services and the tray keep running until the user chooses Quit.
+
+## Stack
+
+| Concern | Choice |
+| --- | --- |
+| Language and runtime | C# 14 on .NET 10 LTS (upgrade to .NET 12 LTS after its release) |
+| UI | Blazor, Interactive Server render mode, hosted by ASP.NET Core in the .NET host |
+| Desktop shell | Electron with TypeScript; packaged with electron-builder |
+| Database | SQLite (WAL mode) through EF Core with code-first migrations; FTS5 for search |
+| Document editor | Tiptap (MIT core, on ProseMirror), bundled with esbuild |
+| Local AI | llama.cpp's llama-server as a child process; Microsoft Agent Framework on Microsoft.Extensions.AI |
+| Tests | TUnit on Microsoft.Testing.Platform; bUnit for components; Playwright for end-to-end |
+| Logging | Microsoft.Extensions.Logging with a small file provider written for Avysen |
+| Packaging | Flatpak (primary), Windows per-user installers for x64 and arm64, AppImage (best effort) |
+| Development | VS Code Dev Containers; GitHub Actions CI |
+| Licence | Apache 2.0 |
+
+Prefer .NET built-ins over third-party libraries (see [Built-ins](#net-built-ins)). Every new third-party dependency, .NET or JavaScript, needs a decision record.
+
+## Processes and communication
+
+```
+Electron shell (TypeScript)                 .NET host (C#)
+  splash, windows, tray, notifications  ◄──► ASP.NET Core + Kestrel on 127.0.0.1:<random>
+  single instance, global shortcut           Blazor Interactive Server UI
+  start on login, external links             application services, EF Core + SQLite
+        │                                     hosted background services
+        └─ control channel: newline-delimited JSON over the child's stdin/stdout
+```
+
+**Control channel.** A small, fixed set of messages, such as ready (with port), show window, notify, open record and quit. Adding a message type is a deliberate change, not a convenience.
+
+**Start-up**
+
+1. Electron starts and shows a local splash window (target under 0.5 s).
+2. Electron starts the host with a one-time launch secret.
+3. The host opens the database, takes a backup and runs migrations if any are pending, starts Kestrel on a random loopback port and reports the port on the control channel.
+4. Electron loads the app URL with the launch secret. The host exchanges it once for a session cookie and redirects.
+5. The splash closes once the first page has rendered.
+
+If the host crashes, Electron shows an error window with Restart and Open logs, and keeps the tray icon.
+
+**Sleep and resume.** Electron's power events call Blazor's circuit pause before suspend and resume afterwards. Component and service state that must survive uses `[PersistentState]`. The template's `ReconnectModal` is the fallback UI. After resume, the host recalculates timers and delivers missed reminders.
+
+## Repository layout and dependency rules
+
+| Path | Contents | May reference |
+| --- | --- | --- |
+| `src/Avysen.Core` | Domain records and rules, application services (use cases), task filter model, recurrence rules, time module | nothing |
+| `src/Avysen.Data` | EF Core DbContext, migrations, FTS5 search, attachment store, backup and restore, export | Core |
+| `src/Avysen.UI` | Razor class library: layout, pages, components, interop wrappers, styles | Core |
+| `src/Avysen.Host` | ASP.NET Core composition root, hosted services, control channel, session security, AI runtime supervision | Core, Data, UI |
+| `shell/` | Electron main process, preload, splash, tray, packaging configuration (TypeScript) | none |
+| `editor/` | Tiptap editor island and other UI interop modules (TypeScript), built with esbuild into Avysen.UI's static web assets | none |
+| `tests/` | Core, Data, UI component and end-to-end test projects | as needed |
+| `packaging/` | Flatpak manifest and Windows installer settings | none |
+| `docs/` | Product scope, architecture, decision records | none |
+
+- Core references nothing else in the solution. UI never references Data. These rules are enforced by project references and an architecture test, not by convention alone.
+- Code is organised by feature (Tasks, Projects, Pages, Calendar, Capture, Search, Backup, AI), not by technical layer. A feature is built top to bottom in its own folder in Core, Data and UI.
+- Folders and projects are created when they are first needed, not as empty scaffolding.
+
+## JavaScript islands
+
+C# is the default for everything. JavaScript or TypeScript is allowed only in these places:
+
+1. **The Electron shell** (`shell/`).
+2. **The document editor island** (`editor/`): Tiptap and the Avysen extensions for it.
+3. **Small interop helpers** that the browser requires and Blazor cannot do, such as drag and drop for boards, calendars and dashboards, focus management or clipboard access. They live in `editor/` (or a sibling TypeScript folder), are written in TypeScript and are kept small.
+
+Rules:
+
+- No JavaScript UI frameworks, component libraries, grid, calendar or charting libraries. Views are Razor and CSS.
+- Islands contain no application logic and never talk to the database or the host's HTTP surface. They call into .NET through Blazor JS interop, and .NET owns every state change.
+- All TypeScript is bundled with esbuild into files served by the app. No CDN, no runtime downloads, no inline scripts (the Content Security Policy forbids them).
+- npm dependencies are pinned in a lockfile, limited to what is used, and each one needs a decision record.
+
+## Domain model
+
+| Record | Purpose | Key rules |
+| --- | --- | --- |
+| Capture | Raw input waiting to be processed | Text and optional link. States: new, processed, discarded. Records which records processing produced. |
+| Area | Ongoing responsibility | Optional parent Area, no cycles. Never completes; can be archived. |
+| Project | Finite outcome | Optional Area. Status: planned, active, on hold, completed, cancelled. Optional target date. |
+| Container | Optional level inside a project, typed Group or Objective | Belongs to one project, optional parent container. At most two container levels, in either order. Name, type, order, optional target date. Progress derived from the tasks beneath it. The type is a label only in the MVP. Stored in its own self-referencing table, separate from tasks. |
+| Task (`WorkTask` in code) | A single action | Optional project (directly or in any of its containers), or an Area, or neither. Status: to do, in progress, waiting, done, cancelled. Priority, due date, optional due time, repeat rule. |
+| Subtask | Smaller step under a task | A task with a parent task; one level only. A parent cannot be completed while subtasks are open unless the user confirms completing them all. |
+| Page | A document or a dashboard | One tree of pages (parent optional). Optional context: the Area or Project it is about. Kind: document or dashboard. Document type label. |
+| Event | Appointment in time | Timed (start, end, time zone) or all-day (dates). Optional repeat rule. Optional links to tasks, projects and pages. |
+| Work block | Time set aside for a task | Belongs to one task. Timed only. Moving it never changes the task's due date. |
+| Tag | Lightweight label | Many-to-many with tasks, projects and pages. |
+| Link | Relationship between two records | Source, target, kind (mention, embed, related). Mostly maintained automatically from page content. |
+
+The domain task type is named `WorkTask` to avoid clashing with `System.Threading.Tasks.Task`.
+
+**Ownership and lifecycle**
+
+- Every record has at most one owner (Area, Project, Container, parent Page or parent Task). Links never imply ownership.
+- Pages belong to one shared library. A page's context decides which project or area lists it and what "this project" means for its embeds. Completing or archiving a project never archives or deletes its pages.
+- Moving a task moves its subtasks. Moving a container moves everything beneath it; a move that would create more than two container levels is refused. Deleting a container asks whether to move its contents up a level or delete them. A task moved into a project takes the project's Area.
+- Archive is a reversible visibility flag, separate from status. Delete moves to trash; trash empties after 30 days or on request.
+- Removing an embed or a link never deletes the target record.
+
+**Common fields on every record:** ID (UUID v7, generated locally), created and updated times, revision number, archived flag, deleted time.
+
+## Data and persistence
+
+- SQLite in WAL mode through EF Core. Raw parameterised SQL only for FTS5 and measured hot paths.
+- A new DbContext per operation through `IDbContextFactory`. Never hold a DbContext for the life of a Blazor circuit or component.
+- Every write is one short transaction. A command that touches several records (for example processing a capture into a task and a page) is a single transaction, and an injected failure part-way leaves nothing half-written.
+- Optimistic concurrency on the revision number. A conflicting edit shows a clear conflict; it never silently overwrites.
+- Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views.
+- Value objects such as repeat rules, reminder offsets, dashboard layouts and widget settings are EF Core complex types mapped to JSON columns.
+- Migrations run at start-up after an automatic backup. A failed migration restores that backup and reports the error. The app never wipes data to recover.
+- Every release must upgrade a database from every earlier released version, tested in CI.
+
+**Page content** is one JSON document per page in the editor's tree format, with a schema version. Node and mark types are Avysen's own, defined in C# and mirrored by the TypeScript schema. On save, the host extracts plain text (for search), outgoing links and embeds (for backlinks and the Link table) and attachment references. Saves are debounced (about 1 second after typing stops) and on blur; the UI shows Saved or Saving. Stored JSON is read strictly (`JsonSerializerOptions.Strict`, duplicate properties rejected).
+
+**Attachments** are copied into the data directory, named by content hash and recorded with their original name and type. Duplicates are stored once. Bytes are written and verified before the referencing record commits. A background job removes orphaned files.
+
+**Search** is an FTS5 index over titles, page text, task notes and capture text. It is derived data and can be rebuilt at any time.
+
+**Activity log** records task and project status changes, due date changes and moves, with timestamps, and marks AI-originated changes. There is no sync journal or event sourcing.
+
+**Settings** live in the database. Anything needed before the database opens, such as the data path and log level, goes in a small `appsettings.json`. Electron keeps its own window state.
+
+**Data directories**
+
+| Platform | Data directory |
+| --- | --- |
+| Linux (Flatpak) | `~/.var/app/com.thesereyn.Avysen/data/avysen` |
+| Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
+| Windows | `%LOCALAPPDATA%\Avysen` |
+
+## Time
+
+- Instants are stored in UTC and shown in the user's current time zone.
+- A timed event stores start and end as UTC instants plus the IANA time zone it was booked in. A 13:00 BST meeting is stored as 12:00 UTC with `Europe/London`.
+- Repeat rules keep their local time and zone, so a weekly 13:00 London meeting stays at 13:00 across daylight saving changes. Each occurrence is computed to UTC.
+- A task's optional due time is a UTC instant. All-day events and date-only due dates are plain dates with no zone, so "due Friday" stays Friday anywhere.
+- Types: `DateOnly`, `TimeOnly`, `DateTimeOffset`, `TimeZoneInfo` with IANA IDs, and `TimeProvider` (with `FakeTimeProvider` in tests). No date library.
+- One time module in Core owns daylight saving rules: a local time in a skipped hour moves forward; an ambiguous one takes the earlier offset.
+- No logic reads the system clock directly. Time always comes from the injected `TimeProvider`.
+- "Today", "this week" and "overdue" are calendar boundaries in the user's zone, recalculated at midnight and on resume.
+
+## Recurrence and reminders
+
+**Repeat rule:** daily, weekly (chosen weekdays) or monthly (day of month), every N periods, with an optional end date or count. A day that doesn't exist in a month (the 31st) moves to the last day of that month.
+
+**Repeating events:** occurrences are calculated when displayed, not stored. Editing one occurrence stores an override; deleting one stores a skip; "this and future" ends the series and starts a new one.
+
+**Repeating tasks:** completing the current task creates the next one, with the next scheduled date calculated from the previous due date, not the completion date. Only one open occurrence exists at a time.
+
+**Reminders:** tasks and events can have reminders at the time or a set offset before. The host's reminder scheduler fires them while the app runs, including with the window closed; Electron shows a native notification and clicking it opens the record. Notification actions: Open, Snooze 10 minutes, Mark done (tasks). A delivery log prevents duplicates. Reminders missed while the app was not running are shown together at the next start, never dropped. Settings state plainly that reminders need the app running and offer Start on login.
+
+## Document editor and live embeds
+
+| Concern | Owner |
+| --- | --- |
+| Text editing, selection, IME, paste, text undo | Tiptap |
+| Slash menu and Markdown shortcuts | Tiptap extensions written for Avysen |
+| Document schema, validation, saving | Defined in C#; the TypeScript schema mirrors it |
+| Live embeds (task list, single task) | Blazor components mounted into slots the editor reserves |
+| Creating, completing or editing tasks from a page | C# application services, the same as everywhere else |
+
+- The document stores only an embed node with its settings, such as `taskList { filter: thisProject, show: open }` or `taskRef { taskId }`. It never stores copies of tasks.
+- Tiptap renders a placeholder element for the node, and Blazor mounts a registered component into it using JavaScript root components. The embedded task list is the same Razor component used on dashboards.
+- Removing an embed removes only the node. "Create task here" creates a real task and inserts a reference in one step.
+- Text undo does not undo task changes. Ticking a task inside a page is a normal task command.
+- Pasted HTML is converted into the editor schema, which drops scripts and unknown markup.
+
+**Editor features:** paragraphs, three heading levels, bold, italic, strike, inline code, links; bulleted, numbered and checklist lists (a checklist item is page content, not a task); quote, code block, callout, divider; simple tables without merged cells; images and attachments by paste, drag or picker; internal links with `[[` or `@`; backlinks in the page footer; slash commands for every block and embed; Markdown shortcuts; page width (readable, wide, full).
+
+**Built-in document types:** Note, Reference, Meeting, Journal, Decision. A type is a label plus a starter template.
+
+## Views, filters and dashboards
+
+All lists, boards, embeds and dashboard widgets use one typed task filter written in C#, not a general query engine.
+
+- Fields: status, priority, due date (overdue, today, next 7 days, no date, a range), project, container (including those beneath it), area (with "include sub-areas"), tag, has open subtasks, archived.
+- Conditions combine with AND. Several values within one field mean any of them.
+- Sort by due date, priority, manual order, created or updated. Group by status, project, container, priority or due bucket.
+- "This project" and "this area" resolve from the page's or dashboard's context.
+- The filter is a C# record translated to an EF Core query, with tests that check exact results. Saved filters can be named and reused.
+
+**Built-in views:** Inbox, Today, Upcoming, Overdue, Waiting, All tasks; each project's list, board and outline; each area's overview; Archive; Trash.
+
+**Context home pages:** each Area and Project opens to a generated overview (open tasks, upcoming dates, pages, recent activity). The user can set one of their own pages as the home instead, and switch back.
+
+**Dashboards:** a page kind with a 12-column CSS grid. Widgets snap to size presets (small, medium, large, full width). Edit mode adds, removes, reorders (drag or keyboard) and resizes; normal mode is fully interactive. Widgets: task list, task board, agenda, project list, page list, counts and progress, text block. On narrow windows, widgets stack in reading order.
+
+**Calendar views** are Razor and CSS: day, week and agenda, month if time allows. Dragging a task onto the week view creates a work block; blocks and events can be moved and resized by dragging.
+
+## Background services
+
+| Service | Runs | Does |
+| --- | --- | --- |
+| Reminder scheduler | Continuously; wakes at the next due reminder | Fires notifications, records delivery, recalculates after edits and on resume |
+| Backup scheduler | Daily at a chosen time, and on start if overdue | Creates a backup and applies retention |
+| Day rollover | At midnight and on resume | Refreshes Today, Overdue and repeating items |
+| Housekeeping | Hourly | Empties old trash, removes orphaned attachments, optimises the search index |
+| AI runtime | On demand | Starts, supervises and idles out llama-server |
+
+All are `IHostedService` or `BackgroundService` implementations in the host, with time from `TimeProvider`.
+
+## AI
+
+- The AI layer uses Microsoft Agent Framework on Microsoft.Extensions.AI's `IChatClient`. llama-server is reached through its OpenAI-compatible Chat Completions endpoint. Other providers are added later through the same abstractions.
+- The host starts llama-server as a supervised child process, on loopback with a random key, when an AI feature is first used, and unloads the model after a period of idleness.
+- Bundled llama.cpp builds: CPU and Vulkan for x64, CPU for Windows arm64.
+- Models are small GGUF files, downloaded in the app or imported from a file, never bundled. The download screen shows the model's licence, which the user accepts. One default model is recommended and tested against the capture prompts.
+- AI never writes data. It returns typed proposals (create task, set project, add tag, link pages and so on), constrained by a JSON schema. Accepted proposals run through the same application services as manual actions and are marked in the activity log. The last accepted batch can be undone in one step.
+- Application commands are exposed to the AI layer as function tools that require approval, so later chat and agent features reuse the same commands, approvals and activity log.
+- Context comes from full-text search and the record's own fields. Background AI work runs only when the app is idle.
+- Agent Framework packages may still be prerelease: pin exact versions.
+
+## Backup, restore and export
+
+**Backup:** one zip per backup containing a consistent copy of the database (SQLite online backup API), every referenced attachment, and a manifest with app version, schema version, record counts and SHA-256 checksums. Runs daily, before every migration and before every restore, and on demand from the tray and Settings. Keeps the last 10 automatic backups by default (configurable); manual backups are never pruned automatically; old backups are pruned only after a new one is verified. The destination is a folder in the data directory, plus an optional second folder chosen through the file chooser. A missing attachment marks the backup incomplete and tells the user.
+
+**Restore:** check the manifest and checksums, restore into a staging folder, verify schema and references, take a backup of the current data, swap in and restart the host.
+
+**Markdown export:** a page, a project (its pages plus a task list) or the whole workspace, to a folder of Markdown files with attachments alongside. Live embeds export as labelled static snapshots. Internal links become relative links. Export is not a backup.
+
+## Security
+
+**Local host**
+
+- Kestrel listens on 127.0.0.1 only, on a random port. Never on another address.
+- A random launch secret is exchanged once for an HttpOnly, SameSite=Strict session cookie. Every request and the Blazor connection require it.
+- Host and Origin headers must match the loopback address and port. Requests without the cookie, or with a foreign Origin, are refused (tested).
+- Antiforgery on form posts. No CORS.
+
+**Electron**
+
+- Renderer sandboxed, context isolation on, Node integration off. A minimal preload exposes only the few functions the UI needs.
+- Navigation and new windows are locked to the app's origin. Other links open in the system browser.
+- Strict Content Security Policy: scripts and styles only from the app.
+
+**Content and data**
+
+- Pasted HTML is sanitised through the editor schema. Attachments are served with a safe content type, as downloads where needed, and never executed.
+- Logs contain no document content or personal data by default.
+- The database is not encrypted at rest in the MVP.
+- The repository contains synthetic data only. No real personal data, secrets or credentials, ever.
+
+## Packaging and platforms
+
+| Target | Package | Notes |
+| --- | --- | --- |
+| Linux (KDE Plasma, Wayland) | Flatpak, app ID `com.thesereyn.Avysen` | Electron base app runtime; .NET host self-contained in the bundle; native Wayland |
+| Other Linux | AppImage | Best effort |
+| Windows 10 and 11, x64 | Per-user NSIS installer | Self-contained `win-x64` host, matching Electron and llama.cpp builds |
+| Windows 10 and 11, arm64 | Per-user NSIS installer | Self-contained `win-arm64` host, matching Electron and llama.cpp builds |
+
+- The Windows app ID is also `com.thesereyn.Avysen`.
+- Flatpak permissions: Wayland with X11 fallback, GPU, IPC, the tray (StatusNotifierWatcher), notifications, network (model downloads only), and the background portal for start on login. No home directory access; files come through the file chooser portal.
+- `avysen --capture` opens quick capture directly, so a desktop shortcut can be bound to it where a global shortcut is unavailable.
+- Builds are reproducible: pinned .NET SDK in `global.json`, central package management with NuGet lock files, an npm lockfile, and Flatpak offline sources generated from the lock files.
+- Code signing and Windows auto-update come after the MVP. Until the project is public, builds are installed from GitHub Releases or CI artifacts.
+
+## .NET built-ins
+
+Use these before considering a library.
+
+| Need | Built-in |
+| --- | --- |
+| Survive sleep and resume | Blazor circuit pause and resume, `[PersistentState]` |
+| Reconnection UI | The template's `ReconnectModal` (CSP-friendly) |
+| Long lists | `Virtualize` |
+| Form validation | Blazor validation (`AddValidation`) |
+| Components inside the editor | Blazor JavaScript root components; `InvokeConstructorAsync`, `GetValueAsync`, `SetValueAsync` |
+| Soft delete and archive | EF Core named query filters |
+| Structured values in rows | EF Core complex types mapped to JSON |
+| Optional joins | `LeftJoin` |
+| Dates, times, zones, test clock | `DateOnly`, `TimeOnly`, `DateTimeOffset`, `TimeZoneInfo`, `TimeProvider`, `FakeTimeProvider`, `ISOWeek` |
+| Natural title sort | `CompareOptions.NumericOrdering` |
+| Backup archives and checksums | `System.IO.Compression` async ZIP APIs, `SHA256` |
+| Strict JSON | `JsonSerializerOptions.Strict` |
+| AI abstractions | Microsoft.Extensions.AI, Microsoft Agent Framework |
+| Test runner | `dotnet test` in Microsoft.Testing.Platform mode (set in `global.json`) |
+| SQL logging without personal data | EF Core's default redaction of inlined values |
+
+**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright, TUnit, bUnit, esbuild. Anything else needs a decision record.
+
+## Engineering conventions
+
+- Nullable reference types on, warnings as errors, file-scoped namespaces, central package versions with lock files.
+- C# 14 extension members and the `field` keyword where they simplify code.
+- Built-in dependency injection. Plain services with explicit use-case methods. No generic repository, mediator, command bus, CQRS or event sourcing.
+- Time from `TimeProvider`; IDs from one UUID v7 generator.
+- Logging through `ILogger`, written to rolling daily files with a size cap by the Avysen file provider.
+
+## Testing
+
+| Layer | Tool | Covers |
+| --- | --- | --- |
+| Domain and services | TUnit | Rules, state changes, recurrence, filters, date boundaries with a fake clock |
+| Data | TUnit with a temporary SQLite file per test | Migrations, transactions, concurrency conflicts, search, backup and restore round trips |
+| Components | bUnit | Razor component behaviour without a browser |
+| End to end, UI | Playwright for .NET against the host in Chromium | Core workflows, editor embeds, drag and drop, keyboard paths |
+| End to end, shell | Playwright's Electron support | Start-up, tray, close to tray, single instance, notifications, quick capture |
+| Release checks | Manual checklist | Flatpak on KDE Wayland, Windows installers, sleep and resume, upgrade from the previous version |
+
+Data tests use real SQLite, never an in-memory substitute. Test data is synthetic. There is no coverage percentage gate, but critical paths must be tested. These tests are required for the MVP:
+
+- Restore a backup into a clean data directory and compare every record and attachment hash.
+- Migrate a database from every released schema version.
+- Repeat rules across month ends, leap years and daylight saving changes in at least two time zones.
+- A task ticked inside a page shows as done on its board, in Today and on the agenda without a reload.
+- An injected failure in the middle of a multi-record command leaves nothing half-written.
+- Requests without the session cookie, or with a foreign Origin, are refused.
+
+**CI** (GitHub Actions): build, format check, and unit, data, component and browser tests on every pull request, on Linux x64, Windows x64 and Windows arm64 (or cross-built for arm64 and tested on a device where no runner is available). Packages are built on main and for release tags.
+
+## Development loop
+
+- Day to day, run `Avysen.Host` with `dotnet watch` and open it in a normal browser, using a development-only sign-in. This gives hot reload and browser developer tools.
+- Start Electron only when working on the shell, tray, notifications or packaging.
+- The VS Code Dev Container is the reference environment. The daily loop needs no GUI inside the container.

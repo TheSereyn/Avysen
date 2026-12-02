@@ -1,0 +1,16 @@
+# Decision records
+
+Short records of decisions that shape Avysen's design. Add one when a change affects the architecture, adds a third-party dependency (.NET or JavaScript), changes the data format or a security rule, or departs from [architecture.md](../architecture.md). Update architecture.md in the same pull request.
+
+- Copy [0000-template.md](0000-template.md) to the next number, with a short kebab-case title.
+- Keep records short. State the decision and its consequences, not the history of the discussion.
+- A record is never edited to change its decision. A new record supersedes it, and the old one's status is set to "Superseded by NNNN".
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-desktop-process-model.md) | Electron shell over a .NET host serving Blazor Interactive Server | Accepted |
+| [0002](0002-local-data-in-sqlite.md) | Local data in SQLite through EF Core | Accepted |
+| [0003](0003-javascript-islands.md) | C# by default; JavaScript only in named islands | Accepted |
+| [0004](0004-shared-page-library-and-project-levels.md) | Shared page library; projects with up to two container levels | Accepted |
+| [0005](0005-time-storage.md) | How dates, times and zones are stored | Accepted |
+| [0006](0006-local-ai-runtime.md) | Local AI through llama-server and Microsoft Agent Framework | Accepted |
