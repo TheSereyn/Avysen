@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Avysen.Core\Avysen.Core.csproj" />
+    <ProjectReference Include="..\Avysen.Data\Avysen.Data.csproj" />
+    <ProjectReference Include="..\Avysen.UI\Avysen.UI.csproj" />
+  </ItemGroup>
+
+</Project>

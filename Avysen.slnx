@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Avysen.Core/Avysen.Core.csproj" />
+    <Project Path="src/Avysen.Data/Avysen.Data.csproj" />
+    <Project Path="src/Avysen.Host/Avysen.Host.csproj" />
+    <Project Path="src/Avysen.UI/Avysen.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Avysen.Core.Tests/Avysen.Core.Tests.csproj" />
+  </Folder>
+</Solution>
