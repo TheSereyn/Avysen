@@ -79,9 +79,18 @@ internal sealed class RunningHost : IAsyncDisposable
     public static void DeleteDataDirectory(string dataDirectory)
     {
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(dataDirectory))
+
+        // On Windows a host process that has just exited can still hold the database open for a moment.
+        for (var attempt = 1; Directory.Exists(dataDirectory); attempt++)
         {
-            Directory.Delete(dataDirectory, recursive: true);
+            try
+            {
+                Directory.Delete(dataDirectory, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 50)
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 
