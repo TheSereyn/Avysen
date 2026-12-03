@@ -1,4 +1,5 @@
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
+using Avysen.Host;
 
-app.Run();
+var app = AvysenHost.Create(args);
+
+await app.RunAsync();

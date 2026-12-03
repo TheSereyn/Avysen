@@ -1,0 +1,28 @@
+@page "/"
+@inject TimeProvider TimeProvider
+@inject AppInfo AppInfo
+
+<PageTitle>Avysen</PageTitle>
+
+<h1>Avysen</h1>
+<p class="today">@TimeProvider.GetLocalNow().ToString("D")</p>
+
+<button type="button" class="about-toggle" aria-expanded="@(_showAbout ? "true" : "false")" @onclick="ToggleAbout">
+    About Avysen
+</button>
+
+@if (_showAbout)
+{
+    <dl class="about">
+        <dt>Version</dt>
+        <dd>@AppInfo.Version</dd>
+        <dt>Runtime</dt>
+        <dd>@AppInfo.Runtime</dd>
+    </dl>
+}
+
+@code {
+    private bool _showAbout;
+
+    private void ToggleAbout() => _showAbout = !_showAbout;
+}

@@ -1,0 +1,24 @@
+h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.75rem;
+}
+
+.today {
+    margin: 0 0 1.5rem;
+    color: var(--text-muted);
+}
+
+.about {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+    margin: 1rem 0 0;
+}
+
+.about dt {
+    color: var(--text-muted);
+}
+
+.about dd {
+    margin: 0;
+}

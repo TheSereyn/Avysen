@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <!-- The Razor components live in Avysen.UI, so the SDK cannot infer that the host
+         serves Blazor. This brings in the framework's _framework/blazor.web.js. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Avysen.Core\Avysen.Core.csproj" />
     <ProjectReference Include="..\Avysen.Data\Avysen.Data.csproj" />
