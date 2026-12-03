@@ -1,6 +1,6 @@
 # 0008: Instants are stored as UTC ticks
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-03
 - Issue: #10
 
