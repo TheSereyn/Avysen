@@ -13,10 +13,13 @@ internal sealed class HostProcess : IAsyncDisposable
     private readonly Process _process;
     private readonly StringBuilder _standardError = new();
 
-    private HostProcess(Process process, string launchSecret)
+    private readonly string _dataDirectory;
+
+    private HostProcess(Process process, string launchSecret, string dataDirectory)
     {
         _process = process;
         LaunchSecret = launchSecret;
+        _dataDirectory = dataDirectory;
         _process.ErrorDataReceived += (_, e) =>
         {
             lock (_standardError)
@@ -65,7 +68,11 @@ internal sealed class HostProcess : IAsyncDisposable
         var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         startInfo.Environment["Avysen__LaunchSecret"] = launchSecret;
 
-        return new HostProcess(Process.Start(startInfo)!, launchSecret);
+        // Never touch the real user data folder.
+        var dataDirectory = RunningHost.NewDataDirectory();
+        startInfo.Environment["Avysen__DataDirectory"] = dataDirectory;
+
+        return new HostProcess(Process.Start(startInfo)!, launchSecret, dataDirectory);
     }
 
     /// <summary>A client that has exchanged the launch secret for the session cookie.</summary>
@@ -129,5 +136,6 @@ internal sealed class HostProcess : IAsyncDisposable
         }
 
         _process.Dispose();
+        RunningHost.DeleteDataDirectory(_dataDirectory);
     }
 }
