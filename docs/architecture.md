@@ -44,6 +44,12 @@ Electron shell (TypeScript)                 .NET host (C#)
 
 **Control channel.** A small, fixed set of messages, such as ready (with port), show window, notify, open record and quit. Adding a message type is a deliberate change, not a convenience.
 
+- Each message is one line of UTF-8 JSON with a `type` property, such as `{"type":"ready","port":51234}` or `{"type":"quit"}`. Messages are read strictly: unknown properties and duplicate properties make a message invalid.
+- The shell turns the channel on by starting the host with `--Avysen:ControlChannel=true`. It is off for `dotnet run` and `dotnet watch`.
+- With the channel on, standard output carries only messages. Logging and anything else written to the console go to standard error.
+- The host ignores and logs messages of an unknown type and invalid lines, without logging their content. It stops when it receives `quit` or when the shell closes its standard input.
+- The message types are defined once on each side: `Avysen.Host/ControlChannel/ControlMessages.cs` in the host.
+
 **Start-up**
 
 1. Electron starts and shows a local splash window (target under 0.5 s).
