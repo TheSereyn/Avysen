@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Avysen.Host.Tests.ControlChannel;
@@ -11,9 +13,10 @@ internal sealed class HostProcess : IAsyncDisposable
     private readonly Process _process;
     private readonly StringBuilder _standardError = new();
 
-    private HostProcess(Process process)
+    private HostProcess(Process process, string launchSecret)
     {
         _process = process;
+        LaunchSecret = launchSecret;
         _process.ErrorDataReceived += (_, e) =>
         {
             lock (_standardError)
@@ -23,6 +26,9 @@ internal sealed class HostProcess : IAsyncDisposable
         };
         _process.BeginErrorReadLine();
     }
+
+    /// <summary>The launch secret passed in the environment, as the shell does.</summary>
+    public string LaunchSecret { get; }
 
     public string StandardError
     {
@@ -56,7 +62,27 @@ internal sealed class HostProcess : IAsyncDisposable
         startInfo.Environment.Remove("ASPNETCORE_ENVIRONMENT");
         startInfo.Environment.Remove("DOTNET_ENVIRONMENT");
 
-        return new HostProcess(Process.Start(startInfo)!);
+        var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        startInfo.Environment["Avysen__LaunchSecret"] = launchSecret;
+
+        return new HostProcess(Process.Start(startInfo)!, launchSecret);
+    }
+
+    /// <summary>A client that has exchanged the launch secret for the session cookie.</summary>
+    public async Task<HttpClient> SignInAsync(int port)
+    {
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
+        {
+            BaseAddress = new Uri($"http://127.0.0.1:{port}/"),
+        };
+        using var response = await client.GetAsync($"launch?secret={LaunchSecret}");
+        if (response.StatusCode != HttpStatusCode.Redirect)
+        {
+            client.Dispose();
+            throw new InvalidOperationException($"Signing in returned {(int)response.StatusCode}.");
+        }
+
+        return client;
     }
 
     public async Task<string?> ReadLineAsync() =>
