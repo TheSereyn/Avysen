@@ -1,3 +1,5 @@
+using System.Net;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -6,37 +8,67 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Avysen.Host.Tests;
 
-/// <summary>The real host, started on Kestrel for one test.</summary>
+/// <summary>The real host, started on Kestrel for one test with a fresh launch secret.</summary>
 internal sealed class RunningHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
+    private readonly List<HttpClient> _clients = [];
 
-    private RunningHost(WebApplication app, Uri address)
+    private RunningHost(WebApplication app, Uri address, string launchSecret)
     {
         _app = app;
         Address = address;
-        Client = new HttpClient { BaseAddress = address };
+        LaunchSecret = launchSecret;
     }
 
     public Uri Address { get; }
 
-    public HttpClient Client { get; }
+    public string LaunchSecret { get; }
 
     public static async Task<RunningHost> StartAsync(params string[] args)
     {
-        var app = AvysenHost.Create(args);
+        var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var app = AvysenHost.Create([.. args, $"--{AvysenHost.LaunchSecretKey}={launchSecret}"]);
         await app.StartAsync();
 
         var address = app.Services.GetRequiredService<IServer>()
             .Features.GetRequiredFeature<IServerAddressesFeature>()
             .Addresses.Single();
 
-        return new RunningHost(app, new Uri(address));
+        return new RunningHost(app, new Uri(address), launchSecret);
+    }
+
+    /// <summary>A client with no session cookie that does not follow redirects.</summary>
+    public HttpClient CreateClient()
+    {
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
+        {
+            BaseAddress = Address,
+        };
+        _clients.Add(client);
+        return client;
+    }
+
+    /// <summary>A client that has exchanged the launch secret for the session cookie, as the shell's window does.</summary>
+    public async Task<HttpClient> SignInAsync()
+    {
+        var client = CreateClient();
+        using var response = await client.GetAsync($"launch?secret={LaunchSecret}");
+        if (response.StatusCode != HttpStatusCode.Redirect)
+        {
+            throw new InvalidOperationException($"Signing in returned {(int)response.StatusCode}.");
+        }
+
+        return client;
     }
 
     public async ValueTask DisposeAsync()
     {
-        Client.Dispose();
+        foreach (var client in _clients)
+        {
+            client.Dispose();
+        }
+
         await _app.StopAsync();
         await _app.DisposeAsync();
     }
