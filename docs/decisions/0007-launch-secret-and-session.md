@@ -1,6 +1,6 @@
 # 0007: How the launch secret reaches the host and becomes a session
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-03
 - Issue: #9
 
