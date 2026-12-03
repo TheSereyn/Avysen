@@ -1,0 +1,44 @@
+{
+  "name": "Avysen",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "26",
+      "pnpmVersion": "none"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    "DOTNET_NOLOGO": "1",
+    "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "1",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
+  "mounts": [
+    "source=avysen-nuget-${devcontainerId},target=/home/vscode/.nuget/packages,type=volume",
+    "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
+  ],
+  "forwardPorts": [5180],
+  "portsAttributes": {
+    "5180": {
+      "label": "Avysen host (dotnet watch)",
+      "requireLocalPort": true,
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "editorconfig.editorconfig",
+        "anthropic.claude-code",
+        "-dbaeumer.vscode-eslint"
+      ]
+    }
+  }
+}
