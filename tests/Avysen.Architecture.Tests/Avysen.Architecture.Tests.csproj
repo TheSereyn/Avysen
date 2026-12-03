@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+
+  <!-- Referenced so their compiled assemblies can be inspected. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Avysen.Core\Avysen.Core.csproj" />
+    <ProjectReference Include="..\..\src\Avysen.Data\Avysen.Data.csproj" />
+    <ProjectReference Include="..\..\src\Avysen.UI\Avysen.UI.csproj" />
+  </ItemGroup>
+
+</Project>
