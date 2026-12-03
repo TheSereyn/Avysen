@@ -1,10 +1,13 @@
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Avysen.Data.Database;
 using Avysen.Host.ControlChannel;
 using Avysen.Host.Security;
+using Avysen.Host.Storage;
 using Avysen.UI;
 using Avysen.UI.Home;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Console;
 
 namespace Avysen.Host;
@@ -63,6 +66,12 @@ public static class AvysenHost
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
         builder.Services.AddSingleton(TimeProvider.System);
+
+        var database = DatabaseLocation.InDirectory(DataDirectory.Resolve(builder.Configuration));
+        builder.Services.AddSingleton(database);
+        builder.Services.AddDbContextFactory<AvysenDbContext>(options => options.UseSqlite(database.ConnectionString));
+        builder.Services.AddSingleton<DatabaseMigrator>();
+        builder.Services.AddHostedService<DatabaseStartup>();
         builder.Services.AddSingleton(CreateAppInfo());
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();

@@ -15,3 +15,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0005](0005-time-storage.md) | How dates, times and zones are stored | Accepted |
 | [0006](0006-local-ai-runtime.md) | Local AI through llama-server and Microsoft Agent Framework | Accepted |
 | [0007](0007-launch-secret-and-session.md) | How the launch secret reaches the host and becomes a session | Accepted |
+| [0008](0008-instants-stored-as-utc-ticks.md) | Instants are stored as UTC ticks | Proposed |

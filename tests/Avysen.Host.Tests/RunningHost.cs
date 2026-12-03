@@ -4,38 +4,49 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using HostDataDirectory = Avysen.Host.Storage.DataDirectory;
 
 namespace Avysen.Host.Tests;
 
-/// <summary>The real host, started on Kestrel for one test with a fresh launch secret.</summary>
+/// <summary>The real host, started on Kestrel for one test with a fresh launch secret and its own temporary data directory.</summary>
 internal sealed class RunningHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly List<HttpClient> _clients = [];
 
-    private RunningHost(WebApplication app, Uri address, string launchSecret)
+    private RunningHost(WebApplication app, Uri address, string launchSecret, string dataDirectory)
     {
         _app = app;
         Address = address;
         LaunchSecret = launchSecret;
+        DataDirectory = dataDirectory;
     }
 
     public Uri Address { get; }
 
     public string LaunchSecret { get; }
 
+    public string DataDirectory { get; }
+
     public static async Task<RunningHost> StartAsync(params string[] args)
     {
         var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var app = AvysenHost.Create([.. args, $"--{AvysenHost.LaunchSecretKey}={launchSecret}"]);
+        var dataDirectory = NewDataDirectory();
+        var app = AvysenHost.Create(
+        [
+            .. args,
+            $"--{AvysenHost.LaunchSecretKey}={launchSecret}",
+            $"--{HostDataDirectory.ConfigurationKey}={dataDirectory}",
+        ]);
         await app.StartAsync();
 
         var address = app.Services.GetRequiredService<IServer>()
             .Features.GetRequiredFeature<IServerAddressesFeature>()
             .Addresses.Single();
 
-        return new RunningHost(app, new Uri(address), launchSecret);
+        return new RunningHost(app, new Uri(address), launchSecret, dataDirectory);
     }
 
     /// <summary>A client with no session cookie that does not follow redirects.</summary>
@@ -62,6 +73,18 @@ internal sealed class RunningHost : IAsyncDisposable
         return client;
     }
 
+    public static string NewDataDirectory() =>
+        Path.Combine(Path.GetTempPath(), "avysen-tests", Guid.NewGuid().ToString("N"));
+
+    public static void DeleteDataDirectory(string dataDirectory)
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(dataDirectory))
+        {
+            Directory.Delete(dataDirectory, recursive: true);
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (var client in _clients)
@@ -71,5 +94,6 @@ internal sealed class RunningHost : IAsyncDisposable
 
         await _app.StopAsync();
         await _app.DisposeAsync();
+        DeleteDataDirectory(DataDirectory);
     }
 }

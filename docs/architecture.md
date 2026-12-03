@@ -125,7 +125,8 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 
 ## Data and persistence
 
-- SQLite in WAL mode through EF Core. Raw parameterised SQL only for FTS5 and measured hot paths.
+- SQLite in WAL mode through EF Core. Raw parameterised SQL only for FTS5 and measured hot paths. The database is `avysen.db` in the data directory.
+- Instants (`DateTimeOffset`) are stored as UTC ticks in `INTEGER` columns so SQLite can sort and compare them ([0008](decisions/0008-instants-stored-as-utc-ticks.md)).
 - A new DbContext per operation through `IDbContextFactory`. Never hold a DbContext for the life of a Blazor circuit or component.
 - Every write is one short transaction. A command that touches several records (for example processing a capture into a task and a page) is a single transaction, and an injected failure part-way leaves nothing half-written.
 - Optimistic concurrency on the revision number. A conflicting edit shows a clear conflict; it never silently overwrites.
@@ -151,6 +152,8 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (Flatpak) | `~/.var/app/com.thesereyn.Avysen/data/avysen` |
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
+
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. Copies taken before migrating go in `backups/` inside the data directory.
 
 ## Time
 
