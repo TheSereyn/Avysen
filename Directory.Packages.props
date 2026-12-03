@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Package versions are set here only. Each third-party package needs a decision record in docs/decisions. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="TUnit" Version="1.90.3" />
+  </ItemGroup>
+
+</Project>

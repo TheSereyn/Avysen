@@ -1,2 +1,20 @@
 # Claude Code personal settings
 .claude/settings.local.json
+
+# .NET build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+.vs/
+
+# Test results
+TestResults/
+*.trx
+coverage*.xml
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
