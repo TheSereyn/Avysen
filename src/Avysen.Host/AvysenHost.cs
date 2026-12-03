@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avysen.Host.ControlChannel;
+using Avysen.Host.Security;
 using Avysen.UI;
 using Avysen.UI.Home;
 using Microsoft.Extensions.Logging.Console;
@@ -22,6 +23,14 @@ public static class AvysenHost
     /// sets it when it starts the host; it is off for <c>dotnet run</c> and <c>dotnet watch</c>.
     /// </summary>
     public const string ControlChannelKey = "Avysen:ControlChannel";
+
+    /// <summary>
+    /// Configuration key for the one-time launch secret. The shell passes it in the
+    /// <c>Avysen__LaunchSecret</c> environment variable, which the host clears once read.
+    /// </summary>
+    public const string LaunchSecretKey = "Avysen:LaunchSecret";
+
+    private const string LaunchSecretVariable = "Avysen__LaunchSecret";
 
     public static WebApplication Create(string[] args)
     {
@@ -46,12 +55,21 @@ public static class AvysenHost
             builder.Services.AddHostedService<ControlChannelService>();
         }
 
+        // Read the launch secret, then remove it from the environment so child processes never inherit it.
+        builder.Services.AddSingleton(new SessionGate(builder.Configuration[LaunchSecretKey]));
+        Environment.SetEnvironmentVariable(LaunchSecretVariable, null);
+
+        // Request lines can carry the launch secret, so the hosting diagnostics stay quiet by default.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(CreateAppInfo());
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
         var app = builder.Build();
+
+        app.UseMiddleware<LocalRequestGuard>();
 
         if (!app.Environment.IsDevelopment())
         {
@@ -62,8 +80,9 @@ public static class AvysenHost
         app.UseAntiforgery();
 
         app.MapStaticAssets();
+        // LocalRequestGuard sends the whole Content-Security-Policy, including frame-ancestors.
         app.MapRazorComponents<App>()
-            .AddInteractiveServerRenderMode();
+            .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null);
 
         return app;
     }

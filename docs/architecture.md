@@ -247,7 +247,8 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 **Local host**
 
 - Kestrel listens on 127.0.0.1 only, on a random port. Never on another address.
-- A random launch secret is exchanged once for an HttpOnly, SameSite=Strict session cookie. Every request and the Blazor connection require it.
+- A random launch secret is exchanged once for an HttpOnly, SameSite=Strict session cookie. Every request and the Blazor connection require it. The shell passes the secret in an environment variable and the window exchanges it at `/launch` ([0007](decisions/0007-launch-secret-and-session.md)).
+- A development-only sign-in, compiled only into Debug builds and answering only in the Development environment, lets `dotnet watch` be used from a normal browser.
 - Host and Origin headers must match the loopback address and port. Requests without the cookie, or with a foreign Origin, are refused (tested).
 - Antiforgery on form posts. No CORS.
 

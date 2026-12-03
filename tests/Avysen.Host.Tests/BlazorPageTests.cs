@@ -10,7 +10,8 @@ public partial class BlazorPageTests
     {
         await using var host = await RunningHost.StartAsync();
 
-        var html = await host.Client.GetStringAsync("/");
+        var client = await host.SignInAsync();
+        var html = await client.GetStringAsync("/");
 
         await Assert.That(html).Contains("<title>Avysen</title>");
         await Assert.That(html).Matches(HeadingPattern());
@@ -22,7 +23,8 @@ public partial class BlazorPageTests
     public async Task Serves_every_script_and_stylesheet_the_page_links()
     {
         await using var host = await RunningHost.StartAsync();
-        var html = await host.Client.GetStringAsync("/");
+        var client = await host.SignInAsync();
+        var html = await client.GetStringAsync("/");
 
         var assets = AssetPattern().Matches(html).Select(match => match.Groups["url"].Value).ToList();
 
@@ -30,7 +32,7 @@ public partial class BlazorPageTests
         await Assert.That(assets).Contains(url => url.EndsWith(".css", StringComparison.Ordinal));
         foreach (var asset in assets)
         {
-            using var response = await host.Client.GetAsync(asset);
+            using var response = await client.GetAsync(asset);
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK).Because(asset);
         }
     }
@@ -39,8 +41,9 @@ public partial class BlazorPageTests
     public async Task Accepts_interactive_server_connections()
     {
         await using var host = await RunningHost.StartAsync();
+        var client = await host.SignInAsync();
 
-        using var response = await host.Client.PostAsync("_blazor/negotiate?negotiateVersion=1", content: null);
+        using var response = await client.PostAsync("_blazor/negotiate?negotiateVersion=1", content: null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
@@ -49,8 +52,9 @@ public partial class BlazorPageTests
     public async Task Shows_the_not_found_page_for_an_unknown_address()
     {
         await using var host = await RunningHost.StartAsync();
+        var client = await host.SignInAsync();
 
-        using var response = await host.Client.GetAsync("no-such-page");
+        using var response = await client.GetAsync("no-such-page");
         var html = await response.Content.ReadAsStringAsync();
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
