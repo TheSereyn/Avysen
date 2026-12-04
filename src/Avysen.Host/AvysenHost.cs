@@ -3,12 +3,15 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Avysen.Data.Database;
 using Avysen.Host.ControlChannel;
+using Avysen.Host.Logging;
 using Avysen.Host.Security;
 using Avysen.Host.Storage;
 using Avysen.UI;
 using Avysen.UI.Home;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Configuration;
 using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Options;
 
 namespace Avysen.Host;
 
@@ -49,8 +52,17 @@ public static class AvysenHost
 
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
 
+        var dataDirectory = DataDirectory.Resolve(builder.Configuration);
+
         // Standard output belongs to the control channel, so console logging goes to standard error.
         builder.Services.Configure<ConsoleLoggerOptions>(console => console.LogToStandardErrorThreshold = LogLevel.Trace);
+
+        // Rolling daily files in the data directory, with limits from Logging:File.
+        builder.Services.AddSingleton<ILoggerProvider>(services => new FileLoggerProvider(
+            Path.Combine(dataDirectory, FileLoggerProvider.FolderName),
+            services.GetRequiredService<IOptionsMonitor<FileLoggerOptions>>(),
+            services.GetRequiredService<TimeProvider>()));
+        LoggerProviderOptions.RegisterProviderOptions<FileLoggerOptions, FileLoggerProvider>(builder.Services);
 
         if (builder.Configuration.GetValue(ControlChannelKey, false))
         {
@@ -67,7 +79,7 @@ public static class AvysenHost
 
         builder.Services.AddSingleton(TimeProvider.System);
 
-        var database = DatabaseLocation.InDirectory(DataDirectory.Resolve(builder.Configuration));
+        var database = DatabaseLocation.InDirectory(dataDirectory);
         builder.Services.AddSingleton(database);
         builder.Services.AddDbContextFactory<AvysenDbContext>(options => options.UseSqlite(database.ConnectionString));
         builder.Services.AddSingleton<DatabaseMigrator>();

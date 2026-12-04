@@ -153,7 +153,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
 
-Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. Copies taken before migrating go in `backups/` inside the data directory.
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. Copies taken before migrating go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory.
 
 ## Time
 
@@ -313,7 +313,7 @@ Use these before considering a library.
 - C# 14 extension members and the `field` keyword where they simplify code.
 - Built-in dependency injection. Plain services with explicit use-case methods. No generic repository, mediator, command bus, CQRS or event sourcing.
 - Time from `TimeProvider`; IDs from one UUID v7 generator.
-- Logging through `ILogger`, written to rolling daily files with a size cap by the Avysen file provider.
+- Logging through `ILogger`, written to rolling daily files with a size cap by the Avysen file provider. Files are named for the local date (`avysen-20261204.log`, then `avysen-20261204-2.log` when one reaches its cap of 10 MB), and the newest 14 are kept. Levels come from `Logging:LogLevel` and the limits from `Logging:File` in `appsettings.json`. Each entry is flushed as it is written, so the files are complete after a crash. Request logging stays at Warning because request lines can carry the launch secret, and EF Core does not log parameter values.
 
 ## Testing
 
