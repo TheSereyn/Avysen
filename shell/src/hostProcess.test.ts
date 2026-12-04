@@ -4,17 +4,14 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
-import { hostExecutable } from './hostExecutable.ts';
 import { HostProcess } from './hostProcess.ts';
 
-// These run the real host, built by `dotnet build` (CI points AVYSEN_HOST_PATH at its Release build).
-const executable = hostExecutable({
-  isPackaged: false,
-  platform: process.platform,
-  resourcesPath: '',
-  appPath: path.join(import.meta.dirname, '..'),
-  env: process.env,
-});
+// These run the real host: the Debug build from `dotnet build`, or the one named by AVYSEN_HOST_PATH
+// (CI points it at its Release build).
+const executable = path.resolve(
+  process.env['AVYSEN_HOST_PATH'] ??
+    path.join(import.meta.dirname, '..', '..', 'src', 'Avysen.Host', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'Avysen.Host.exe' : 'Avysen.Host'),
+);
 
 const options = { timeout: 60_000 };
 const folders: string[] = [];

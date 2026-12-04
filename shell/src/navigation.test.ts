@@ -38,8 +38,8 @@ test('a packaged app always runs the host bundled beside it', () => {
   );
 });
 
-test('from the repository the shell runs the Debug build, or the one it is pointed at', () => {
+test('from the repository the shell runs the published host, or the one it is pointed at', () => {
   const location = { isPackaged: false, platform: 'linux' as const, resourcesPath: '/electron/resources', appPath: '/repo/shell' };
-  assert.equal(hostExecutable({ ...location, env: {} }), '/repo/src/Avysen.Host/bin/Debug/net10.0/Avysen.Host');
+  assert.equal(hostExecutable({ ...location, env: {} }), '/repo/shell/host/Avysen.Host');
   assert.equal(hostExecutable({ ...location, env: { AVYSEN_HOST_PATH: '/repo/build/Avysen.Host' } }), '/repo/build/Avysen.Host');
 });

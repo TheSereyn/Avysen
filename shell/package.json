@@ -10,7 +10,8 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
-    "start": "dotnet build ../src/Avysen.Host --verbosity quiet && node build.mjs && electron ."
+    "host": "dotnet publish ../src/Avysen.Host --configuration Debug --use-current-runtime --self-contained --output host --verbosity quiet",
+    "start": "node build.mjs && electron ."
   },
   "devDependencies": {
     "@types/node": "24.19.4",

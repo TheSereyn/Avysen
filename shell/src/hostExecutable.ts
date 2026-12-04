@@ -12,7 +12,8 @@ export interface HostLocation {
 
 /**
  * Where the host executable is. A packaged app always runs the host bundled beside it. From the
- * repository the shell runs the Debug build, or the one named by AVYSEN_HOST_PATH.
+ * repository the shell runs the self-contained host that `npm run host` publishes into shell/host/,
+ * so the desktop running Electron needs no .NET, or the one named by AVYSEN_HOST_PATH.
  */
 export function hostExecutable({ isPackaged, platform, resourcesPath, appPath, env }: HostLocation): string {
   const paths = platform === 'win32' ? path.win32 : path.posix;
@@ -27,5 +28,5 @@ export function hostExecutable({ isPackaged, platform, resourcesPath, appPath, e
     return paths.resolve(override);
   }
 
-  return paths.join(appPath, '..', 'src', 'Avysen.Host', 'bin', 'Debug', 'net10.0', name);
+  return paths.join(appPath, 'host', name);
 }

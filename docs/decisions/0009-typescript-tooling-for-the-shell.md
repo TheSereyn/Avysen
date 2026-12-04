@@ -1,6 +1,6 @@
 # 0009: TypeScript compiler and Node types for the shell
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-04
 - Issue: #12
 

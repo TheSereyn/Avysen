@@ -1,7 +1,7 @@
 // The Electron main process: splash, host start-up, the app window and the error window.
 // It holds no application logic; everything else is the host's.
 import { randomBytes } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { BrowserWindow, Menu, app, ipcMain, session, shell, type WebPreferences } from 'electron';
@@ -71,15 +71,20 @@ async function start(): Promise<void> {
     await host.quit();
   }
 
+  const executable = hostExecutable({
+    isPackaged: app.isPackaged,
+    platform: process.platform,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    env: process.env,
+  });
+  if (!app.isPackaged && !existsSync(executable)) {
+    console.error(`No host at ${executable}. Run \`npm run host\` in shell/ where .NET is installed, such as the Dev Container.`);
+  }
+
   const launchSecret = randomBytes(32).toString('base64url');
   const started = HostProcess.start({
-    executable: hostExecutable({
-      isPackaged: app.isPackaged,
-      platform: process.platform,
-      resourcesPath: process.resourcesPath,
-      appPath: app.getAppPath(),
-      env: process.env,
-    }),
+    executable,
     dataDirectory,
     launchSecret,
     env: process.env,

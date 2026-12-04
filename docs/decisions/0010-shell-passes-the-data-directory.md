@@ -1,6 +1,6 @@
 # 0010: The shell passes the data directory to the host
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-04
 - Issue: #12
 
