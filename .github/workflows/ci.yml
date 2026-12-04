@@ -30,15 +30,12 @@ jobs:
           - name: Linux x64
             runner: ubuntu-24.04
             format: true
-            host: Avysen.Host
           - name: Windows x64
             runner: windows-2025
             format: false
-            host: Avysen.Host.exe
           - name: Windows arm64
             runner: windows-11-arm
             format: false
-            host: Avysen.Host.exe
 
     steps:
       - name: Check out
@@ -83,11 +80,13 @@ jobs:
         working-directory: shell
         run: npm run build
 
-      # The host process tests run the Release host built above.
+      # The host process tests run the self-contained host, laid out as the app runs it.
+      - name: Publish host for the shell
+        working-directory: shell
+        run: npm run host
+
       - name: Test shell
         working-directory: shell
-        env:
-          AVYSEN_HOST_PATH: ${{ github.workspace }}/src/Avysen.Host/bin/Release/net10.0/${{ matrix.host }}
         run: npm test
 
       - name: Upload test reports

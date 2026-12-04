@@ -1,17 +1,25 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
+import { hostExecutable } from './hostExecutable.ts';
 import { HostProcess } from './hostProcess.ts';
 
-// These run the real host: the Debug build from `dotnet build`, or the one named by AVYSEN_HOST_PATH
-// (CI points it at its Release build).
-const executable = path.resolve(
-  process.env['AVYSEN_HOST_PATH'] ??
-    path.join(import.meta.dirname, '..', '..', 'src', 'Avysen.Host', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'Avysen.Host.exe' : 'Avysen.Host'),
-);
+// These run the real host as the app does: the self-contained one `npm run host` publishes, or the one
+// named by AVYSEN_HOST_PATH. A plain build serves its static assets only in Development.
+const executable = hostExecutable({
+  isPackaged: false,
+  platform: process.platform,
+  resourcesPath: '',
+  appPath: path.join(import.meta.dirname, '..'),
+  env: process.env,
+});
+
+if (!existsSync(executable)) {
+  throw new Error(`No host at ${executable}. Run \`npm run host\` first.`);
+}
 
 const options = { timeout: 60_000 };
 const folders: string[] = [];
@@ -58,6 +66,25 @@ test('starts the host, which serves the app once the launch secret is exchanged'
 
   // The host keeps its database and logs in the data directory the shell gave it.
   assert.ok(readdirSync(dataDirectory).includes('avysen.db'));
+});
+
+test('serves the stylesheets and scripts the page needs, whatever the shell\'s working directory', options, async () => {
+  const { host, launchSecret } = startHost();
+  const port = await host.ready;
+  const launch = await fetch(`http://127.0.0.1:${port}/launch?secret=${launchSecret}`, { redirect: 'manual' });
+  const cookie = launch.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+  const html = await (await fetch(`http://127.0.0.1:${port}/`, { headers: { cookie } })).text();
+  const assets = [...html.matchAll(/(?:href|src)="([^"]+\.(css|js))"/g)].map((match) => ({ url: match[1]!, kind: match[2]! }));
+  assert.ok(assets.some((asset) => asset.kind === 'css'));
+  assert.ok(assets.some((asset) => asset.url.startsWith('_framework/blazor.web.')));
+
+  for (const asset of assets) {
+    const response = await fetch(new URL(asset.url, `http://127.0.0.1:${port}/`), { headers: { cookie } });
+    assert.equal(response.status, 200, asset.url);
+    assert.match(response.headers.get('content-type') ?? '', asset.kind === 'css' ? /^text\/css/ : /javascript/, asset.url);
+    assert.ok((await response.text()).length > 0, `${asset.url} is empty`);
+  }
 });
 
 test('quits the host cleanly', options, async () => {

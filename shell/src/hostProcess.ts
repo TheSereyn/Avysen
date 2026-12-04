@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { parseHostLine, serialize } from './controlChannel.ts';
@@ -44,6 +45,8 @@ export class HostProcess {
         [launchSecretVariable]: options.launchSecret,
         [dataDirectoryVariable]: options.dataDirectory,
       },
+      // The host finds wwwroot and appsettings.json in its working directory.
+      cwd: path.dirname(options.executable),
       stdio: ['pipe', 'pipe', 'inherit'],
       windowsHide: true,
     });
