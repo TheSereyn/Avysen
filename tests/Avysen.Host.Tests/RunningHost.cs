@@ -15,6 +15,7 @@ internal sealed class RunningHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly List<HttpClient> _clients = [];
+    private bool _stopped;
 
     private RunningHost(WebApplication app, Uri address, string launchSecret, string dataDirectory)
     {
@@ -94,6 +95,16 @@ internal sealed class RunningHost : IAsyncDisposable
         }
     }
 
+    /// <summary>Stops the host, leaving its data directory in place until disposal.</summary>
+    public async Task StopAsync()
+    {
+        if (!_stopped)
+        {
+            _stopped = true;
+            await _app.StopAsync();
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (var client in _clients)
@@ -101,7 +112,7 @@ internal sealed class RunningHost : IAsyncDisposable
             client.Dispose();
         }
 
-        await _app.StopAsync();
+        await StopAsync();
         await _app.DisposeAsync();
         DeleteDataDirectory(DataDirectory);
     }
