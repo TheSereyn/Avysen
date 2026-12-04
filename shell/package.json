@@ -1,0 +1,24 @@
+{
+  "name": "avysen-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Avysen's Electron shell: windows and native integration around the .NET host.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
+    "start": "dotnet build ../src/Avysen.Host --verbosity quiet && node build.mjs && electron ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "electron": "45.6.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

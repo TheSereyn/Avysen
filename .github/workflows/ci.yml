@@ -30,12 +30,15 @@ jobs:
           - name: Linux x64
             runner: ubuntu-24.04
             format: true
+            host: Avysen.Host
           - name: Windows x64
             runner: windows-2025
             format: false
+            host: Avysen.Host.exe
           - name: Windows arm64
             runner: windows-11-arm
             format: false
+            host: Avysen.Host.exe
 
     steps:
       - name: Check out
@@ -64,6 +67,28 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build --configuration Release
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: shell/.node-version
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
+
+      - name: Install shell dependencies
+        working-directory: shell
+        run: npm ci
+
+      - name: Build shell
+        working-directory: shell
+        run: npm run build
+
+      # The host process tests run the Release host built above.
+      - name: Test shell
+        working-directory: shell
+        env:
+          AVYSEN_HOST_PATH: ${{ github.workspace }}/src/Avysen.Host/bin/Release/net10.0/${{ matrix.host }}
+        run: npm test
 
       - name: Upload test reports
         if: always()

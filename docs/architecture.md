@@ -48,17 +48,17 @@ Electron shell (TypeScript)                 .NET host (C#)
 - The shell turns the channel on by starting the host with `--Avysen:ControlChannel=true`. It is off for `dotnet run` and `dotnet watch`.
 - With the channel on, standard output carries only messages. Logging and anything else written to the console go to standard error.
 - The host ignores and logs messages of an unknown type and invalid lines, without logging their content. It stops when it receives `quit` or when the shell closes its standard input.
-- The message types are defined once on each side: `Avysen.Host/ControlChannel/ControlMessages.cs` in the host.
+- The message types are defined once on each side: `Avysen.Host/ControlChannel/ControlMessages.cs` in the host and `shell/src/controlChannel.ts` in the shell.
 
 **Start-up**
 
 1. Electron starts and shows a local splash window (target under 0.5 s).
-2. Electron starts the host with a one-time launch secret.
+2. Electron starts the host with a one-time launch secret and the data directory ([0010](decisions/0010-shell-passes-the-data-directory.md)).
 3. The host opens the database, takes a backup and runs migrations if any are pending, starts Kestrel on a random loopback port and reports the port on the control channel.
 4. Electron loads the app URL with the launch secret. The host exchanges it once for a session cookie and redirects.
 5. The splash closes once the first page has rendered.
 
-If the host crashes, Electron shows an error window with Restart and Open logs, and keeps the tray icon.
+If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds.
 
 **Sleep and resume.** Electron's power events call Blazor's circuit pause before suspend and resume afterwards. Component and service state that must survive uses `[PersistentState]`. The template's `ReconnectModal` is the fallback UI. After resume, the host recalculates timers and delivers missed reminders.
 
@@ -153,7 +153,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
 
-Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. Copies taken before migrating go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory.
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Copies taken before migrating go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory.
 
 ## Time
 
@@ -257,8 +257,9 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off. A minimal preload exposes only the few functions the UI needs.
-- Navigation and new windows are locked to the app's origin. Other links open in the system browser.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window has none; the error window's exposes Restart and Open logs, and the main process accepts them only from that window.
+- Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
+- The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts and styles only from the app.
 
 **Content and data**
@@ -305,7 +306,7 @@ Use these before considering a library.
 | Test runner | `dotnet test` in Microsoft.Testing.Platform mode (set in `global.json`) |
 | SQL logging without personal data | EF Core's default redaction of inlined values |
 
-**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright, TUnit, bUnit, esbuild. Anything else needs a decision record.
+**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright, TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). Anything else needs a decision record.
 
 ## Engineering conventions
 
@@ -340,5 +341,5 @@ Data tests use real SQLite, never an in-memory substitute. Test data is syntheti
 ## Development loop
 
 - Day to day, run `Avysen.Host` with `dotnet watch` and open it in a normal browser, using a development-only sign-in. This gives hot reload and browser developer tools.
-- Start Electron only when working on the shell, tray, notifications or packaging.
+- Start Electron only when working on the shell, tray, notifications or packaging: `npm start` in `shell/` builds the Debug host and the shell, then opens the app. It needs a desktop session, which the Dev Container does not provide. `npm test` there checks types and runs the shell's tests, which start the real host.
 - The VS Code Dev Container is the reference environment. The daily loop needs no GUI inside the container.

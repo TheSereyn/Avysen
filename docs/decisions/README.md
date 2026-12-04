@@ -16,3 +16,5 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0006](0006-local-ai-runtime.md) | Local AI through llama-server and Microsoft Agent Framework | Accepted |
 | [0007](0007-launch-secret-and-session.md) | How the launch secret reaches the host and becomes a session | Accepted |
 | [0008](0008-instants-stored-as-utc-ticks.md) | Instants are stored as UTC ticks | Accepted |
+| [0009](0009-typescript-tooling-for-the-shell.md) | TypeScript compiler and Node types for the shell | Proposed |
+| [0010](0010-shell-passes-the-data-directory.md) | The shell passes the data directory to the host | Proposed |
