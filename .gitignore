@@ -18,3 +18,8 @@ coverage*.xml
 *.db
 *.db-shm
 *.db-wal
+
+# Shell
+shell/node_modules/
+shell/dist/
+shell/host/
