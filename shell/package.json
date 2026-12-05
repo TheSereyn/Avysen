@@ -1,11 +1,13 @@
 {
   "name": "avysen-shell",
   "version": "0.1.0",
+  "productName": "Avysen",
   "private": true,
   "description": "Avysen's Electron shell: windows and native integration around the .NET host.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/main.cjs",
+  "desktopName": "com.thesereyn.Avysen.desktop",
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",

@@ -1,0 +1,88 @@
+# Avysen as a Flatpak: the Electron shell on the Electron base app, with the .NET host published
+# self-contained beside it. The build has no network; every source is pinned in generated/
+# (see generate-sources.mjs). Build from the repository root:
+#   flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/flatpak/com.thesereyn.Avysen.yml
+id: com.thesereyn.Avysen
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node26
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: avysen
+separate-locales: false
+
+# As docs/architecture.md lists them. No home directory access: files come through portals.
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # Model downloads only; the shell and host talk over the sandbox's own loopback.
+  - --share=network
+  # The tray icon: Electron registers a StatusNotifierItem with the watcher, under its own unique name.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+
+modules:
+  # The .NET host, published self-contained for the build's architecture with the SDK global.json pins,
+  # restored in locked mode from a local feed of the packages the lock files name.
+  - name: avysen-host
+    buildsystem: simple
+    build-options:
+      env:
+        DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+        DOTNET_NOLOGO: '1'
+        DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+      arch:
+        x86_64:
+          env:
+            RUNTIME: linux-x64
+    build-commands:
+      - mkdir -p .home
+      - >-
+        HOME="$PWD/.home" DOTNET_CLI_HOME="$PWD/.home" NUGET_PACKAGES="$PWD/.nuget"
+        ./dotnet-sdk/dotnet publish src/Avysen.Host/Avysen.Host.csproj
+        --configuration Release
+        --runtime "$RUNTIME"
+        --self-contained
+        --source "$PWD/nuget-sources"
+        -p:RestoreLockedMode=true
+        -p:ContinuousIntegrationBuild=true
+        --output /app/avysen/resources/host
+    sources:
+      - &repository
+        type: dir
+        path: ../..
+        skip:
+          - .flatpak-builder
+          - .nuget
+          - build
+          - repo
+          - shell/node_modules
+          - shell/dist
+          - shell/host
+          - TestResults
+      - generated/dotnet-sdk.json
+      - generated/nuget-sources.json
+
+  # The Electron shell: the pinned Electron release with the shell, built with esbuild, as its app.
+  - name: avysen-shell
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/node26/bin
+    build-commands:
+      - cd shell && node build.mjs
+      - cp -a electron/. /app/avysen/
+      - mv /app/avysen/electron /app/avysen/avysen
+      - rm -f /app/avysen/resources/default_app.asar
+      - install -Dm644 -t /app/avysen/resources/app shell/package.json
+      - cp -a shell/dist /app/avysen/resources/app/dist
+      - install -Dm755 packaging/flatpak/avysen.sh /app/bin/avysen
+      - install -Dm644 packaging/flatpak/com.thesereyn.Avysen.desktop -t /app/share/applications
+      - install -Dm644 packaging/flatpak/com.thesereyn.Avysen.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 packaging/icons/com.thesereyn.Avysen.svg -t /app/share/icons/hicolor/scalable/apps
+    sources:
+      - *repository
+      - generated/shell-sources.json
