@@ -1,0 +1,196 @@
+@page "/areas/{Id:guid}"
+@implements IDisposable
+@inject AreaService Areas
+@inject AreaTreeState AreaTree
+@inject NavigationManager Navigation
+
+@if (_node is null)
+{
+    <PageTitle>Area not found · Avysen</PageTitle>
+    <h1 tabindex="-1">Area not found</h1>
+    <p>This area has been archived, deleted or never existed. <a href="areas">See all areas</a>.</p>
+}
+else
+{
+    var area = _node.Area;
+    <PageTitle>@area.Name · Avysen</PageTitle>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumbs">
+        <a href="areas">Areas</a>
+        @foreach (var ancestor in AreaTree.AncestorsOf(area.Id))
+        {
+            <span aria-hidden="true">/</span>
+            <a href="@($"areas/{ancestor.Id}")">@ancestor.Name</a>
+        }
+    </nav>
+
+    <h1 tabindex="-1">@area.Name</h1>
+
+    @if (_error is not null)
+    {
+        <div class="form-error" role="alert">
+            <p>@_error</p>
+            @if (_conflict)
+            {
+                <button type="button" @onclick="ReloadAsync">Reload</button>
+            }
+        </div>
+    }
+
+    <section aria-labelledby="sub-areas-heading">
+        <h2 id="sub-areas-heading">Sub-areas</h2>
+        @if (_node.Children.Count == 0)
+        {
+            <p class="empty">No sub-areas.</p>
+        }
+        else
+        {
+            <ul class="area-list">
+                @foreach (var child in _node.Children)
+                {
+                    <li @key="child.Area.Id"><a href="@($"areas/{child.Area.Id}")">@child.Area.Name</a></li>
+                }
+            </ul>
+        }
+
+        <form class="inline-form" @onsubmit="CreateSubAreaAsync">
+            <label for="sub-area-name">New sub-area</label>
+            <input id="sub-area-name" @bind="_subAreaName" maxlength="@Area.NameMaxLength" autocomplete="off" />
+            <button type="submit">Create</button>
+        </form>
+    </section>
+
+    <section aria-labelledby="manage-heading">
+        <h2 id="manage-heading">Manage</h2>
+
+        <form class="inline-form" @onsubmit="RenameAsync">
+            <label for="area-name">Name</label>
+            <input id="area-name" @bind="_name" maxlength="@Area.NameMaxLength" autocomplete="off" />
+            <button type="submit">Rename</button>
+        </form>
+
+        <form class="inline-form" @onsubmit="MoveAsync">
+            <label for="area-parent">Move into</label>
+            <select id="area-parent" @bind="_parent">
+                <option value="">Top level</option>
+                @foreach (var target in _moveTargets)
+                {
+                    <option value="@target.Area.Id">@(new string(' ', target.Depth * 2))@target.Area.Name</option>
+                }
+            </select>
+            <button type="submit">Move</button>
+        </form>
+
+        <div class="actions">
+            <button type="button" @onclick="ArchiveAsync">Archive</button>
+            <button type="button" class="danger" aria-expanded="@(_confirmingDelete ? "true" : "false")" @onclick="() => _confirmingDelete = true">Delete…</button>
+        </div>
+
+        @if (_confirmingDelete)
+        {
+            var subAreaCount = AreaService.Flatten(_node.Children).Count();
+            <div class="confirm" role="group" aria-labelledby="confirm-delete-text">
+                <p id="confirm-delete-text">
+                    Move @area.Name@(subAreaCount > 0 ? $" and its {subAreaCount} sub-area{(subAreaCount == 1 ? "" : "s")}" : "") to the trash?
+                </p>
+                <button type="button" class="danger" @onclick="DeleteAsync">Delete</button>
+                <button type="button" @onclick="() => _confirmingDelete = false">Cancel</button>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private AreaNode? _node;
+    private IReadOnlyList<AreaNode> _moveTargets = [];
+    private string _name = "";
+    private string _parent = "";
+    private string _subAreaName = "";
+    private string? _error;
+    private bool _conflict;
+    private bool _confirmingDelete;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override void OnInitialized() => AreaTree.Changed += OnTreeChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await AreaTree.EnsureLoadedAsync();
+        _error = null;
+        _conflict = false;
+        _confirmingDelete = false;
+        await ShowAsync();
+    }
+
+    private async Task ShowAsync()
+    {
+        _node = AreaTree.Find(Id);
+        if (_node is not null)
+        {
+            _name = _node.Area.Name;
+            _parent = _node.Area.ParentId?.ToString() ?? "";
+            _moveTargets = await Areas.GetMoveTargetsAsync(_node.Area);
+        }
+    }
+
+    private Task RenameAsync() => RunAsync(area => Areas.RenameAsync(area, _name));
+
+    private Task MoveAsync() =>
+        RunAsync(area => Areas.MoveAsync(area, Guid.TryParse(_parent, out var parentId) ? parentId : null));
+
+    private Task CreateSubAreaAsync() => RunAsync(async area =>
+    {
+        await Areas.CreateAsync(_subAreaName, area.Id);
+        _subAreaName = "";
+    });
+
+    private Task ArchiveAsync() => RunAsync(area => Areas.ArchiveAsync(area), leavesPage: true);
+
+    private Task DeleteAsync() => RunAsync(area => Areas.DeleteAsync(area), leavesPage: true);
+
+    private async Task RunAsync(Func<Area, Task> action, bool leavesPage = false)
+    {
+        if (_node is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await action(_node.Area);
+            _error = null;
+            if (leavesPage)
+            {
+                Navigation.NavigateTo("areas");
+            }
+
+            await AreaTree.ReloadAsync();
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (RecordConflictException)
+        {
+            _error = "This area was changed somewhere else since you opened it, so your change wasn't saved. Reload to see the latest.";
+            _conflict = true;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await AreaTree.ReloadAsync();
+        _error = null;
+        _conflict = false;
+    }
+
+    private void OnTreeChanged() => InvokeAsync(async () =>
+    {
+        await ShowAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => AreaTree.Changed -= OnTreeChanged;
+}

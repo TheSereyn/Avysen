@@ -1,0 +1,66 @@
+@page "/areas"
+@implements IDisposable
+@inject AreaService Areas
+@inject AreaTreeState AreaTree
+@inject NavigationManager Navigation
+
+<PageTitle>Areas · Avysen</PageTitle>
+
+<h1 tabindex="-1">Areas</h1>
+
+<form class="inline-form" @onsubmit="CreateAsync">
+    <label for="new-area-name">New area</label>
+    <input id="new-area-name" @bind="_newName" maxlength="@Area.NameMaxLength" autocomplete="off" />
+    <button type="submit">Create</button>
+</form>
+
+@if (_error is not null)
+{
+    <p class="form-error" role="alert">@_error</p>
+}
+
+@if (AreaTree.Tree.Count == 0)
+{
+    <p class="empty">No areas yet. Areas hold the ongoing parts of your life, such as Home, Work or Health.</p>
+}
+else
+{
+    <ul class="area-list">
+        @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+        {
+            <li @key="node.Area.Id" style="--depth: @node.Depth">
+                <a href="@($"areas/{node.Area.Id}")">@node.Area.Name</a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private string _newName = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AreaTree.Changed += OnTreeChanged;
+        await AreaTree.EnsureLoadedAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            await Areas.CreateAsync(_newName);
+            _newName = "";
+            _error = null;
+            await AreaTree.ReloadAsync();
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private void OnTreeChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AreaTree.Changed -= OnTreeChanged;
+}

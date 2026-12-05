@@ -12,7 +12,7 @@ public class MainLayoutTests
     [Test]
     public async Task Renders_the_page_body_inside_the_layout()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         RenderFragment body = builder => builder.AddMarkupContent(0, """<p class="body-marker">Body</p>""");
 
         var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, body));
@@ -22,21 +22,21 @@ public class MainLayoutTests
     }
 
     [Test]
-    public async Task Has_main_navigation_with_a_link_home()
+    public async Task Has_main_navigation_with_home_and_areas()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
 
         var layout = context.Render<MainLayout>();
 
         var nav = layout.Find("nav");
         await Assert.That(nav.GetAttribute("aria-label")).IsEqualTo("Main");
-        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home"]);
+        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home", "Areas"]);
     }
 
     [Test]
     public async Task Ctrl_slash_opens_the_keyboard_shortcuts_and_lists_every_shortcut()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
         await Assert.That(layout.FindAll("[role=dialog]")).IsEmpty();
 
@@ -54,7 +54,7 @@ public class MainLayoutTests
     public async Task A_slash_typed_with_shift_still_counts()
     {
         // On some keyboard layouts the slash is Shift+7, so the key is "/" but the code is not Slash.
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
 
         layout.Find(".app").KeyDown(new KeyboardEventArgs { Key = "/", Code = "Digit7", CtrlKey = true, ShiftKey = true });
@@ -65,7 +65,7 @@ public class MainLayoutTests
     [Test]
     public async Task A_slash_without_ctrl_does_nothing()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
 
         layout.Find(".app").KeyDown(new KeyboardEventArgs { Key = "/", Code = "Slash" });
@@ -79,7 +79,7 @@ public class MainLayoutTests
     [Arguments("Close")]
     public async Task The_keyboard_shortcuts_close(string how)
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
         layout.Find(".app").KeyDown(_ctrlSlash);
 
@@ -102,7 +102,7 @@ public class MainLayoutTests
     [Test]
     public async Task The_header_button_opens_the_keyboard_shortcuts_and_names_its_shortcut()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
         var button = layout.Find(".shortcuts-button");
 
@@ -115,7 +115,7 @@ public class MainLayoutTests
     [Test]
     public async Task Every_control_has_an_accessible_name()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
         layout.Find(".app").KeyDown(_ctrlSlash);
 
@@ -129,7 +129,7 @@ public class MainLayoutTests
     [Test]
     public async Task Has_the_error_banner_blazor_shows_on_failure()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
 
         var layout = context.Render<MainLayout>();
 
@@ -139,7 +139,7 @@ public class MainLayoutTests
     [Test]
     public async Task Reconnect_modal_has_the_elements_its_script_uses()
     {
-        using var context = new BunitContext();
+        using var context = new AppTestContext();
 
         var modal = context.Render<ReconnectModal>();
 
