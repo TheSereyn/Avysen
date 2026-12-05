@@ -31,6 +31,9 @@ modules:
   - name: avysen-host
     buildsystem: simple
     build-options:
+      # The native libraries come prebuilt from Microsoft and Electron: there is no debug info to split.
+      no-debuginfo: true
+      strip: false
       env:
         DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         DOTNET_NOLOGO: '1'
@@ -71,6 +74,8 @@ modules:
   - name: avysen-shell
     buildsystem: simple
     build-options:
+      no-debuginfo: true
+      strip: false
       append-path: /usr/lib/sdk/node26/bin
     build-commands:
       - cd shell && node build.mjs
