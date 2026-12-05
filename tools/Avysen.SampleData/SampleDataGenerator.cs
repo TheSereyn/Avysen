@@ -1,20 +1,24 @@
 using Avysen.Core.Areas;
+using Avysen.Core.Captures;
 using Avysen.Core.Tasks;
 
 namespace Avysen.SampleData;
 
 /// <summary>
-/// Writes synthetic areas and tasks through the application services, as a person using the app
-/// would, so every record follows the app's rules and has its activity log. The clock moves through
-/// the last six months while it works: tasks are created, started, completed and deleted on
-/// different days, and open tasks are due around today.
+/// Writes synthetic areas, tasks and captures through the application services, as a person using
+/// the app would, so every record follows the app's rules and has its activity log. The clock moves
+/// through the last six months while it works: tasks are created, started, completed and deleted on
+/// different days, some come from processing captures, and open tasks are due around today. A few
+/// recent captures are left in the Inbox.
 /// </summary>
-internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, SampleClock clock, Random random)
+internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, CaptureService captures, SampleClock clock, Random random)
 {
     /// <summary>How far back the generated history starts.</summary>
     public static readonly TimeSpan History = TimeSpan.FromDays(180);
 
     private readonly List<Step> _steps = [];
+    private int _captures;
+    private DateTimeOffset _last;
 
     /// <summary>Creates the area tree, then <paramref name="taskCount"/> tasks, subtasks included.</summary>
     /// <param name="taskCount">The number of tasks, subtasks included.</param>
@@ -23,6 +27,8 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
     public async Task<SampleSummary> GenerateAsync(int taskCount, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var start = now - History;
+        // Every step happens a minute or more before now, so the clock's millisecond steps never pass it.
+        _last = now - TimeSpan.FromMinutes(1);
         clock.MoveTo(start);
         var tree = await CreateAreasAsync(cancellationToken);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.LocalTimeZone).DateTime);
@@ -33,6 +39,8 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
             planned += PlanTask(tree, start, now, today, taskCount - planned);
         }
 
+        PlanInbox(taskCount, start, now);
+
         // Each step runs at its own time, in time order, so later steps see the state earlier ones left.
         foreach (var step in _steps.OrderBy(step => step.At).ThenBy(step => step.Order))
         {
@@ -42,7 +50,7 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         }
 
         clock.MoveTo(now);
-        return new SampleSummary(tree.Sum(theme => 1 + theme.SubAreas.Length), planned);
+        return new SampleSummary(tree.Sum(theme => 1 + theme.SubAreas.Length), planned, _captures);
     }
 
     private async Task<List<(AreaTheme Theme, Area Area, Area[] SubAreas)>> CreateAreasAsync(CancellationToken cancellationToken)
@@ -109,7 +117,21 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
 
         var subtaskCount = room >= 3 && random.NextDouble() < 0.07 ? Math.Min(random.Next(2, 6), room - 1) : 0;
         var task = new Planned();
-        Add(created, async cancellationToken => task.Id = (await tasks.CreateAsync(details, cancellationToken)).Id);
+        if (random.NextDouble() < 0.1)
+        {
+            // Captured first, then processed into the task in the Inbox.
+            var text = details.Notes.Length > 0 ? $"{title}\n{details.Notes}" : title;
+            var capture = new PlannedCapture();
+            Add(Max(start, created - TimeSpan.FromMinutes(random.Next(10, 3 * 24 * 60))), async cancellationToken =>
+                capture.Capture = await captures.CaptureAsync(text, cancellationToken: cancellationToken));
+            Add(created, async cancellationToken =>
+                task.Id = (await captures.ProcessIntoTaskAsync(capture.Capture!, details, cancellationToken)).Id);
+            _captures++;
+        }
+        else
+        {
+            Add(created, async cancellationToken => task.Id = (await tasks.CreateAsync(details, cancellationToken)).Id);
+        }
 
         var steps = SampleText.Steps.OrderBy(_ => random.Next()).Take(subtaskCount).ToArray();
         var subtaskCreated = created;
@@ -143,6 +165,33 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         return 1 + subtaskCount;
     }
 
+    /// <summary>
+    /// Captures that never became tasks: some discarded along the way, and a few from the last ten
+    /// days still waiting in the Inbox, some with a link.
+    /// </summary>
+    private void PlanInbox(int taskCount, DateTimeOffset start, DateTimeOffset now)
+    {
+        for (var i = 0; i < Math.Max(1, taskCount / 100); i++)
+        {
+            var capturedAt = Between(start, now - TimeSpan.FromDays(1));
+            var capture = new PlannedCapture();
+            var text = Pick(SampleText.Loose);
+            Add(capturedAt, async cancellationToken => capture.Capture = await captures.CaptureAsync(text, cancellationToken: cancellationToken));
+            Add(Between(capturedAt, now), async cancellationToken => await captures.DiscardAsync(capture.Capture!, cancellationToken));
+        }
+
+        for (var i = 0; i < Math.Clamp(taskCount / 40, 3, 60); i++)
+        {
+            var theme = Pick(SampleText.Areas);
+            var text = random.NextDouble() < 0.7 ? Pick(theme.Titles) : Pick(SampleText.Loose);
+            var link = random.NextDouble() < 0.15 ? $"https://example.com/{theme.Name.ToLowerInvariant()}/{random.Next(1000, 9999)}" : null;
+            Add(Between(now - TimeSpan.FromDays(10), now - TimeSpan.FromMinutes(1)), async cancellationToken =>
+                await captures.CaptureAsync(text, link, cancellationToken));
+        }
+
+        _captures += Math.Max(1, taskCount / 100) + Math.Clamp(taskCount / 40, 3, 60);
+    }
+
     /// <summary>Most open tasks have a date: some overdue, some today, most in the next few weeks.</summary>
     private DateOnly? DueWhenOpen(DateOnly today, DateTimeOffset created)
     {
@@ -169,7 +218,7 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         await tasks.FindAsync(planned.Id, cancellationToken)
             ?? throw new InvalidOperationException("A generated task was not found.");
 
-    private void Add(DateTimeOffset at, Func<CancellationToken, Task> run) => _steps.Add(new Step(at, _steps.Count, run));
+    private void Add(DateTimeOffset at, Func<CancellationToken, Task> run) => _steps.Add(new Step(Min(at, _last), _steps.Count, run));
 
     private DateTimeOffset Between(DateTimeOffset from, DateTimeOffset to) =>
         to <= from ? from : from + (to - from) * random.NextDouble();
@@ -202,8 +251,14 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         public Guid Id { get; set; }
     }
 
+    /// <summary>A capture to be made; known once its step has run.</summary>
+    private sealed class PlannedCapture
+    {
+        public Capture? Capture { get; set; }
+    }
+
     private sealed record Step(DateTimeOffset At, int Order, Func<CancellationToken, Task> Run);
 }
 
 /// <summary>What the generator wrote.</summary>
-internal sealed record SampleSummary(int Areas, int Tasks);
+internal sealed record SampleSummary(int Areas, int Tasks, int Captures);

@@ -1,0 +1,209 @@
+@page "/inbox"
+@inject CaptureService Captures
+@inject TaskChanges TaskChanges
+@inject AreaTreeState AreaTree
+@inject UserClock Clock
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+<PageTitle>Inbox · Avysen</PageTitle>
+<h1 tabindex="-1">Inbox</h1>
+
+<form class="task-form capture-form" @onsubmit="CaptureAsync">
+    <label for="capture-text">Capture</label>
+    <input id="capture-text" @bind="_text" maxlength="@Capture.TextMaxLength" autocomplete="off" />
+    <label for="capture-link">Link</label>
+    <input id="capture-link" type="url" @bind="_link" maxlength="@Capture.LinkMaxLength" autocomplete="off" aria-describedby="capture-link-hint" />
+    <span id="capture-link-hint" class="hint">Optional. A web address that goes with it.</span>
+    <div class="actions">
+        <button type="submit" class="primary">Add to Inbox</button>
+    </div>
+</form>
+
+@if (_error is not null)
+{
+    <p class="form-error" role="alert">@_error</p>
+}
+
+@if (_loaded && _inbox.Count == 0)
+{
+    <p class="empty">Nothing to process. New captures land here.</p>
+}
+else
+{
+    <ul class="capture-list">
+        @foreach (var capture in _inbox)
+        {
+            var title = CaptureService.SuggestTitle(capture);
+            <li @key="capture.Id">
+                <p class="capture-text">@capture.Text</p>
+                @if (capture.Link is { } link)
+                {
+                    <p class="capture-link"><a href="@link" target="_blank" rel="noopener noreferrer">@link</a></p>
+                }
+                <div class="task-line">
+                    <span class="task-meta">
+                        <time datetime="@capture.CreatedAt.UtcDateTime.ToString("O")">Captured @TaskFormat.When(capture.CreatedAt, Clock)</time>
+                    </span>
+                    @if (_processing?.Id != capture.Id)
+                    {
+                        <span class="task-actions">
+                            <button type="button" aria-label="@($"Make a task from {title}")" @onclick="() => StartProcessing(capture)">Make task</button>
+                            <button type="button" aria-label="@($"Discard {title}")" @onclick="() => DiscardAsync(capture)">Discard</button>
+                        </span>
+                    }
+                </div>
+
+                @if (_processing?.Id == capture.Id)
+                {
+                    <form class="task-form process-form" role="group" aria-label="@($"Make a task from {title}")" @onsubmit="ProcessAsync">
+                        <label for="process-title">Title</label>
+                        <input id="process-title" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
+
+                        <label for="process-area">Area</label>
+                        <select id="process-area" @bind="_areaId">
+                            <option value="">No area</option>
+                            @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+                            {
+                                <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
+                            }
+                        </select>
+
+                        <label for="process-due">Due date</label>
+                        <input id="process-due" type="date" @bind="_dueDate" />
+
+                        <div class="actions">
+                            <button type="submit" class="primary">Create task</button>
+                            <button type="button" @onclick="CancelProcessing">Cancel</button>
+                        </div>
+                    </form>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<Capture> _inbox = [];
+    private bool _loaded;
+    private string _text = "";
+    private string _link = "";
+    private string? _error;
+    private Capture? _processing;
+    private string _title = "";
+    private string _areaId = "";
+    private DateOnly? _dueDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AreaTree.EnsureLoadedAsync();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _inbox = await Captures.ListInboxAsync();
+        _loaded = true;
+        if (_processing is not null && _inbox.All(capture => capture.Id != _processing.Id))
+        {
+            _processing = null;
+        }
+    }
+
+    private async Task CaptureAsync()
+    {
+        try
+        {
+            await Captures.CaptureAsync(_text, _link);
+            (_text, _link, _error) = ("", "", null);
+            await ReloadAsync();
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private void StartProcessing(Capture capture)
+    {
+        _processing = capture;
+        _title = CaptureService.SuggestTitle(capture);
+        _areaId = "";
+        _dueDate = null;
+        _error = null;
+    }
+
+    private void CancelProcessing() => _processing = null;
+
+    private async Task ProcessAsync()
+    {
+        if (_processing is not { } capture)
+        {
+            return;
+        }
+
+        try
+        {
+            var details = new TaskDetails(_title, "", WorkTaskStatus.ToDo, Priority.None, _dueDate, null,
+                Guid.TryParse(_areaId, out var areaId) ? areaId : null);
+            var task = await Captures.ProcessIntoTaskAsync(capture, details);
+            (_processing, _error) = (null, null);
+            await ReloadAsync();
+            await TaskChanges.NotifyAsync();
+            Toasts.Show($"Task created: “{task.Title}”", "Open", () =>
+            {
+                Navigation.NavigateTo($"tasks/{task.Id}");
+                return Task.CompletedTask;
+            });
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (RecordConflictException)
+        {
+            await ShowConflictAsync("no task was created");
+        }
+    }
+
+    private async Task DiscardAsync(Capture capture)
+    {
+        try
+        {
+            await Captures.DiscardAsync(capture);
+            _error = null;
+        }
+        catch (RecordConflictException)
+        {
+            await ShowConflictAsync("it wasn't discarded");
+            return;
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+            return;
+        }
+
+        await ReloadAsync();
+        Toasts.Show("Discarded", "Undo", async () =>
+        {
+            try
+            {
+                await Captures.RestoreAsync(capture);
+                await ReloadAsync();
+            }
+            catch (Exception exception) when (exception is RecordConflictException or RuleException)
+            {
+                await ShowConflictAsync("it wasn't put back");
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task ShowConflictAsync(string outcome)
+    {
+        _error = $"This capture was changed somewhere else, so {outcome}. The Inbox now shows the latest.";
+        await ReloadAsync();
+    }
+}

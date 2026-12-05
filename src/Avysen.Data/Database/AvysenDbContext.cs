@@ -20,6 +20,10 @@ public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options, T
 
     public DbSet<Core.Tasks.TaskActivity> TaskActivity => Set<Core.Tasks.TaskActivity>();
 
+    public DbSet<Core.Captures.Capture> Captures => Set<Core.Captures.Capture>();
+
+    public DbSet<Core.Captures.CaptureOutput> CaptureOutputs => Set<Core.Captures.CaptureOutput>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         var stamps = RecordStamps.Apply(ChangeTracker, timeProvider.GetUtcNow());

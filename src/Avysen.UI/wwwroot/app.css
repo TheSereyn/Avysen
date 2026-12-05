@@ -335,3 +335,40 @@ input[type="checkbox"] {
     font-weight: 400;
     font-size: 0.875rem;
 }
+
+.capture-form {
+    margin-bottom: 1.5rem;
+}
+
+.capture-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.capture-list li {
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Captured text keeps the line breaks it was typed with. */
+.capture-text {
+    margin: 0 0 0.25rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+blockquote.capture-text {
+    margin: 0.5rem 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--border);
+}
+
+.capture-link {
+    margin: 0 0 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.process-form {
+    margin: 0.75rem 0 0.25rem;
+}

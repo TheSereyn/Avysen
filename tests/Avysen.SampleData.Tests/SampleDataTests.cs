@@ -1,3 +1,4 @@
+using Avysen.Core.Captures;
 using Avysen.Core.Tasks;
 using Avysen.Data.Database;
 using Microsoft.Data.Sqlite;
@@ -20,7 +21,9 @@ public class SampleDataTests
         var summary = await SampleData.FillAsync(new SampleOptions(directory.Path, 300, 1), _now, _london);
 
         await using var context = directory.CreateDbContext();
-        await Assert.That(summary).IsEqualTo(new SampleSummary(14, 300));
+        await Assert.That(summary.Areas).IsEqualTo(14);
+        await Assert.That(summary.Tasks).IsEqualTo(300);
+        await Assert.That(await context.Captures.IgnoreQueryFilters().CountAsync()).IsEqualTo(summary.Captures);
         await Assert.That(await context.Tasks.IgnoreQueryFilters().CountAsync()).IsEqualTo(300);
         await Assert.That(await context.Areas.CountAsync()).IsEqualTo(14);
         await Assert.That(await context.Areas.CountAsync(area => area.ParentId != null)).IsEqualTo(8);
@@ -76,6 +79,30 @@ public class SampleDataTests
         // Every task was created through the task service, which logs it.
         var created = await context.TaskActivity.CountAsync(entry => entry.Kind == TaskActivityKind.Created);
         await Assert.That(created).IsEqualTo(tasks.Count);
+    }
+
+    [Test]
+    public async Task Leaves_recent_captures_in_the_inbox_and_processes_others_into_tasks()
+    {
+        using var directory = new TemporaryDirectory();
+        await SampleData.FillAsync(new SampleOptions(directory.Path, 1000, 1), _now, _london);
+
+        await using var context = directory.CreateDbContext();
+        var captures = await context.Captures.ToListAsync();
+        var inbox = captures.Where(capture => capture.State == CaptureState.New).ToList();
+        await Assert.That(inbox.Count).IsEqualTo(25);
+        await Assert.That(inbox.All(capture => capture.CreatedAt >= _now - TimeSpan.FromDays(10))).IsTrue();
+        await Assert.That(inbox.Any(capture => capture.Link is not null)).IsTrue();
+        await Assert.That(captures.Count(capture => capture.State == CaptureState.Discarded)).IsEqualTo(10);
+
+        // Each processed capture produced one task, made after it was captured.
+        var processed = captures.Where(capture => capture.State == CaptureState.Processed).ToList();
+        await Assert.That(processed).IsNotEmpty();
+        var outputs = await context.CaptureOutputs.ToListAsync();
+        await Assert.That(outputs.Select(output => output.CaptureId).Order()).IsEquivalentTo(processed.Select(capture => capture.Id).Order(), CollectionOrdering.Matching);
+        var tasks = await context.Tasks.IgnoreQueryFilters().ToDictionaryAsync(task => task.Id);
+        await Assert.That(outputs.All(output => tasks.ContainsKey(output.RecordId))).IsTrue();
+        await Assert.That(processed.All(capture => capture.ProcessedAt > capture.CreatedAt)).IsTrue();
     }
 
     [Test]

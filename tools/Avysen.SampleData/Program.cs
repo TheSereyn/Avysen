@@ -25,7 +25,7 @@ var stopwatch = Stopwatch.StartNew();
 try
 {
     var summary = await SampleData.FillAsync(options, TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local, cancel.Token);
-    Console.WriteLine($"Added {summary.Areas} areas and {summary.Tasks} tasks to {options.DataDirectory} in {stopwatch.Elapsed.TotalSeconds:0.0} s.");
+    Console.WriteLine($"Added {summary.Areas} areas, {summary.Tasks} tasks and {summary.Captures} captures to {options.DataDirectory} in {stopwatch.Elapsed.TotalSeconds:0.0} s.");
     return 0;
 }
 catch (InvalidOperationException exception)
