@@ -1,0 +1,161 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace Avysen.Data.Tests.Database;
+
+/// <summary>
+/// Upgrades a database made by each released version, committed in UpgradeFixtures, to the current
+/// schema, and checks that nothing in it is lost. See UpgradeFixtures/README.md.
+/// </summary>
+public partial class UpgradeTests
+{
+    private static readonly string _fixtureFolder = Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures");
+
+    public static IEnumerable<string> Fixtures() =>
+        Directory.EnumerateFiles(_fixtureFolder, "avysen-*.db").Select(Path.GetFileName).Order()!;
+
+    [Test]
+    public async Task Every_released_version_has_a_fixture()
+    {
+        var metainfo = XDocument.Load(Path.Combine(RepositoryRoot(), "packaging", "flatpak", "com.thesereyn.Avysen.metainfo.xml"));
+        var released = metainfo.Descendants("release").Select(release => (string)release.Attribute("version")!).ToList();
+
+        await Assert.That(released).IsNotEmpty();
+        foreach (var version in released)
+        {
+            await Assert.That(File.Exists(Path.Combine(_fixtureFolder, $"avysen-{version}.db")))
+                .IsTrue().Because($"a database made by {version} must be committed in UpgradeFixtures");
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Fixtures))]
+    public async Task A_released_database_upgrades_to_the_current_schema(string fixture)
+    {
+        using var database = DatabaseFrom(fixture);
+
+        await database.CreateMigrator().MigrateAsync();
+
+        await using var context = database.CreateDbContext();
+        await Assert.That(await context.Database.GetPendingMigrationsAsync()).IsEmpty();
+        await Assert.That(await context.Database.GetAppliedMigrationsAsync()).IsEquivalentTo(context.Database.GetMigrations());
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Fixtures))]
+    public async Task Upgrading_keeps_every_row_and_value(string fixture)
+    {
+        using var database = DatabaseFrom(fixture);
+        var before = ReadAllRows(database.Location.DatabasePath);
+        await Assert.That(before.Values.Sum(rows => rows.Count)).IsGreaterThan(0).Because("a fixture must hold synthetic data");
+
+        await database.CreateMigrator().MigrateAsync();
+
+        var after = ReadAllRows(database.Location.DatabasePath);
+        foreach (var (table, rows) in before)
+        {
+            await Assert.That(after.ContainsKey(table)).IsTrue().Because($"table {table} must still exist");
+            var upgraded = after[table].ToDictionary(row => row["Id"]!);
+            foreach (var row in rows)
+            {
+                await Assert.That(upgraded.ContainsKey(row["Id"]!)).IsTrue().Because($"row {row["Id"]} of {table} must still exist");
+                foreach (var (column, value) in row)
+                {
+                    await Assert.That(upgraded[row["Id"]!].GetValueOrDefault(column)).IsEqualTo(value)
+                        .Because($"{table}.{column} of row {row["Id"]} must keep its value");
+                }
+            }
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Fixtures))]
+    public async Task The_current_model_reads_every_upgraded_record(string fixture)
+    {
+        using var database = DatabaseFrom(fixture);
+        var rowCount = ReadAllRows(database.Location.DatabasePath)["Settings"].Count;
+
+        await database.CreateMigrator().MigrateAsync();
+
+        await using var context = database.CreateDbContext();
+        var settings = await context.Settings.IgnoreQueryFilters().ToListAsync();
+        await Assert.That(settings.Count).IsEqualTo(rowCount);
+        foreach (var setting in settings)
+        {
+            await Assert.That(setting.Id).IsNotEqualTo(Guid.Empty);
+            await Assert.That(setting.Revision).IsGreaterThan(0);
+            await Assert.That(setting.UpdatedAt).IsGreaterThanOrEqualTo(setting.CreatedAt);
+        }
+    }
+
+    private static TemporaryDatabase DatabaseFrom(string fixture)
+    {
+        var database = new TemporaryDatabase();
+        Directory.CreateDirectory(Path.GetDirectoryName(database.Location.DatabasePath)!);
+        File.Copy(Path.Combine(_fixtureFolder, fixture), database.Location.DatabasePath);
+        return database;
+    }
+
+    /// <summary>Every row of every application table, keyed by table name, read without EF Core.</summary>
+    private static Dictionary<string, List<Dictionary<string, object?>>> ReadAllRows(string databasePath)
+    {
+        using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
+        connection.Open();
+        var tables = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_\\_EF%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        var rows = new Dictionary<string, List<Dictionary<string, object?>>>();
+        foreach (var table in tables)
+        {
+            if (!SafeName().IsMatch(table))
+            {
+                throw new InvalidOperationException($"Unexpected table name {table}.");
+            }
+
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT * FROM \"{table}\"";
+            using var reader = command.ExecuteReader();
+            var tableRows = new List<Dictionary<string, object?>>();
+            while (reader.Read())
+            {
+                var row = new Dictionary<string, object?>();
+                for (var i = 0; i < reader.FieldCount; i++)
+                {
+                    row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                }
+
+                tableRows.Add(row);
+            }
+
+            rows[table] = tableRows;
+        }
+
+        return rows;
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Avysen.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException($"Avysen.slnx was not found above {AppContext.BaseDirectory}.");
+    }
+
+    [GeneratedRegex("^[A-Za-z0-9_]+$")]
+    private static partial Regex SafeName();
+}

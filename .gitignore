@@ -18,6 +18,8 @@ coverage*.xml
 *.db
 *.db-shm
 *.db-wal
+# Databases made by released versions, for the upgrade tests (synthetic data only).
+!tests/Avysen.Data.Tests/UpgradeFixtures/*.db
 
 # Shell
 shell/node_modules/

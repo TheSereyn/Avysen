@@ -135,7 +135,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views.
 - Value objects such as repeat rules, reminder offsets, dashboard layouts and widget settings are EF Core complex types mapped to JSON columns.
 - Migrations run at start-up after an automatic backup. A failed migration restores that backup and reports the error. The app never wipes data to recover.
-- Every release must upgrade a database from every earlier released version, tested in CI.
+- Every release must upgrade a database from every earlier released version, tested in CI: a database made by each release is committed in `tests/Avysen.Data.Tests/UpgradeFixtures` and the upgrade tests migrate each one and compare every row.
 
 **Page content** is one JSON document per page in the editor's tree format, with a schema version. Node and mark types are Avysen's own, defined in C# and mirrored by the TypeScript schema. On save, the host extracts plain text (for search), outgoing links and embeds (for backlinks and the Link table) and attachment references. Saves are debounced (about 1 second after typing stops) and on blur; the UI shows Saved or Saving. Stored JSON is read strictly (`JsonSerializerOptions.Strict`, duplicate properties rejected).
 

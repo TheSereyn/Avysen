@@ -1,0 +1,21 @@
+# Upgrade fixtures
+
+One SQLite database for each released version, named `avysen-X.Y.Z.db`. `UpgradeTests` copies each one, migrates it to the current schema and checks that every row and value is still there and that the current model reads every record. A test fails if a version listed in the Flatpak metainfo has no fixture.
+
+Fixtures hold synthetic data only. Never commit a database that has been used for real.
+
+## Making a fixture for a release
+
+In the release's preparation pull request (see [docs/releasing.md](../../../docs/releasing.md)):
+
+1. Create a database with the release's own migrations, in an empty folder: `TMPDIR=<folder> dotnet ef database update --project src/Avysen.Data`. The design-time factory puts `avysen.db` in the temporary folder.
+2. Switch it to write-ahead logging like the app does: `sqlite3 <folder>/avysen.db "PRAGMA journal_mode=WAL;"`.
+3. Add a few synthetic rows to every table the release has, including archived and deleted rows.
+4. Fold the write-ahead log into the file: `sqlite3 <folder>/avysen.db "PRAGMA wal_checkpoint(TRUNCATE);"`.
+5. Copy it here as `avysen-X.Y.Z.db`. A fixture is never changed once its version is released.
+
+## Fixtures
+
+| Fixture | Contents |
+| --- | --- |
+| `avysen-0.1.0.db` | The 0.1.0 schema, made with the `v0.1.0` tag's migrations, and four synthetic settings: one plain, one changed, one archived and one deleted. 0.1.0 itself stored no rows. |

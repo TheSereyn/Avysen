@@ -9,6 +9,7 @@ On a branch, in a pull request like any other change:
 - [ ] Set the version in `Directory.Build.props` (`<Version>`) and in `shell/package.json`, then run `npm install --package-lock-only` in `shell/` so the lock file carries it too.
 - [ ] Add a `<release version="X.Y.Z" date="YYYY-MM-DD"/>` entry at the top of `<releases>` in `packaging/flatpak/com.thesereyn.Avysen.metainfo.xml`.
 - [ ] Run `node packaging/check-version.mjs`. CI runs it too.
+- [ ] Add an upgrade fixture, `tests/Avysen.Data.Tests/UpgradeFixtures/avysen-X.Y.Z.db`: a database made by this version holding synthetic data in every table, as that folder's README describes. The upgrade tests fail without it once the metainfo lists the version.
 - [ ] If any dependency, the .NET SDK or Electron changed since the last release, check that `node packaging/flatpak/generate-sources.mjs` leaves `packaging/flatpak/generated/` unchanged. The Packages workflow also checks this.
 - [ ] Merge once CI and the Packages workflow are green.
 
