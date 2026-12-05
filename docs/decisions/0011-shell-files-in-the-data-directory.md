@@ -1,6 +1,6 @@
 # 0011: The shell keeps its files in the data directory
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-04
 - Issue: #13
 
