@@ -1,13 +1,30 @@
 @inherits LayoutComponentBase
 
-<div class="app">
+@* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. *@
+<div class="app" tabindex="-1" @ref="_frame" @onkeydown="OnKeyDown">
     <header class="app-header">
         <span class="app-name">Avysen</span>
+        <button type="button" class="shortcuts-button" aria-keyshortcuts="@KeyboardShortcuts.ShowShortcuts.AriaKeys" @ref="_shortcutsButton" @onclick="ShowHelpFromButton">
+            Keyboard shortcuts
+        </button>
     </header>
 
-    <main class="app-content">
-        @Body
-    </main>
+    <div class="app-body">
+        <nav class="sidebar" aria-label="Main">
+            <ul>
+                <li><NavLink href="" Match="NavLinkMatch.All">Home</NavLink></li>
+            </ul>
+        </nav>
+
+        <main class="app-content">
+            @Body
+        </main>
+    </div>
+
+    @if (_helpOpen)
+    {
+        <KeyboardHelp OnClose="CloseHelpAsync" />
+    }
 </div>
 
 <div id="blazor-error-ui" data-nosnippet role="alert">
@@ -15,3 +32,44 @@
     <a href="." class="reload">Reload</a>
     <button type="button" class="dismiss" aria-label="Dismiss">×</button>
 </div>
+
+@code {
+    private ElementReference _frame;
+    private ElementReference _shortcutsButton;
+    private bool _helpOpen;
+    private bool _helpOpenedFromButton;
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (KeyboardShortcuts.IsShowShortcuts(e))
+        {
+            if (_helpOpen)
+            {
+                await CloseHelpAsync();
+            }
+            else
+            {
+                _helpOpen = true;
+                _helpOpenedFromButton = false;
+            }
+        }
+        else if (e.Key == "Escape" && _helpOpen)
+        {
+            await CloseHelpAsync();
+        }
+    }
+
+    private void ShowHelpFromButton()
+    {
+        _helpOpen = true;
+        _helpOpenedFromButton = true;
+    }
+
+    private async Task CloseHelpAsync()
+    {
+        _helpOpen = false;
+        StateHasChanged();
+        // Focus goes back where it came from: the button, or the frame so shortcuts keep working.
+        await (_helpOpenedFromButton ? _shortcutsButton : _frame).FocusAsync();
+    }
+}

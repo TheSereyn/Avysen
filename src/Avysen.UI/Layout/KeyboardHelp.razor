@@ -1,0 +1,49 @@
+@* The list of keyboard shortcuts, opened with Ctrl+/. Escape, Ctrl+/ or Close shuts it. *@
+
+<div class="keyboard-help-backdrop">
+    <div class="keyboard-help" role="dialog" aria-modal="true" aria-labelledby="keyboard-help-title" tabindex="-1" @ref="_dialog">
+        <h2 id="keyboard-help-title">Keyboard shortcuts</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Keys</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var shortcut in KeyboardShortcuts.All)
+                {
+                    <tr>
+                        <td>
+                            @for (var i = 0; i < shortcut.Keys.Count; i++)
+                            {
+                                @if (i > 0)
+                                {
+                                    <span aria-hidden="true">+</span>
+                                }
+                                <kbd>@shortcut.Keys[i]</kbd>
+                            }
+                        </td>
+                        <td>@shortcut.Action</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button type="button" class="keyboard-help-close" @onclick="OnClose">Close</button>
+    </div>
+</div>
+
+@code {
+    private ElementReference _dialog;
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _dialog.FocusAsync();
+        }
+    }
+}

@@ -61,6 +61,16 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await until(() => window.evaluate((w) => w.isVisible()), 'the app window to show');
     await until(async () => app.windows().every((w) => !w.url().endsWith('splash.html')), 'the splash to close');
 
+    // The app frame: Ctrl+/ lists the keyboard shortcuts and Escape closes them. Keys pressed before
+    // the page is interactive go unhandled, so press until the list shows.
+    const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await until(async () => {
+      await page.keyboard.press('Control+Slash');
+      return shortcuts.isVisible();
+    }, 'Ctrl+/ to show the keyboard shortcuts');
+    await page.keyboard.press('Escape');
+    await shortcuts.waitFor({ state: 'detached' });
+
     // Close to the tray: the window hides, the app and host keep running, and the notice is recorded.
     await window.evaluate((w) => w.close());
     await until(async () => !(await window.evaluate((w) => w.isVisible())), 'the window to hide');
