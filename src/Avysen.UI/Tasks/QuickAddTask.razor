@@ -1,0 +1,38 @@
+@inject TaskService Tasks
+@inject TaskChanges Changes
+
+@* One line to add a task by title, optionally into an area. *@
+<form class="inline-form" @onsubmit="AddAsync">
+    <label for="@_inputId">New task</label>
+    <input id="@_inputId" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
+    <button type="submit">Add</button>
+</form>
+
+@if (_error is not null)
+{
+    <p class="form-error" role="alert">@_error</p>
+}
+
+@code {
+    private readonly string _inputId = $"quick-add-{Guid.NewGuid():N}";
+    private string _title = "";
+    private string? _error;
+
+    [Parameter]
+    public Guid? AreaId { get; set; }
+
+    private async Task AddAsync()
+    {
+        try
+        {
+            await Tasks.CreateAsync(_title, AreaId);
+            _title = "";
+            _error = null;
+            await Changes.NotifyAsync();
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+}

@@ -81,6 +81,20 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByLabel('New sub-area').fill('Garden');
     await page.getByRole('button', { name: 'Create' }).click();
     await sidebar.locator('.area-tree .area-tree').getByRole('link', { name: 'Garden' }).waitFor();
+
+    // Tasks: Ctrl+N creates one and opens it; saving logs the change; deleting offers undo.
+    await page.keyboard.press('Control+KeyN');
+    await page.getByRole('dialog', { name: 'New task' }).getByLabel('Title').fill('Mow the lawn');
+    await page.keyboard.press('Enter');
+    await page.locator('h1', { hasText: 'Mow the lawn' }).waitFor();
+    await page.getByLabel('Status').selectOption({ label: 'Done' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Status: To do → Done').waitFor();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.locator('h1', { hasText: 'All tasks' }).waitFor();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('link', { name: 'Mow the lawn' }).waitFor();
+
     await sidebar.getByRole('link', { name: 'Home' }).first().click();
     await page.locator('h1', { hasText: 'Avysen' }).waitFor();
 

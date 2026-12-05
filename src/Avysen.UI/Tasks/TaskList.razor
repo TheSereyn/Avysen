@@ -1,0 +1,46 @@
+@inject UserClock Clock
+@inject AreaTreeState AreaTree
+
+@if (Tasks.Count == 0)
+{
+    <p class="empty">@EmptyText</p>
+}
+else
+{
+    <ul class="task-list">
+        @foreach (var task in Tasks)
+        {
+            <li @key="task.Id" class="@(task.IsOpen ? null : "closed")">
+                <a href="@($"tasks/{task.Id}")">@task.Title</a>
+                <span class="task-meta">
+                    <span class="status status-@task.Status.ToString().ToLowerInvariant()">@TaskLabels.Of(task.Status)</span>
+                    @if (task.Priority != Priority.None)
+                    {
+                        <span>@TaskLabels.Of(task.Priority) priority</span>
+                    }
+                    @if (TaskFormat.Due(task, Clock) is { } due)
+                    {
+                        <span>Due @due</span>
+                    }
+                    @if (ShowArea && task.AreaId is { } areaId && AreaTree.Find(areaId) is { } area)
+                    {
+                        <span>@area.Area.Name</span>
+                    }
+                </span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WorkTask> Tasks { get; set; } = [];
+
+    [Parameter]
+    public bool ShowArea { get; set; } = true;
+
+    [Parameter]
+    public string EmptyText { get; set; } = "No tasks.";
+
+    protected override Task OnInitializedAsync() => AreaTree.EnsureLoadedAsync();
+}

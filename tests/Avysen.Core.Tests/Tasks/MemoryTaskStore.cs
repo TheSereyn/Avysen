@@ -1,0 +1,67 @@
+using System.Text.Json;
+using Avysen.Core.Records;
+using Avysen.Core.Tasks;
+
+namespace Avysen.Core.Tests.Tasks;
+
+/// <summary>A task store in memory that hands out copies and checks revisions like the real one.</summary>
+internal sealed class MemoryTaskStore : ITaskStore
+{
+    private readonly Dictionary<Guid, WorkTask> _tasks = [];
+
+    public List<TaskActivity> Activity { get; } = [];
+
+    public IEnumerable<WorkTask> All => _tasks.Values.Select(Copy);
+
+    public Task<WorkTask?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_tasks.TryGetValue(id, out var task) && Live(task) ? Copy(task) : null);
+
+    public Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<WorkTask>>(_tasks.Values
+            .Where(task => Live(task) && (areaId is null || task.AreaId == areaId))
+            .OrderBy(task => task.Id)
+            .Select(Copy)
+            .ToList());
+
+    public Task AddAsync(WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
+    {
+        task.Id = Guid.CreateVersion7();
+        task.Revision = 1;
+        _tasks[task.Id] = Copy(task);
+        foreach (var entry in activity)
+        {
+            entry.Id = Guid.CreateVersion7();
+            entry.TaskId = task.Id;
+            Activity.Add(entry);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
+    {
+        if (!_tasks.TryGetValue(task.Id, out var stored) || stored.Revision != task.Revision)
+        {
+            throw new RecordConflictException(nameof(WorkTask), task.Id);
+        }
+
+        task.Revision++;
+        _tasks[task.Id] = Copy(task);
+        foreach (var entry in activity)
+        {
+            entry.Id = Guid.CreateVersion7();
+            Activity.Add(entry);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<TaskActivity>> ListActivityAsync(Guid taskId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TaskActivity>>(Activity.Where(entry => entry.TaskId == taskId).ToList());
+
+    /// <summary>Changes a stored task behind the caller's back, as another window would.</summary>
+    public void ChangeElsewhere(Guid id) => _tasks[id].Revision++;
+
+    private static bool Live(WorkTask task) => !task.IsArchived && task.DeletedAt is null;
+
+    private static WorkTask Copy(WorkTask task) => JsonSerializer.Deserialize<WorkTask>(JsonSerializer.Serialize(task))!;
+}

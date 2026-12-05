@@ -1,7 +1,14 @@
+using System.Globalization;
 using Avysen.Core.Areas;
+using Avysen.Core.Tasks;
+using Avysen.Core.Time;
 using Avysen.UI.Areas;
+using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
+using Avysen.UI.Tests.Tasks;
+using Avysen.UI.Toasts;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -12,15 +19,41 @@ internal sealed class AppTestContext : BunitContext
 {
     public AppTestContext()
     {
+        // Dates and times on screen follow the culture; pin one so the tests read the same everywhere.
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+        Time.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Europe/London"));
         Services.AddSingleton<TimeProvider>(Time);
+        Services.AddSingleton<UserClock>();
         Services.AddSingleton<IAreaStore>(AreaStore);
         Services.AddSingleton<AreaService>();
+        Services.AddSingleton<ITaskStore>(TaskStore);
+        Services.AddSingleton<TaskService>();
         Services.AddScoped<AreaTreeState>();
+        Services.AddScoped<TaskChanges>();
+        Services.AddScoped<ToastService>();
     }
 
-    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero));
+    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero));
 
     public MemoryAreaStore AreaStore { get; } = new();
 
+    public MemoryTaskStore TaskStore { get; } = new();
+
     public AreaService Areas => Services.GetRequiredService<AreaService>();
+
+    public TaskService Tasks => Services.GetRequiredService<TaskService>();
+
+    public string CurrentUri => Services.GetRequiredService<NavigationManager>().Uri;
+
+    /// <summary>A layout body showing one page, with its parameters by name.</summary>
+    public static RenderFragment Page<TPage>(IReadOnlyDictionary<string, object?>? parameters = null) where TPage : IComponent => builder =>
+    {
+        builder.OpenComponent<TPage>(0);
+        foreach (var (name, value) in parameters ?? new Dictionary<string, object?>())
+        {
+            builder.AddAttribute(1, name, value);
+        }
+
+        builder.CloseComponent();
+    };
 }

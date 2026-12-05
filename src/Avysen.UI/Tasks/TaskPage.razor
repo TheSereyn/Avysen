@@ -1,0 +1,195 @@
+@page "/tasks/{Id:guid}"
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject AreaTreeState AreaTree
+@inject UserClock Clock
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@if (_loaded && _task is null)
+{
+    <PageTitle>Task not found · Avysen</PageTitle>
+    <h1 tabindex="-1">Task not found</h1>
+    <p>This task has been deleted or never existed. <a href="tasks">See all tasks</a>.</p>
+}
+else if (_task is not null)
+{
+    <PageTitle>@_task.Title · Avysen</PageTitle>
+    <h1 tabindex="-1">@_task.Title</h1>
+
+    @if (_error is not null)
+    {
+        <div class="form-error" role="alert">
+            <p>@_error</p>
+            @if (_conflict)
+            {
+                <button type="button" @onclick="ReloadAsync">Reload</button>
+            }
+        </div>
+    }
+
+    <form class="task-form" @onsubmit="SaveAsync">
+        <label for="task-title">Title</label>
+        <input id="task-title" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
+
+        <label for="task-status">Status</label>
+        <select id="task-status" @bind="_status">
+            @foreach (var status in Enum.GetValues<WorkTaskStatus>())
+            {
+                <option value="@status">@TaskLabels.Of(status)</option>
+            }
+        </select>
+
+        <label for="task-priority">Priority</label>
+        <select id="task-priority" @bind="_priority">
+            @foreach (var priority in Enum.GetValues<Priority>())
+            {
+                <option value="@priority">@TaskLabels.Of(priority)</option>
+            }
+        </select>
+
+        <label for="task-due-date">Due date</label>
+        <input id="task-due-date" type="date" @bind="_dueDate" />
+
+        <label for="task-due-time">Due time</label>
+        <input id="task-due-time" type="time" @bind="_dueTime" disabled="@(_dueDate is null)" aria-describedby="task-due-time-hint" />
+        <span id="task-due-time-hint" class="hint">Optional. Needs a due date.</span>
+
+        <label for="task-area">Area</label>
+        <select id="task-area" @bind="_areaId">
+            <option value="">No area</option>
+            @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+            {
+                <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
+            }
+        </select>
+
+        <label for="task-notes">Notes</label>
+        <textarea id="task-notes" rows="5" @bind="_notes"></textarea>
+
+        <div class="actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" class="danger" @onclick="DeleteAsync">Delete</button>
+            <span role="status">@_saved</span>
+        </div>
+    </form>
+
+    <section aria-labelledby="activity-heading">
+        <h2 id="activity-heading">Activity</h2>
+        <ol class="activity">
+            @foreach (var entry in _activity)
+            {
+                <li @key="entry.Id">
+                    <time datetime="@entry.CreatedAt.UtcDateTime.ToString("O")">@TaskFormat.When(entry.CreatedAt, Clock)</time>
+                    <span>@TaskFormat.Activity(entry, AreaService.Flatten(AreaTree.Tree).Select(node => node.Area).ToList(), Clock)</span>
+                </li>
+            }
+        </ol>
+    </section>
+}
+
+@code {
+    private WorkTask? _task;
+    private IReadOnlyList<TaskActivity> _activity = [];
+    private bool _loaded;
+    private string _title = "";
+    private string _notes = "";
+    private WorkTaskStatus _status;
+    private Priority _priority;
+    private DateOnly? _dueDate;
+    private TimeOnly? _dueTime;
+    private string _areaId = "";
+    private string? _error;
+    private string? _saved;
+    private bool _conflict;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await AreaTree.EnsureLoadedAsync();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _task = await Tasks.FindAsync(Id);
+        _loaded = true;
+        _error = null;
+        _saved = null;
+        _conflict = false;
+        if (_task is not null)
+        {
+            ShowFields(_task);
+            _activity = await Tasks.GetActivityAsync(_task);
+        }
+    }
+
+    private void ShowFields(WorkTask task)
+    {
+        var details = Tasks.DetailsOf(task);
+        (_title, _notes, _status, _priority, _dueDate, _dueTime) =
+            (details.Title, details.Notes, details.Status, details.Priority, details.DueDate, details.DueTime);
+        _areaId = details.AreaId?.ToString() ?? "";
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_task is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var details = new TaskDetails(_title, _notes, _status, _priority, _dueDate, _dueDate is null ? null : _dueTime,
+                Guid.TryParse(_areaId, out var areaId) ? areaId : null);
+            await Tasks.SaveAsync(_task, details);
+            ShowFields(_task);
+            _activity = await Tasks.GetActivityAsync(_task);
+            _error = null;
+            _conflict = false;
+            _saved = "Saved";
+            await Changes.NotifyAsync();
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+            _saved = null;
+        }
+        catch (RecordConflictException)
+        {
+            _error = "This task was changed somewhere else since you opened it, so your changes weren't saved. Reload to see the latest.";
+            _conflict = true;
+            _saved = null;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_task is not { } task)
+        {
+            return;
+        }
+
+        try
+        {
+            await Tasks.DeleteAsync(task);
+        }
+        catch (RecordConflictException)
+        {
+            _error = "This task was changed somewhere else since you opened it, so it wasn't deleted. Reload to see the latest.";
+            _conflict = true;
+            return;
+        }
+
+        Navigation.NavigateTo("tasks");
+        await Changes.NotifyAsync();
+        Toasts.Show($"“{task.Title}” moved to the trash", "Undo", async () =>
+        {
+            await Tasks.RestoreAsync(task);
+            await Changes.NotifyAsync();
+        });
+    }
+}

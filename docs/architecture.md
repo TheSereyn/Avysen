@@ -146,7 +146,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 
 **Search** is an FTS5 index over titles, page text, task notes and capture text. It is derived data and can be rebuilt at any time.
 
-**Activity log** records task and project status changes, due date changes and moves, with timestamps, and marks AI-originated changes. There is no sync journal or event sourcing.
+**Activity log** records task and project status changes, due date changes and moves, with timestamps, and marks AI-originated changes. There is no sync journal or event sourcing. Task entries live in `TaskActivity`, written in the same transaction as the change they describe, with the old and new values as invariant text (a status name, an ISO date with an optional UTC instant, or an area ID).
 
 **Settings** live in the database, one row per setting with a JSON value, read and written through `SettingsService` with typed `SettingKey<T>` names; a value that can't be read falls back to its default. Anything needed before the database opens, such as the data path and log level, goes in a small `appsettings.json`. Electron keeps its own state, such as whether the tray notice has been shown, in `shell/state.json` in the data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
@@ -212,7 +212,7 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 - "This project" and "this area" resolve from the page's or dashboard's context.
 - The filter is a C# record translated to an EF Core query, with tests that check exact results. Saved filters can be named and reused.
 
-**App frame:** the layout holds the header, the sidebar navigation and the app-wide keyboard shortcuts. Its frame element is focusable, so keys pressed anywhere in the app reach one Blazor handler without a JavaScript helper. Every shortcut is listed in `KeyboardShortcuts`, which Ctrl+/ shows. Unfinished areas of the app have no navigation entry.
+**App frame:** the layout holds the header, the sidebar navigation, the toast area and the app-wide keyboard shortcuts. Its frame element is focusable, so keys pressed anywhere in the app reach one Blazor handler without a JavaScript helper. Every shortcut is listed in `KeyboardShortcuts`, which Ctrl+/ shows. Unfinished areas of the app have no navigation entry. Undoable actions show one toast at a time with an Undo button (`ToastService`, per circuit), dismissed after 8 seconds.
 
 **Built-in views:** Inbox, Today, Upcoming, Overdue, Waiting, All tasks; each project's list, board and outline; each area's overview; Archive; Trash.
 

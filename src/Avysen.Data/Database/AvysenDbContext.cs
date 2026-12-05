@@ -16,6 +16,10 @@ public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options, T
 
     public DbSet<Core.Areas.Area> Areas => Set<Core.Areas.Area>();
 
+    public DbSet<Core.Tasks.WorkTask> Tasks => Set<Core.Tasks.WorkTask>();
+
+    public DbSet<Core.Tasks.TaskActivity> TaskActivity => Set<Core.Tasks.TaskActivity>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         var stamps = RecordStamps.Apply(ChangeTracker, timeProvider.GetUtcNow());

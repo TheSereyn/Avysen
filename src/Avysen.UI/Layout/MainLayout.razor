@@ -13,6 +13,7 @@
         <nav class="sidebar" aria-label="Main">
             <ul>
                 <li><NavLink href="" Match="NavLinkMatch.All">Home</NavLink></li>
+                <li><NavLink href="tasks" Match="NavLinkMatch.All">All tasks</NavLink></li>
                 <SidebarAreas />
             </ul>
         </nav>
@@ -26,6 +27,13 @@
     {
         <KeyboardHelp OnClose="CloseHelpAsync" />
     }
+
+    @if (_newTaskOpen)
+    {
+        <NewTaskDialog OnClose="CloseNewTaskAsync" />
+    }
+
+    <Toaster />
 </div>
 
 <div id="blazor-error-ui" data-nosnippet role="alert">
@@ -39,6 +47,7 @@
     private ElementReference _shortcutsButton;
     private bool _helpOpen;
     private bool _helpOpenedFromButton;
+    private bool _newTaskOpen;
 
     private async Task OnKeyDown(KeyboardEventArgs e)
     {
@@ -54,10 +63,25 @@
                 _helpOpenedFromButton = false;
             }
         }
+        else if (KeyboardShortcuts.IsNewTask(e) && !_helpOpen)
+        {
+            _newTaskOpen = true;
+        }
         else if (e.Key == "Escape" && _helpOpen)
         {
             await CloseHelpAsync();
         }
+        else if (e.Key == "Escape" && _newTaskOpen)
+        {
+            await CloseNewTaskAsync();
+        }
+    }
+
+    private async Task CloseNewTaskAsync()
+    {
+        _newTaskOpen = false;
+        StateHasChanged();
+        await _frame.FocusAsync();
     }
 
     private void ShowHelpFromButton()
