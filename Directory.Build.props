@@ -1,5 +1,10 @@
 <Project>
 
+  <!-- The app's version. A release tag (vX.Y.Z) must match it; see docs/releasing.md. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
