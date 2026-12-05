@@ -8,18 +8,27 @@ import { after, test } from 'node:test';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { hostExecutable } from '../src/hostExecutable.ts';
 
-// Runs the built shell (npm run build) with the published host (npm run host), as a user would.
+// Runs the built shell (npm run build) with the published host (npm run host), as a user would. With
+// AVYSEN_APP_PATH set to an installed app's executable, runs that instead, to check a package.
 // Electron needs a display: on Linux without a desktop session, run this under xvfb-run.
 
 const shellFolder = path.join(import.meta.dirname, '..');
-const electronExecutable = createRequire(import.meta.url)('electron') as string;
+const installedApp = process.env['AVYSEN_APP_PATH'];
+const appExecutable = installedApp ?? (createRequire(import.meta.url)('electron') as string);
+const appArgs = installedApp ? [] : [shellFolder];
 
-const executable = hostExecutable({ isPackaged: false, platform: process.platform, resourcesPath: '', appPath: shellFolder, env: process.env });
-if (!existsSync(executable)) {
-  throw new Error(`No host at ${executable}. Run \`npm run host\` first.`);
-}
-if (!existsSync(path.join(shellFolder, 'dist', 'main.cjs'))) {
-  throw new Error('The shell is not built. Run `npm run build` first.');
+if (installedApp) {
+  if (!existsSync(installedApp)) {
+    throw new Error(`No app at ${installedApp}.`);
+  }
+} else {
+  const executable = hostExecutable({ isPackaged: false, platform: process.platform, resourcesPath: '', appPath: shellFolder, env: process.env });
+  if (!existsSync(executable)) {
+    throw new Error(`No host at ${executable}. Run \`npm run host\` first.`);
+  }
+  if (!existsSync(path.join(shellFolder, 'dist', 'main.cjs'))) {
+    throw new Error('The shell is not built. Run `npm run build` first.');
+  }
 }
 
 const dataDirectory = mkdtempSync(path.join(os.tmpdir(), 'avysen-smoke-'));
@@ -34,7 +43,7 @@ for (const [name, value] of Object.entries(process.env)) {
 env['Avysen__DataDirectory'] = dataDirectory;
 
 test('starts with a splash, closes to the tray, comes back on a second launch and quits', { timeout: 180_000 }, async () => {
-  const app = await _electron.launch({ executablePath: electronExecutable, args: [shellFolder], cwd: shellFolder, env, timeout: 60_000 });
+  const app = await _electron.launch({ executablePath: appExecutable, args: appArgs, cwd: shellFolder, env, timeout: 60_000 });
   const electronProcess = app.process();
   const exited = new Promise<number | null>((resolve) => electronProcess.once('exit', (code) => resolve(code)));
   let output = '';
@@ -44,6 +53,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     // Start-up: the splash shows at once, then the page the host renders.
     const splash = await app.firstWindow();
     assert.match(splash.url(), /splash\.html$/);
+    assert.equal(await app.evaluate(({ app: electronApp }) => electronApp.isPackaged), installedApp !== undefined);
 
     const page = await appPage(app);
     await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
@@ -60,7 +70,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.locator('h1', { hasText: 'Avysen' }).waitFor();
 
     // A second launch hands over to the running copy, which shows its window again.
-    const second = spawn(electronExecutable, [shellFolder], { cwd: shellFolder, env, stdio: 'ignore' });
+    const second = spawn(appExecutable, appArgs, { cwd: shellFolder, env, stdio: 'ignore' });
     const secondExit = await new Promise<number | null>((resolve, reject) => {
       const timer = setTimeout(() => {
         second.kill();

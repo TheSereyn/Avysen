@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - packaging/**
+      - shell/package.json
+      - shell/package-lock.json
       - .github/workflows/packages.yml
   workflow_dispatch:
   workflow_call:
@@ -79,3 +81,114 @@ jobs:
           path: Avysen-x86_64.flatpak
           if-no-files-found: error
           retention-days: 14
+
+  windows:
+    name: Windows installers
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: shell/.node-version
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
+
+      - name: Install shell dependencies
+        working-directory: shell
+        run: npm ci
+
+      - name: Publish the hosts
+        run: |
+          dotnet publish src/Avysen.Host --configuration Release --runtime win-x64 --self-contained --output artifacts/host/win-x64
+          dotnet publish src/Avysen.Host --configuration Release --runtime win-arm64 --self-contained --output artifacts/host/win-arm64
+
+      - name: Build shell
+        working-directory: shell
+        run: npm run build
+
+      - name: Build installers
+        working-directory: shell
+        run: |
+          npx electron-builder --config ../packaging/windows/electron-builder.yml --win --x64 --publish never
+          npx electron-builder --config ../packaging/windows/electron-builder.yml --win --arm64 --publish never
+
+      - name: Upload installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: avysen-windows-installers
+          path: artifacts/installers/Avysen-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # Each installer on its own architecture: install, run the smoke test against the installed app, uninstall.
+  windows-install:
+    name: Install on ${{ matrix.name }}
+    needs: windows
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-2025
+            arch: x64
+          - name: Windows arm64
+            runner: windows-11-arm
+            arch: arm64
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: shell/.node-version
+          cache: npm
+          cache-dependency-path: shell/package-lock.json
+
+      - name: Install shell dependencies
+        working-directory: shell
+        run: npm ci
+
+      - name: Download installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: avysen-windows-installers
+          path: installers
+
+      - name: Install
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem installers -Filter "Avysen-Setup-*-${{ matrix.arch }}.exe" | Select-Object -First 1
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\avysen\Avysen.exe'
+          if (-not (Test-Path $app)) { throw "Avysen was not installed at $app." }
+          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\avysen\resources\host\Avysen.Host.exe'))) { throw 'The host was not installed.' }
+          "AVYSEN_APP_PATH=$app" >> $env:GITHUB_ENV
+
+      - name: Smoke test the installed app
+        working-directory: shell
+        run: npm run test:e2e
+
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\avysen'
+          Start-Process -FilePath (Join-Path $folder 'Uninstall Avysen.exe') -ArgumentList '/S' -Wait
+          # The uninstaller hands over to a copy of itself, so wait for the files to go.
+          for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $folder 'Avysen.exe')); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path (Join-Path $folder 'Avysen.exe')) { throw 'Avysen was not uninstalled.' }
