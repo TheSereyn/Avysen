@@ -1,6 +1,6 @@
 # 0013: Data protection keys are held in memory
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 - Issue: #52
 

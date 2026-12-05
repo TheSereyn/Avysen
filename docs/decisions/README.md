@@ -20,4 +20,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0010](0010-shell-passes-the-data-directory.md) | The shell passes the data directory to the host | Accepted |
 | [0011](0011-shell-files-in-the-data-directory.md) | The shell keeps its files in the data directory | Accepted |
 | [0012](0012-how-the-flatpak-is-built.md) | How the Flatpak is built | Accepted |
-| [0013](0013-data-protection-keys-in-memory.md) | Data protection keys are held in memory | Proposed |
+| [0013](0013-data-protection-keys-in-memory.md) | Data protection keys are held in memory | Accepted |
