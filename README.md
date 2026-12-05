@@ -86,6 +86,17 @@ dotnet watch --project src/Avysen.Host
 
 Then open <http://localhost:5180>. Port 5180 is forwarded from the container. In the Development environment the host signs the browser in for you through `/dev/sign-in`; that sign-in is compiled only into Debug builds. Data goes to `~/.local/share/avysen` inside the container.
 
+### Sample data
+
+To try the app with realistic data, fill a separate data directory with synthetic areas and tasks, then point the host at it:
+
+```sh
+dotnet run --project tools/Avysen.SampleData -- --data ~/avysen-sample --tasks 2000
+Avysen__DataDirectory=~/avysen-sample dotnet watch --project src/Avysen.Host
+```
+
+`--tasks` takes up to 10,000, the size of the performance test dataset, and `--seed` picks a different but repeatable set. The generator only writes to a database with no areas or tasks in it, so it never mixes with your own data. Everything it writes is invented.
+
 ### Running the Electron shell
 
 The shell needs a desktop, which the container doesn't have, so it runs on your own machine with a host published from the container:

@@ -82,6 +82,7 @@ node packaging/check-version.mjs             # the version agrees everywhere
 
 # Run
 dotnet watch --project src/Avysen.Host       # browser loop on http://localhost:5180
+dotnet run --project tools/Avysen.SampleData -- --data <dir> --tasks 2000   # synthetic data in an empty data directory
 
 # Shell (in shell/)
 npm ci

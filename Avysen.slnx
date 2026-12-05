@@ -10,6 +10,10 @@
     <Project Path="tests/Avysen.Core.Tests/Avysen.Core.Tests.csproj" />
     <Project Path="tests/Avysen.Data.Tests/Avysen.Data.Tests.csproj" />
     <Project Path="tests/Avysen.Host.Tests/Avysen.Host.Tests.csproj" />
+    <Project Path="tests/Avysen.SampleData.Tests/Avysen.SampleData.Tests.csproj" />
     <Project Path="tests/Avysen.UI.Tests/Avysen.UI.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Avysen.SampleData/Avysen.SampleData.csproj" />
   </Folder>
 </Solution>
