@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A development command, not part of the app: it fills a data directory with synthetic data. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Avysen.Core\Avysen.Core.csproj" />
+    <ProjectReference Include="..\..\src\Avysen.Data\Avysen.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Avysen.SampleData.Tests" />
+  </ItemGroup>
+
+</Project>

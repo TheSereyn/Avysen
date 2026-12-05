@@ -75,6 +75,7 @@ If the host crashes, or stops or times out before it is ready, Electron shows an
 | `shell/` | Electron main process, preload, splash, tray, packaging configuration (TypeScript) | none |
 | `editor/` | Tiptap editor island and other UI interop modules (TypeScript), built with esbuild into Avysen.UI's static web assets | none |
 | `tests/` | Core, Data, UI component and end-to-end test projects | as needed |
+| `tools/` | Development commands, not shipped: `Avysen.SampleData` fills a data directory with synthetic data | Core, Data |
 | `packaging/` | Flatpak manifest and Windows installer settings | none |
 | `docs/` | Product scope, architecture, decision records | none |
 
@@ -352,7 +353,7 @@ Use these before considering a library.
 | End to end, shell | Playwright's Electron support | Start-up, tray, close to tray, single instance, notifications, quick capture |
 | Release checks | Manual checklist | Flatpak on KDE Wayland, Windows installers, sleep and resume, upgrade from the previous version |
 
-Data tests use real SQLite, never an in-memory substitute. Test data is synthetic. There is no coverage percentage gate, but critical paths must be tested. These tests are required for the MVP:
+Data tests use real SQLite, never an in-memory substitute. Test data is synthetic. `tools/Avysen.SampleData` fills a data directory with realistic synthetic data, up to the full test dataset, by calling the application services as a user would while moving its clock through six months of history. There is no coverage percentage gate, but critical paths must be tested. These tests are required for the MVP:
 
 - Restore a backup into a clean data directory and compare every record and attachment hash.
 - Migrate a database from every released schema version.
