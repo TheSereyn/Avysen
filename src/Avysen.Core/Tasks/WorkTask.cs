@@ -23,10 +23,15 @@ public sealed class WorkTask : Record
 
     public Guid? AreaId { get; set; }
 
+    /// <summary>The task this is a subtask of, or null for a top-level task. Subtasks are one level deep.</summary>
+    public Guid? ParentId { get; set; }
+
     /// <summary>When it was last marked done, or null while it is not done.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
 
     public bool IsOpen => Status is not (WorkTaskStatus.Done or WorkTaskStatus.Cancelled);
+
+    public bool IsSubtask => ParentId is not null;
 }
 
 /// <summary>Stored as these numbers; never renumber them.</summary>

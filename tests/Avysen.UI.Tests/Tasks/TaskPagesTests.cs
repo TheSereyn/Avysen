@@ -195,4 +195,76 @@ public class TaskPagesTests
         await Assert.That(page.FindAll(".task-list a").Select(link => link.TextContent)).IsEquivalentTo(["Mow the lawn", "Fix the gate"]);
         await Assert.That((await context.Tasks.ListAsync(home.Id)).Count).IsEqualTo(2);
     }
+
+    [Test]
+    public async Task The_task_page_adds_subtasks_and_ticks_them_off()
+    {
+        using var context = new AppTestContext();
+        var parent = await context.Tasks.CreateAsync("Paint the shed");
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, parent.Id));
+
+        page.Find("#new-subtask").Change("Buy paint");
+        page.Find("#new-subtask").Closest("form")!.Submit();
+        await Assert.That(page.Find(".subtask-list a").TextContent).IsEqualTo("Buy paint");
+        await Assert.That(page.Find(".subtask-list input").GetAttribute("aria-label")).IsEqualTo("Done: Buy paint");
+
+        page.Find(".subtask-list input").Change(true);
+
+        await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.Done);
+        await Assert.That(page.Find(".subtask-list li").ClassName).IsEqualTo("closed");
+    }
+
+    [Test]
+    public async Task Completing_a_parent_with_open_subtasks_asks_and_complete_all_does_it()
+    {
+        using var context = new AppTestContext();
+        var parent = await context.Tasks.CreateAsync("Paint the shed");
+        await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+        await context.Tasks.CreateSubtaskAsync(parent, "Prime");
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, parent.Id));
+
+        page.Find("#task-status").Change(WorkTaskStatus.Done.ToString());
+        page.Find("form.task-form").Submit();
+
+        await Assert.That(page.Find("#confirm-complete-text").TextContent.Trim()).IsEqualTo("This task has 2 open subtasks. Complete them all too?");
+        await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
+
+        page.FindAll(".confirm button").Single(button => button.TextContent == "Complete all").Click();
+
+        await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.Done);
+        await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).All(task => task.Status == WorkTaskStatus.Done)).IsTrue();
+        await Assert.That(page.FindAll(".confirm")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Declining_leaves_the_parent_open()
+    {
+        using var context = new AppTestContext();
+        var parent = await context.Tasks.CreateAsync("Paint the shed");
+        await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, parent.Id));
+
+        page.Find("#task-status").Change(WorkTaskStatus.Done.ToString());
+        page.Find("form.task-form").Submit();
+        page.FindAll(".confirm button").Single(button => button.TextContent == "Keep the task open").Click();
+
+        await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
+        await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.ToDo);
+        await Assert.That(page.Find("#task-status").GetAttribute("value")).IsEqualTo(WorkTaskStatus.ToDo.ToString());
+        await Assert.That(page.FindAll(".confirm")).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_subtask_page_links_to_its_parent_and_keeps_its_parents_area()
+    {
+        using var context = new AppTestContext();
+        var parent = await context.Tasks.CreateAsync("Paint the shed");
+        var subtask = await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, subtask.Id));
+
+        await Assert.That(page.Find(".breadcrumbs a").TextContent).IsEqualTo("Paint the shed");
+        await Assert.That(page.Find("#task-area").HasAttribute("disabled")).IsTrue();
+        await Assert.That(page.FindAll("#subtasks-heading")).IsEmpty();
+    }
 }

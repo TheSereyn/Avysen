@@ -87,9 +87,15 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('dialog', { name: 'New task' }).getByLabel('Title').fill('Mow the lawn');
     await page.keyboard.press('Enter');
     await page.locator('h1', { hasText: 'Mow the lawn' }).waitFor();
+    await page.getByLabel('New subtask').fill('Trim the edges');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('checkbox', { name: 'Done: Trim the edges' }).waitFor();
+    // Completing a task with an open subtask asks first.
     await page.getByLabel('Status').selectOption({ label: 'Done' });
     await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Complete all' }).click();
     await page.getByText('Status: To do → Done').waitFor();
+    assert.equal(await page.getByRole('checkbox', { name: 'Done: Trim the edges' }).isChecked(), true);
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.locator('h1', { hasText: 'All tasks' }).waitFor();
     await page.getByRole('button', { name: 'Undo' }).click();

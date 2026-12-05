@@ -271,3 +271,28 @@ button.primary:hover {
     color: var(--text-muted);
     font-size: 0.875rem;
 }
+
+.subtask-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.subtask-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.subtask-list li.closed a {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--accent);
+}

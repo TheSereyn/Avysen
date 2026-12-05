@@ -15,6 +15,10 @@
 else if (_task is not null)
 {
     <PageTitle>@_task.Title · Avysen</PageTitle>
+    @if (_parent is not null)
+    {
+        <p class="breadcrumbs">Subtask of&nbsp;<a href="@($"tasks/{_parent.Id}")">@_parent.Title</a></p>
+    }
     <h1 tabindex="-1">@_task.Title</h1>
 
     @if (_error is not null)
@@ -56,13 +60,17 @@ else if (_task is not null)
         <span id="task-due-time-hint" class="hint">Optional. Needs a due date.</span>
 
         <label for="task-area">Area</label>
-        <select id="task-area" @bind="_areaId">
+        <select id="task-area" @bind="_areaId" disabled="@_task.IsSubtask" aria-describedby="@(_task.IsSubtask ? "task-area-hint" : null)">
             <option value="">No area</option>
             @foreach (var node in AreaService.Flatten(AreaTree.Tree))
             {
                 <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
             }
         </select>
+        @if (_task.IsSubtask)
+        {
+            <span id="task-area-hint" class="hint">A subtask is in its parent's area.</span>
+        }
 
         <label for="task-notes">Notes</label>
         <textarea id="task-notes" rows="5" @bind="_notes"></textarea>
@@ -73,6 +81,47 @@ else if (_task is not null)
             <span role="status">@_saved</span>
         </div>
     </form>
+
+    @if (_openSubtasks > 0)
+    {
+        <div class="confirm" role="group" aria-labelledby="confirm-complete-text">
+            <p id="confirm-complete-text">
+                This task has @_openSubtasks open subtask@(_openSubtasks == 1 ? "" : "s"). Complete @(_openSubtasks == 1 ? "it" : "them all") too?
+            </p>
+            <button type="button" class="primary" @onclick="CompleteWithSubtasksAsync">Complete all</button>
+            <button type="button" @onclick="KeepOpen">Keep the task open</button>
+        </div>
+    }
+
+    @if (!_task.IsSubtask)
+    {
+        <section aria-labelledby="subtasks-heading">
+            <h2 id="subtasks-heading">Subtasks</h2>
+            @if (_subtasks.Count > 0)
+            {
+                <ul class="subtask-list">
+                    @foreach (var subtask in _subtasks)
+                    {
+                        <li @key="subtask.Id" class="@(subtask.IsOpen ? null : "closed")">
+                            <input type="checkbox" id="@($"subtask-{subtask.Id}")" checked="@(subtask.Status == WorkTaskStatus.Done)"
+                                   aria-label="@($"Done: {subtask.Title}")" @onchange="e => ToggleSubtaskAsync(subtask, e.Value is true)" />
+                            <a href="@($"tasks/{subtask.Id}")">@subtask.Title</a>
+                            @if (subtask.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
+                            {
+                                <span class="task-meta">@TaskLabels.Of(subtask.Status)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+
+            <form class="inline-form" @onsubmit="AddSubtaskAsync">
+                <label for="new-subtask">New subtask</label>
+                <input id="new-subtask" @bind="_subtaskTitle" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
+                <button type="submit">Add</button>
+            </form>
+        </section>
+    }
 
     <section aria-labelledby="activity-heading">
         <h2 id="activity-heading">Activity</h2>
@@ -90,6 +139,10 @@ else if (_task is not null)
 
 @code {
     private WorkTask? _task;
+    private WorkTask? _parent;
+    private IReadOnlyList<WorkTask> _subtasks = [];
+    private int _openSubtasks;
+    private string _subtaskTitle = "";
     private IReadOnlyList<TaskActivity> _activity = [];
     private bool _loaded;
     private string _title = "";
@@ -119,11 +172,19 @@ else if (_task is not null)
         _error = null;
         _saved = null;
         _conflict = false;
+        _openSubtasks = 0;
         if (_task is not null)
         {
             ShowFields(_task);
-            _activity = await Tasks.GetActivityAsync(_task);
+            await ReloadRelatedAsync(_task);
         }
+    }
+
+    private async Task ReloadRelatedAsync(WorkTask task)
+    {
+        _activity = await Tasks.GetActivityAsync(task);
+        _parent = task.ParentId is { } parentId ? await Tasks.FindAsync(parentId) : null;
+        _subtasks = task.IsSubtask ? [] : await Tasks.GetSubtasksAsync(task);
     }
 
     private void ShowFields(WorkTask task)
@@ -134,24 +195,46 @@ else if (_task is not null)
         _areaId = details.AreaId?.ToString() ?? "";
     }
 
-    private async Task SaveAsync()
+    private Task SaveAsync() => SaveAsync(completeOpenSubtasks: false);
+
+    private Task CompleteWithSubtasksAsync() => SaveAsync(completeOpenSubtasks: true);
+
+    private void KeepOpen()
+    {
+        // Nothing was saved; the status goes back to what it is, and other edits stay in the form.
+        _openSubtasks = 0;
+        if (_task is not null)
+        {
+            _status = _task.Status;
+        }
+
+        _saved = "Not saved";
+    }
+
+    private async Task SaveAsync(bool completeOpenSubtasks)
     {
         if (_task is null)
         {
             return;
         }
 
+        _openSubtasks = 0;
         try
         {
             var details = new TaskDetails(_title, _notes, _status, _priority, _dueDate, _dueDate is null ? null : _dueTime,
                 Guid.TryParse(_areaId, out var areaId) ? areaId : null);
-            await Tasks.SaveAsync(_task, details);
+            await Tasks.SaveAsync(_task, details, completeOpenSubtasks);
             ShowFields(_task);
-            _activity = await Tasks.GetActivityAsync(_task);
+            await ReloadRelatedAsync(_task);
             _error = null;
             _conflict = false;
             _saved = "Saved";
             await Changes.NotifyAsync();
+        }
+        catch (OpenSubtasksException exception)
+        {
+            _openSubtasks = exception.OpenSubtasks;
+            _saved = null;
         }
         catch (RuleException exception)
         {
@@ -160,10 +243,56 @@ else if (_task is not null)
         }
         catch (RecordConflictException)
         {
-            _error = "This task was changed somewhere else since you opened it, so your changes weren't saved. Reload to see the latest.";
-            _conflict = true;
-            _saved = null;
+            ShowConflict("your changes weren't saved");
         }
+    }
+
+    private async Task AddSubtaskAsync()
+    {
+        if (_task is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Tasks.CreateSubtaskAsync(_task, _subtaskTitle);
+            _subtaskTitle = "";
+            _error = null;
+            _subtasks = await Tasks.GetSubtasksAsync(_task);
+            await Changes.NotifyAsync();
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task ToggleSubtaskAsync(WorkTask subtask, bool done)
+    {
+        try
+        {
+            await Tasks.SetStatusAsync(subtask, done ? WorkTaskStatus.Done : WorkTaskStatus.ToDo);
+            _error = null;
+        }
+        catch (RecordConflictException)
+        {
+            ShowConflict("the subtask wasn't changed");
+        }
+
+        if (_task is not null)
+        {
+            _subtasks = await Tasks.GetSubtasksAsync(_task);
+        }
+
+        await Changes.NotifyAsync();
+    }
+
+    private void ShowConflict(string outcome)
+    {
+        _error = $"This task was changed somewhere else since you opened it, so {outcome}. Reload to see the latest.";
+        _conflict = true;
+        _saved = null;
     }
 
     private async Task DeleteAsync()
@@ -179,12 +308,12 @@ else if (_task is not null)
         }
         catch (RecordConflictException)
         {
-            _error = "This task was changed somewhere else since you opened it, so it wasn't deleted. Reload to see the latest.";
-            _conflict = true;
+            ShowConflict("it wasn't deleted");
             return;
         }
 
-        Navigation.NavigateTo("tasks");
+        // A deleted subtask goes back to its parent; any other task to the list.
+        Navigation.NavigateTo(task.ParentId is { } parentId ? $"tasks/{parentId}" : "tasks");
         await Changes.NotifyAsync();
         Toasts.Show($"“{task.Title}” moved to the trash", "Undo", async () =>
         {

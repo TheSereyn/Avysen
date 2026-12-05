@@ -14,6 +14,9 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
     public Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default) =>
         store.ListAsync(areaId, cancellationToken);
 
+    public Task<IReadOnlyList<WorkTask>> GetSubtasksAsync(WorkTask parent, CancellationToken cancellationToken = default) =>
+        store.ListSubtasksAsync(parent.Id, cancellationToken: cancellationToken);
+
     public Task<IReadOnlyList<TaskActivity>> GetActivityAsync(WorkTask task, CancellationToken cancellationToken = default) =>
         store.ListActivityAsync(task.Id, cancellationToken);
 
@@ -32,6 +35,26 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
         return task;
     }
 
+    /// <summary>Adds a subtask to a top-level task. It goes in the parent's area.</summary>
+    public async Task<WorkTask> CreateSubtaskAsync(WorkTask parent, string title, CancellationToken cancellationToken = default)
+    {
+        if (parent.IsSubtask)
+        {
+            throw new RuleException("Subtasks can't have subtasks of their own.");
+        }
+
+        if (await store.FindAsync(parent.Id, cancellationToken) is null)
+        {
+            throw new RuleException("The task no longer exists.");
+        }
+
+        var task = new WorkTask { Title = "" };
+        Apply(task, new TaskDetails(title, "", WorkTaskStatus.ToDo, Priority.None, null, null, parent.AreaId));
+        task.ParentId = parent.Id;
+        await store.AddAsync(task, [new TaskActivity { Kind = TaskActivityKind.Created }], cancellationToken);
+        return task;
+    }
+
     /// <summary>The task's fields as a person edits them, with the due time in the user's zone.</summary>
     public TaskDetails DetailsOf(WorkTask task) => new(
         task.Title,
@@ -42,40 +65,97 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
         task.DueAt is { } dueAt ? TimeOnly.FromDateTime(TimeZoneRules.ToLocal(dueAt, clock.Zone).DateTime) : null,
         task.AreaId);
 
-    /// <summary>Saves edited fields, logging any change of status, due date or area.</summary>
-    public async Task SaveAsync(WorkTask task, TaskDetails details, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Saves edited fields, logging any change of status, due date or area. Moving a task to another
+    /// area moves its subtasks with it. Completing a task with open subtasks completes them too when
+    /// <c>completeOpenSubtasks</c> is set.
+    /// </summary>
+    /// <exception cref="OpenSubtasksException">The task is being completed with open subtasks, and completing them wasn't confirmed; nothing was saved.</exception>
+    public async Task SaveAsync(WorkTask task, TaskDetails details, bool completeOpenSubtasks = false, CancellationToken cancellationToken = default)
     {
         if (details.AreaId != task.AreaId)
         {
+            if (task.IsSubtask)
+            {
+                throw new RuleException("A subtask is always in its parent's area.");
+            }
+
             await CheckAreaAsync(details.AreaId, cancellationToken);
         }
 
-        var before = Snapshot.Of(task);
+        var subtasks = await SubtasksAffectedAsync(task, details.Status, details.AreaId, completeOpenSubtasks, cancellationToken);
+        var changes = new Changes(task, subtasks);
         Apply(task, details);
-        await SaveWithActivityAsync(task, before, cancellationToken);
+        foreach (var subtask in subtasks)
+        {
+            subtask.AreaId = task.AreaId;
+            if (completeOpenSubtasks && task.Status == WorkTaskStatus.Done && subtask.IsOpen)
+            {
+                SetStatus(subtask, WorkTaskStatus.Done);
+            }
+        }
+
+        await changes.SaveAsync(store, cancellationToken);
     }
 
-    public async Task SetStatusAsync(WorkTask task, WorkTaskStatus status, CancellationToken cancellationToken = default)
-    {
-        var before = Snapshot.Of(task);
-        SetStatus(task, status);
-        await SaveWithActivityAsync(task, before, cancellationToken);
-    }
+    /// <summary>Changes only the status, with the same rule for open subtasks as <see cref="SaveAsync"/>.</summary>
+    /// <exception cref="OpenSubtasksException">Completing a task with open subtasks, without confirming; nothing was saved.</exception>
+    public Task SetStatusAsync(WorkTask task, WorkTaskStatus status, bool completeOpenSubtasks = false, CancellationToken cancellationToken = default) =>
+        SaveAsync(task, DetailsOf(task) with { Status = status }, completeOpenSubtasks, cancellationToken);
 
-    /// <summary>Moves the task to the trash.</summary>
+    /// <summary>Moves the task, and its subtasks, to the trash.</summary>
     public async Task DeleteAsync(WorkTask task, CancellationToken cancellationToken = default)
     {
-        var before = Snapshot.Of(task);
-        task.DeletedAt = clock.UtcNow;
-        await SaveWithActivityAsync(task, before, cancellationToken);
+        var subtasks = task.IsSubtask ? [] : await store.ListSubtasksAsync(task.Id, cancellationToken: cancellationToken);
+        var changes = new Changes(task, subtasks);
+        var now = clock.UtcNow;
+        foreach (var deleted in subtasks.Prepend(task))
+        {
+            deleted.DeletedAt = now;
+        }
+
+        await changes.SaveAsync(store, cancellationToken);
     }
 
-    /// <summary>Brings a task back from the trash.</summary>
+    /// <summary>Brings a task back from the trash, with the subtasks that went with it.</summary>
     public async Task RestoreAsync(WorkTask task, CancellationToken cancellationToken = default)
     {
-        var before = Snapshot.Of(task);
-        task.DeletedAt = null;
-        await SaveWithActivityAsync(task, before, cancellationToken);
+        var deletedAt = task.DeletedAt;
+        var subtasks = task.IsSubtask || deletedAt is null
+            ? []
+            : (await store.ListSubtasksAsync(task.Id, includingDeleted: true, cancellationToken)).Where(subtask => subtask.DeletedAt == deletedAt).ToList();
+        var changes = new Changes(task, subtasks);
+        foreach (var restored in subtasks.Prepend(task))
+        {
+            restored.DeletedAt = null;
+        }
+
+        await changes.SaveAsync(store, cancellationToken);
+    }
+
+    /// <summary>The subtasks a save must change too: all of them when the area changes, the open ones when completing.</summary>
+    private async Task<IReadOnlyList<WorkTask>> SubtasksAffectedAsync(
+        WorkTask task, WorkTaskStatus newStatus, Guid? newAreaId, bool completeOpenSubtasks, CancellationToken cancellationToken)
+    {
+        if (task.IsSubtask)
+        {
+            return [];
+        }
+
+        var completing = newStatus == WorkTaskStatus.Done && task.Status != WorkTaskStatus.Done;
+        if (!completing && newAreaId == task.AreaId)
+        {
+            return [];
+        }
+
+        var subtasks = await store.ListSubtasksAsync(task.Id, cancellationToken: cancellationToken);
+        var open = subtasks.Count(subtask => subtask.IsOpen);
+        if (completing && open > 0 && !completeOpenSubtasks)
+        {
+            throw new OpenSubtasksException(open);
+        }
+
+        return subtasks;
     }
 
     /// <summary>Text for a due value in the activity log: an ISO date, then the UTC instant if there is a time.</summary>
@@ -137,32 +217,50 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
         task.CompletedAt = status == WorkTaskStatus.Done ? clock.UtcNow : null;
     }
 
-    private async Task SaveWithActivityAsync(WorkTask task, Snapshot before, CancellationToken cancellationToken)
+    /// <summary>
+    /// Tasks about to change in one save. It remembers their fields first, so it can log what changed
+    /// and put every task back if the save fails.
+    /// </summary>
+    private sealed class Changes(WorkTask task, IReadOnlyList<WorkTask> others)
     {
-        var activity = new List<TaskActivity>();
-        if (before.Status != task.Status)
+        private readonly List<(WorkTask Task, Snapshot Before)> _tasks =
+            others.Prepend(task).Select(changed => (changed, Snapshot.Of(changed))).ToList();
+
+        public async Task SaveAsync(ITaskStore store, CancellationToken cancellationToken)
         {
-            activity.Add(Entry(task, TaskActivityKind.StatusChanged, before.Status.ToString(), task.Status.ToString()));
+            var changed = _tasks.Where(entry => entry.Before != Snapshot.Of(entry.Task)).ToList();
+            var activity = changed.SelectMany(entry => ActivityFor(entry.Task, entry.Before)).ToList();
+            try
+            {
+                await store.UpdateAsync(changed.Count == 0 ? [_tasks[0].Task] : changed.Select(entry => entry.Task).ToList(), activity, cancellationToken);
+            }
+            catch
+            {
+                foreach (var (changedTask, before) in _tasks)
+                {
+                    before.RestoreTo(changedTask);
+                }
+
+                throw;
+            }
         }
 
-        if (before.DueDate != task.DueDate || before.DueAt != task.DueAt)
+        private static IEnumerable<TaskActivity> ActivityFor(WorkTask task, Snapshot before)
         {
-            activity.Add(Entry(task, TaskActivityKind.DueChanged, EncodeDue(before.DueDate, before.DueAt), EncodeDue(task.DueDate, task.DueAt)));
-        }
+            if (before.Status != task.Status)
+            {
+                yield return Entry(task, TaskActivityKind.StatusChanged, before.Status.ToString(), task.Status.ToString());
+            }
 
-        if (before.AreaId != task.AreaId)
-        {
-            activity.Add(Entry(task, TaskActivityKind.Moved, before.AreaId?.ToString(), task.AreaId?.ToString()));
-        }
+            if (before.DueDate != task.DueDate || before.DueAt != task.DueAt)
+            {
+                yield return Entry(task, TaskActivityKind.DueChanged, EncodeDue(before.DueDate, before.DueAt), EncodeDue(task.DueDate, task.DueAt));
+            }
 
-        try
-        {
-            await store.UpdateAsync(task, activity, cancellationToken);
-        }
-        catch
-        {
-            before.RestoreTo(task);
-            throw;
+            if (before.AreaId != task.AreaId)
+            {
+                yield return Entry(task, TaskActivityKind.Moved, before.AreaId?.ToString(), task.AreaId?.ToString());
+            }
         }
     }
 

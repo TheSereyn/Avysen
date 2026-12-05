@@ -67,7 +67,7 @@ public class TaskStoreTests
         }
 
         deleted.DeletedAt = database.Time.GetUtcNow();
-        await store.UpdateAsync(deleted, []);
+        await store.UpdateAsync([deleted], []);
 
         await Assert.That((await store.ListAsync()).Select(task => task.Title)).IsEquivalentTo(["First", "In area"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That((await store.ListAsync(area.Id)).Select(task => task.Title)).IsEquivalentTo(["In area"]);
@@ -83,12 +83,12 @@ public class TaskStoreTests
         await store.AddAsync(task, [new TaskActivity { Kind = TaskActivityKind.Created }]);
         var stale = (await store.FindAsync(task.Id))!;
         task.Title = "Call back";
-        await store.UpdateAsync(task, []);
+        await store.UpdateAsync([task], []);
 
         stale.Status = WorkTaskStatus.Done;
         var change = new TaskActivity { TaskId = task.Id, Kind = TaskActivityKind.StatusChanged, OldValue = "ToDo", NewValue = "Done" };
 
-        await Assert.That(() => store.UpdateAsync(stale, [change])).Throws<RecordConflictException>();
+        await Assert.That(() => store.UpdateAsync([stale], [change])).Throws<RecordConflictException>();
         await Assert.That((await store.FindAsync(task.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
         await Assert.That((await store.ListActivityAsync(task.Id)).Count).IsEqualTo(1);
     }
@@ -102,7 +102,7 @@ public class TaskStoreTests
         await store.AddAsync(task, [new TaskActivity { Kind = TaskActivityKind.Created }]);
 
         task.DeletedAt = database.Time.GetUtcNow();
-        await store.UpdateAsync(task, []);
+        await store.UpdateAsync([task], []);
 
         await Assert.That((await store.ListActivityAsync(task.Id)).Count).IsEqualTo(1);
     }
@@ -116,7 +116,7 @@ public class TaskStoreTests
         await store.AddAsync(task, [new TaskActivity { Kind = TaskActivityKind.Created }]);
 
         task.Status = WorkTaskStatus.Done;
-        await store.UpdateAsync(task, [
+        await store.UpdateAsync([task], [
             new TaskActivity { TaskId = task.Id, Kind = TaskActivityKind.Moved },
             new TaskActivity { TaskId = task.Id, Kind = TaskActivityKind.DueChanged },
             new TaskActivity { TaskId = task.Id, Kind = TaskActivityKind.StatusChanged },
@@ -125,6 +125,54 @@ public class TaskStoreTests
         await Assert.That((await store.ListActivityAsync(task.Id)).Select(entry => entry.Kind)).IsEquivalentTo(
             [TaskActivityKind.Created, TaskActivityKind.StatusChanged, TaskActivityKind.DueChanged, TaskActivityKind.Moved],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Lists_subtasks_under_their_parent_and_not_at_the_top_level()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var store = new TaskStore(database);
+        var parent = new WorkTask { Title = "Paint the shed" };
+        await store.AddAsync(parent, []);
+        var live = new WorkTask { Title = "Buy paint", ParentId = parent.Id };
+        var trashed = new WorkTask { Title = "Old idea", ParentId = parent.Id };
+        await store.AddAsync(live, []);
+        await store.AddAsync(trashed, []);
+        trashed.DeletedAt = database.Time.GetUtcNow();
+        await store.UpdateAsync([trashed], []);
+
+        await Assert.That((await store.ListAsync()).Select(task => task.Title)).IsEquivalentTo(["Paint the shed"]);
+        await Assert.That((await store.ListSubtasksAsync(parent.Id)).Select(task => task.Title)).IsEquivalentTo(["Buy paint"]);
+        await Assert.That((await store.ListSubtasksAsync(parent.Id, includingDeleted: true)).Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_parent_task_must_exist()
+    {
+        using var database = await MigratedDatabaseAsync();
+
+        await Assert.That(() => new TaskStore(database).AddAsync(new WorkTask { Title = "Orphan", ParentId = Guid.CreateVersion7() }, []))
+            .Throws<Microsoft.EntityFrameworkCore.DbUpdateException>();
+    }
+
+    [Test]
+    public async Task Several_tasks_update_in_one_transaction()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var store = new TaskStore(database);
+        var parent = new WorkTask { Title = "Paint the shed" };
+        await store.AddAsync(parent, []);
+        var subtask = new WorkTask { Title = "Buy paint", ParentId = parent.Id };
+        await store.AddAsync(subtask, []);
+        var staleSubtask = (await store.ListSubtasksAsync(parent.Id)).Single();
+        subtask.Title = "Buy white paint";
+        await store.UpdateAsync([subtask], []);
+
+        parent.Status = WorkTaskStatus.Done;
+        staleSubtask.Status = WorkTaskStatus.Done;
+
+        await Assert.That(() => store.UpdateAsync([parent, staleSubtask], [])).Throws<RecordConflictException>();
+        await Assert.That((await store.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
     }
 
     private static async Task<TemporaryDatabase> MigratedDatabaseAsync()

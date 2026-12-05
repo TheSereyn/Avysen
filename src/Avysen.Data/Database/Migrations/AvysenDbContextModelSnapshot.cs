@@ -165,6 +165,9 @@ namespace Avysen.Data.Database.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Priority")
                         .HasColumnType("INTEGER");
 
@@ -188,6 +191,8 @@ namespace Avysen.Data.Database.Migrations
                     b.HasIndex("AreaId");
 
                     b.HasIndex("DueDate");
+
+                    b.HasIndex("ParentId");
 
                     b.ToTable("Tasks", (string)null);
                 });
@@ -214,6 +219,11 @@ namespace Avysen.Data.Database.Migrations
                     b.HasOne("Avysen.Core.Areas.Area", null)
                         .WithMany()
                         .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Avysen.Core.Tasks.WorkTask", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
