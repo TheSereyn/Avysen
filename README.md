@@ -35,6 +35,7 @@ Development happens in a VS Code Dev Container, which provides the .NET 10 SDK, 
 
 - [VS Code](https://code.visualstudio.com/) with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension
 - Docker or Podman
+- To run the Electron shell on your desktop: Node.js 26 (see `shell/.node-version`). .NET is not needed there.
 
 ### Open the repository in the container
 
@@ -64,9 +65,50 @@ The container includes Claude Code, both in VS Code and as the `claude` command 
 
 Your sign-in and Claude Code settings are kept in a volume, so they survive rebuilds of the container. Conversations and settings from Claude Code on your own machine are not shared with the container.
 
-### Ports
+### Build and test
 
-Port 5180 is forwarded from the container, for running the host with `dotnet watch` and opening it in a browser on your machine.
+In the container's terminal, from the repository folder:
+
+```sh
+dotnet build
+dotnet test
+```
+
+`dotnet test` runs every .NET test project: Core, Data, UI components, the host and the architecture rules.
+
+### The browser development loop
+
+Day to day, run the host on its own and use it in a browser on your machine, with hot reload and the browser's developer tools:
+
+```sh
+dotnet watch --project src/Avysen.Host
+```
+
+Then open <http://localhost:5180>. Port 5180 is forwarded from the container. In the Development environment the host signs the browser in for you through `/dev/sign-in`; that sign-in is compiled only into Debug builds. Data goes to `~/.local/share/avysen` inside the container.
+
+### Running the Electron shell
+
+The shell needs a desktop, which the container doesn't have, so it runs on your own machine with a host published from the container:
+
+1. In the container, in `shell/`: `npm run host`. This publishes a self-contained host into `shell/host/`.
+2. On your desktop, in the repository's `shell/` folder: `npm ci`, then `npm start`. This builds the shell and opens Avysen with that host.
+
+Run `npm run host` again after changing the host. The shell's own checks run in the container:
+
+```sh
+cd shell
+npm test                          # type check and unit tests (after npm run host)
+npm run build
+xvfb-run -a npm run test:e2e      # Playwright smoke test of the real Electron app
+```
+
+The smoke test drives Electron under Xvfb, which the container image installs.
+
+### Packages and releases
+
+- The Packages workflow builds the Flatpak and both Windows installers on `main`, and on pull requests that change packaging. Download them from the run's artifacts.
+- The Flatpak builds from sources pinned in `packaging/flatpak/generated/`. After changing a NuGet or npm dependency, the .NET SDK or Electron, regenerate them in the container with `node packaging/flatpak/generate-sources.mjs` and commit the result.
+- Releases follow [docs/releasing.md](docs/releasing.md).
 
 ## Licence
 
