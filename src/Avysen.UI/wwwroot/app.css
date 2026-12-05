@@ -139,3 +139,135 @@ h2 {
 .area-list li {
     padding: 0.25rem 0 0.25rem calc(var(--depth, 0) * 1.25rem);
 }
+
+textarea {
+    font: inherit;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: var(--background);
+    color: var(--text);
+    resize: vertical;
+}
+
+input:disabled {
+    opacity: 0.5;
+}
+
+button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+
+button.primary:hover {
+    background: var(--accent-strong);
+}
+
+.hint {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+/* A modal dialog over the app. */
+.dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: start center;
+    padding-top: 15vh;
+    background: rgb(0 0 0 / 0.4);
+    z-index: 100;
+}
+
+.dialog {
+    width: min(32rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--background);
+}
+
+.dialog h2 {
+    margin: 0 0 1rem;
+}
+
+.dialog form {
+    display: grid;
+    gap: 0.5rem;
+}
+
+/* Label and field pairs in a two-column grid. */
+.task-form {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 0.625rem 1rem;
+    max-width: 36rem;
+}
+
+.task-form label {
+    color: var(--text-muted);
+}
+
+.task-form label[for="task-notes"] {
+    align-self: start;
+    padding-top: 0.375rem;
+}
+
+.task-form .hint,
+.task-form .actions {
+    grid-column: 2;
+}
+
+.task-form .hint {
+    margin-top: -0.375rem;
+}
+
+.task-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.task-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.task-list li.closed a {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.activity {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.activity li {
+    display: flex;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.activity time {
+    min-width: 11rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}

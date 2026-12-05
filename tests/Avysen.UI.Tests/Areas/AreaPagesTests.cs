@@ -28,7 +28,7 @@ public class AreaPagesTests
     public async Task Creating_an_area_shows_it_on_the_page_and_in_the_sidebar()
     {
         using var context = new AppTestContext();
-        var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, Page<AreasPage>()));
+        var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreasPage>()));
         await Assert.That(layout.Find(".empty").TextContent).Contains("No areas yet");
 
         layout.Find("#new-area-name").Change("  Health ");
@@ -164,10 +164,4 @@ public class AreaPagesTests
 
         await Assert.That(page.Find("h1").TextContent).IsEqualTo("Area not found");
     }
-
-    private static RenderFragment Page<TPage>() where TPage : IComponent => builder =>
-    {
-        builder.OpenComponent<TPage>(0);
-        builder.CloseComponent();
-    };
 }

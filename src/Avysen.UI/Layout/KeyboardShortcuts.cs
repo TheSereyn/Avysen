@@ -13,9 +13,15 @@ public static class KeyboardShortcuts
 {
     public static readonly KeyboardShortcut ShowShortcuts = new(["Ctrl", "/"], "Control+/", "Show keyboard shortcuts");
 
-    public static IReadOnlyList<KeyboardShortcut> All { get; } = [ShowShortcuts];
+    public static readonly KeyboardShortcut NewTask = new(["Ctrl", "N"], "Control+N", "New task");
+
+    public static IReadOnlyList<KeyboardShortcut> All { get; } = [NewTask, ShowShortcuts];
 
     /// <summary>Ctrl+/. Layouts that need Shift to type a slash still count, as does the slash key itself.</summary>
     public static bool IsShowShortcuts(KeyboardEventArgs e) =>
         e.CtrlKey && !e.AltKey && !e.MetaKey && (e.Key == "/" || e.Code == "Slash");
+
+    /// <summary>Ctrl+N, by the key or by its position on the keyboard.</summary>
+    public static bool IsNewTask(KeyboardEventArgs e) =>
+        e.CtrlKey && !e.AltKey && !e.MetaKey && !e.ShiftKey && (e.Key is "n" or "N" || e.Code == "KeyN");
 }

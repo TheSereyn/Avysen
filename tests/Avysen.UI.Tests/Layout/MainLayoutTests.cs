@@ -22,7 +22,7 @@ public class MainLayoutTests
     }
 
     [Test]
-    public async Task Has_main_navigation_with_home_and_areas()
+    public async Task Has_main_navigation_with_home_tasks_and_areas()
     {
         using var context = new AppTestContext();
 
@@ -30,7 +30,7 @@ public class MainLayoutTests
 
         var nav = layout.Find("nav");
         await Assert.That(nav.GetAttribute("aria-label")).IsEqualTo("Main");
-        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home", "Areas"]);
+        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home", "All tasks", "Areas"]);
     }
 
     [Test]

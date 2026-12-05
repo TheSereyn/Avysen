@@ -1,0 +1,54 @@
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject NavigationManager Navigation
+
+@* Opened with Ctrl+N from anywhere. Enter creates the task and opens it; Escape or Cancel closes. *@
+<div class="dialog-backdrop">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="new-task-title">
+        <h2 id="new-task-title">New task</h2>
+        <form @onsubmit="CreateAsync">
+            <label for="new-task-name">Title</label>
+            <input id="new-task-name" @ref="_input" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
+            @if (_error is not null)
+            {
+                <p class="form-error" role="alert">@_error</p>
+            }
+            <div class="actions">
+                <button type="submit" class="primary">Create</button>
+                <button type="button" @onclick="OnClose">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@code {
+    private ElementReference _input;
+    private string _title = "";
+    private string? _error;
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _input.FocusAsync();
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            var task = await Tasks.CreateAsync(_title);
+            await OnClose.InvokeAsync();
+            await Changes.NotifyAsync();
+            Navigation.NavigateTo($"tasks/{task.Id}");
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+}

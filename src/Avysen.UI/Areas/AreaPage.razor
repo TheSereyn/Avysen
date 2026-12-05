@@ -3,6 +3,8 @@
 @inject AreaService Areas
 @inject AreaTreeState AreaTree
 @inject NavigationManager Navigation
+@inject TaskService Tasks
+@inject TaskChanges Changes
 
 @if (_node is null)
 {
@@ -36,6 +38,12 @@ else
             }
         </div>
     }
+
+    <section aria-labelledby="tasks-heading">
+        <h2 id="tasks-heading">Tasks</h2>
+        <QuickAddTask AreaId="area.Id" />
+        <TaskList Tasks="_tasks" ShowArea="false" EmptyText="No tasks in this area." />
+    </section>
 
     <section aria-labelledby="sub-areas-heading">
         <h2 id="sub-areas-heading">Sub-areas</h2>
@@ -102,6 +110,7 @@ else
 
 @code {
     private AreaNode? _node;
+    private IReadOnlyList<WorkTask> _tasks = [];
     private IReadOnlyList<AreaNode> _moveTargets = [];
     private string _name = "";
     private string _parent = "";
@@ -113,7 +122,11 @@ else
     [Parameter]
     public Guid Id { get; set; }
 
-    protected override void OnInitialized() => AreaTree.Changed += OnTreeChanged;
+    protected override void OnInitialized()
+    {
+        AreaTree.Changed += OnTreeChanged;
+        Changes.Changed += OnTasksChangedAsync;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -132,6 +145,7 @@ else
             _name = _node.Area.Name;
             _parent = _node.Area.ParentId?.ToString() ?? "";
             _moveTargets = await Areas.GetMoveTargetsAsync(_node.Area);
+            _tasks = await Tasks.ListAsync(_node.Area.Id);
         }
     }
 
@@ -192,5 +206,18 @@ else
         StateHasChanged();
     });
 
-    public void Dispose() => AreaTree.Changed -= OnTreeChanged;
+    private async Task OnTasksChangedAsync()
+    {
+        if (_node is not null)
+        {
+            _tasks = await Tasks.ListAsync(_node.Area.Id);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        AreaTree.Changed -= OnTreeChanged;
+        Changes.Changed -= OnTasksChangedAsync;
+    }
 }

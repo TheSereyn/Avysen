@@ -1,0 +1,25 @@
+@implements IDisposable
+@inject ToastService Toasts
+
+@* The live region is always present so screen readers announce each toast as it appears. *@
+<div class="toaster" role="status" aria-live="polite">
+    @if (Toasts.Current is { } toast)
+    {
+        <div class="toast">
+            <span>@toast.Message</span>
+            @if (toast.ActionLabel is not null)
+            {
+                <button type="button" class="toast-action" @onclick="Toasts.RunActionAsync">@toast.ActionLabel</button>
+            }
+            <button type="button" class="toast-dismiss" aria-label="Dismiss" @onclick="Toasts.Dismiss">×</button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Toasts.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Toasts.Changed -= OnChanged;
+}
