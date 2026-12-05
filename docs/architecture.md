@@ -166,6 +166,7 @@ Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder
 - Types: `DateOnly`, `TimeOnly`, `DateTimeOffset`, `TimeZoneInfo` with IANA IDs, and `TimeProvider` (with `FakeTimeProvider` in tests). No date library.
 - One time module in Core owns daylight saving rules: a local time in a skipped hour moves forward; an ambiguous one takes the earlier offset.
 - No logic reads the system clock directly. Time always comes from the injected `TimeProvider`.
+- The time module is `Avysen.Core/Time`: `TimeZoneRules` converts between local times and instants, and `UserClock` gives the current time, today, this ISO week and overdue in the user's zone. The user's zone is the `TimeProvider`'s local zone, which is the system's zone in the app.
 - "Today", "this week" and "overdue" are calendar boundaries in the user's zone, recalculated at midnight and on resume.
 
 ## Recurrence and reminders
