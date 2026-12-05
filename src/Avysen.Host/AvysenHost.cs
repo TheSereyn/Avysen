@@ -1,6 +1,7 @@
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Avysen.Core.Time;
 using Avysen.Data.Database;
 using Avysen.Host.ControlChannel;
 using Avysen.Host.Logging;
@@ -87,6 +88,7 @@ public static class AvysenHost
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<UserClock>();
 
         // Keys for antiforgery tokens and Blazor's protected state are held in memory for the life of the
         // process, like the session they serve, and never written to disk (decision 0013).
