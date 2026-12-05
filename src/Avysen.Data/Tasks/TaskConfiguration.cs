@@ -13,8 +13,10 @@ internal sealed class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
         builder.HasKey(task => task.Id);
         builder.Property(task => task.Title).HasMaxLength(WorkTask.TitleMaxLength);
         builder.HasOne<Area>().WithMany().HasForeignKey(task => task.AreaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<WorkTask>().WithMany().HasForeignKey(task => task.ParentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(task => task.DueDate);
         builder.Ignore(task => task.IsOpen);
+        builder.Ignore(task => task.IsSubtask);
     }
 }
 

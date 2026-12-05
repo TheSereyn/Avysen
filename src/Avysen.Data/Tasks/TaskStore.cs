@@ -16,13 +16,23 @@ public sealed class TaskStore(IDbContextFactory<AvysenDbContext> contextFactory)
     public async Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var tasks = context.Tasks.AsNoTracking();
+        var tasks = context.Tasks.AsNoTracking().Where(task => task.ParentId == null);
         if (areaId is { } id)
         {
             tasks = tasks.Where(task => task.AreaId == id);
         }
 
         return await tasks.OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<WorkTask>> ListSubtasksAsync(Guid parentId, bool includingDeleted = false, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var tasks = includingDeleted ? context.Tasks.IncludingDeleted() : context.Tasks;
+        return await tasks.AsNoTracking()
+            .Where(task => task.ParentId == parentId)
+            .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task AddAsync(WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
@@ -38,10 +48,10 @@ public sealed class TaskStore(IDbContextFactory<AvysenDbContext> contextFactory)
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateAsync(WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(IReadOnlyCollection<WorkTask> tasks, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        context.Tasks.Update(task);
+        context.Tasks.UpdateRange(tasks);
         context.TaskActivity.AddRange(activity);
         await context.SaveChangesAsync(cancellationToken);
     }

@@ -18,7 +18,14 @@ internal sealed class MemoryTaskStore : ITaskStore
 
     public Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<WorkTask>>(_tasks.Values
-            .Where(task => Live(task) && (areaId is null || task.AreaId == areaId))
+            .Where(task => Live(task) && task.ParentId is null && (areaId is null || task.AreaId == areaId))
+            .OrderBy(task => task.Id)
+            .Select(Copy)
+            .ToList());
+
+    public Task<IReadOnlyList<WorkTask>> ListSubtasksAsync(Guid parentId, bool includingDeleted = false, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<WorkTask>>(_tasks.Values
+            .Where(task => task.ParentId == parentId && !task.IsArchived && (includingDeleted || task.DeletedAt is null))
             .OrderBy(task => task.Id)
             .Select(Copy)
             .ToList());
@@ -38,15 +45,19 @@ internal sealed class MemoryTaskStore : ITaskStore
         return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(IReadOnlyCollection<WorkTask> tasks, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default)
     {
-        if (!_tasks.TryGetValue(task.Id, out var stored) || stored.Revision != task.Revision)
+        if (tasks.FirstOrDefault(task => !_tasks.TryGetValue(task.Id, out var stored) || stored.Revision != task.Revision) is { } stale)
         {
-            throw new RecordConflictException(nameof(WorkTask), task.Id);
+            throw new RecordConflictException(nameof(WorkTask), stale.Id);
         }
 
-        task.Revision++;
-        _tasks[task.Id] = Copy(task);
+        foreach (var task in tasks)
+        {
+            task.Revision++;
+            _tasks[task.Id] = Copy(task);
+        }
+
         foreach (var entry in activity)
         {
             entry.Id = Guid.CreateVersion7();
