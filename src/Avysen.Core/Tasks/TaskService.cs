@@ -14,6 +14,23 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
     public Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default) =>
         store.ListAsync(areaId, cancellationToken);
 
+    /// <summary>The tasks a filter matches, sorted; "today" is the user's today.</summary>
+    public async Task<IReadOnlyList<WorkTask>> FindAsync(TaskFilter filter, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyCollection<Guid> areaIds = filter.AreaIds;
+        if (filter.IncludeSubAreas && areaIds.Count > 0)
+        {
+            var areaList = await areas.ListAsync(cancellationToken);
+            areaIds = areaIds.Concat(areaIds.SelectMany(id => AreaService.DescendantsOf(id, areaList)).Select(area => area.Id)).ToHashSet();
+        }
+
+        return await store.QueryAsync(new TaskQuery(filter, clock.Today, areaIds), cancellationToken);
+    }
+
+    /// <summary>The tasks a filter matches, split into the filter's groups.</summary>
+    public async Task<IReadOnlyList<TaskGroup>> FindGroupedAsync(TaskFilter filter, CancellationToken cancellationToken = default) =>
+        TaskGroups.Group(await FindAsync(filter, cancellationToken), filter.Group, clock.Today);
+
     public Task<IReadOnlyList<WorkTask>> GetSubtasksAsync(WorkTask parent, CancellationToken cancellationToken = default) =>
         store.ListSubtasksAsync(parent.Id, cancellationToken: cancellationToken);
 
@@ -27,7 +44,7 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
     public async Task<WorkTask> CreateAsync(TaskDetails details, CancellationToken cancellationToken = default)
     {
         await CheckAreaAsync(details.AreaId, cancellationToken);
-        var task = new WorkTask { Title = "" };
+        var task = new WorkTask { Title = "", Position = NextPosition() };
         Apply(task, details);
         // The ID is given when the task is added, so the entry is linked to it then.
         var created = new TaskActivity { Kind = TaskActivityKind.Created };
@@ -48,7 +65,7 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
             throw new RuleException("The task no longer exists.");
         }
 
-        var task = new WorkTask { Title = "" };
+        var task = new WorkTask { Title = "", Position = NextPosition() };
         Apply(task, new TaskDetails(title, "", WorkTaskStatus.ToDo, Priority.None, null, null, parent.AreaId));
         task.ParentId = parent.Id;
         await store.AddAsync(task, [new TaskActivity { Kind = TaskActivityKind.Created }], cancellationToken);
@@ -178,6 +195,9 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
         DateTimeOffset? at = parts.Length > 1 ? DateTimeOffset.Parse(parts[1], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal) : null;
         return (date, at);
     }
+
+    /// <summary>Positions follow the clock, so a new task goes after every existing one.</summary>
+    private long NextPosition() => clock.UtcNow.UtcTicks;
 
     private void Apply(WorkTask task, TaskDetails details)
     {

@@ -26,6 +26,9 @@ public sealed class WorkTask : Record
     /// <summary>The task this is a subtask of, or null for a top-level task. Subtasks are one level deep.</summary>
     public Guid? ParentId { get; set; }
 
+    /// <summary>Where it sits in a manually ordered list. New tasks go last.</summary>
+    public long Position { get; set; }
+
     /// <summary>When it was last marked done, or null while it is not done.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
 

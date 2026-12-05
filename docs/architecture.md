@@ -211,6 +211,9 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 - Sort by due date, priority, manual order, created or updated. Group by status, project, container, priority or due bucket.
 - "This project" and "this area" resolve from the page's or dashboard's context.
 - The filter is a C# record translated to an EF Core query, with tests that check exact results. Saved filters can be named and reused.
+- Due conditions use the user's today: overdue is before today, next 7 days is tomorrow to seven days from today, and a range includes both ends with either end open. Tasks without a due date sort last, and on one day date-only tasks come before timed ones.
+- `TaskFilter` lives in `Avysen.Core/Tasks`. `TaskService` resolves today and sub-areas into a `TaskQuery`, the task store translates that into one query, and grouping runs on the sorted results.
+- Manual order uses each task's position. A new task's position is its creation time in UTC ticks, so it goes last.
 
 **App frame:** the layout holds the header, the sidebar navigation, the toast area and the app-wide keyboard shortcuts. Its frame element is focusable, so keys pressed anywhere in the app reach one Blazor handler without a JavaScript helper. Every shortcut is listed in `KeyboardShortcuts`, which Ctrl+/ shows. Unfinished areas of the app have no navigation entry. Undoable actions show one toast at a time with an Undo button (`ToastService`, per circuit), dismissed after 8 seconds.
 
