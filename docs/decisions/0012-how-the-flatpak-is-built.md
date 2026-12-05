@@ -1,6 +1,6 @@
 # 0012: How the Flatpak is built
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 - Issue: #14
 
