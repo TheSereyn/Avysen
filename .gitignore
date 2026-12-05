@@ -23,3 +23,9 @@ coverage*.xml
 shell/node_modules/
 shell/dist/
 shell/host/
+
+# Flatpak builds (flatpak-builder state, build folder, repository and bundles)
+.flatpak-builder/
+/build/
+/repo/
+*.flatpak

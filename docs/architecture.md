@@ -280,6 +280,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 | Windows 10 and 11, x64 | Per-user NSIS installer | Self-contained `win-x64` host, matching Electron and llama.cpp builds |
 | Windows 10 and 11, arm64 | Per-user NSIS installer | Self-contained `win-arm64` host, matching Electron and llama.cpp builds |
 
+- The Flatpak manifest is `packaging/flatpak/com.thesereyn.Avysen.yml`, on `org.freedesktop.Platform` 26.08 with the Electron base app, built for x86_64. The build has no network: `packaging/flatpak/generate-sources.mjs` pins the .NET SDK from `global.json`, every NuGet package the host's locked restore uses, esbuild and Electron in `packaging/flatpak/generated/`, and CI fails if they are out of date ([0012](decisions/0012-how-the-flatpak-is-built.md)). Inside, Electron lives in `/app/avysen` with the shell in `resources/app` and the self-contained host in `resources/host`, started through zypak.
 - The Windows app ID is also `com.thesereyn.Avysen`.
 - Flatpak permissions: Wayland with X11 fallback, GPU, IPC, the tray (StatusNotifierWatcher), notifications, network (model downloads only), and the background portal for start on login. No home directory access; files come through the file chooser portal.
 - `avysen --capture` opens quick capture directly, so a desktop shortcut can be bound to it where a global shortcut is unavailable.
