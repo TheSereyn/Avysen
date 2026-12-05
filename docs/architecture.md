@@ -130,9 +130,11 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - SQLite in WAL mode through EF Core. Raw parameterised SQL only for FTS5 and measured hot paths. The database is `avysen.db` in the data directory.
 - Instants (`DateTimeOffset`) are stored as UTC ticks in `INTEGER` columns so SQLite can sort and compare them ([0008](decisions/0008-instants-stored-as-utc-ticks.md)).
 - A new DbContext per operation through `IDbContextFactory`. Never hold a DbContext for the life of a Blazor circuit or component.
+- Core services reach the database through one store interface per feature, defined in Core and implemented in Data. Store methods are shaped by use cases and each one is a single operation ([0014](decisions/0014-feature-stores.md)).
+- Saving sets every record's common fields: a UUID v7 ID from the `TimeProvider` when it is added, the created and updated times, and the next revision. A stale revision raises `RecordConflictException`.
 - Every write is one short transaction. A command that touches several records (for example processing a capture into a task and a page) is a single transaction, and an injected failure part-way leaves nothing half-written.
 - Optimistic concurrency on the revision number. A conflicting edit shows a clear conflict; it never silently overwrites.
-- Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views.
+- Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views with `IncludingDeleted()` and `IncludingArchived()`.
 - Value objects such as repeat rules, reminder offsets, dashboard layouts and widget settings are EF Core complex types mapped to JSON columns.
 - Migrations run at start-up after an automatic backup. A failed migration restores that backup and reports the error. The app never wipes data to recover.
 - Every release must upgrade a database from every earlier released version, tested in CI.

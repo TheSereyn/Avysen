@@ -1,13 +1,62 @@
+using Avysen.Core.Records;
+using Avysen.Data.Records;
 using Microsoft.EntityFrameworkCore;
 
 namespace Avysen.Data.Database;
 
-public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options) : DbContext(options)
+/// <summary>
+/// The database. Create one per operation through <see cref="IDbContextFactory{TContext}"/>. Saving
+/// stamps every record's common fields and turns a stale revision into a <see cref="RecordConflictException"/>.
+/// </summary>
+public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options, TimeProvider timeProvider) : DbContext(options)
 {
+    internal TimeProvider TimeProvider => timeProvider;
+
     public DbSet<Core.Settings.Setting> Settings => Set<Core.Settings.Setting>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        var stamps = RecordStamps.Apply(ChangeTracker, timeProvider.GetUtcNow());
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            stamps.Undo();
+            throw RecordStamps.Conflict(exception);
+        }
+        catch
+        {
+            stamps.Undo();
+            throw;
+        }
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var stamps = RecordStamps.Apply(ChangeTracker, timeProvider.GetUtcNow());
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            stamps.Undo();
+            throw RecordStamps.Conflict(exception);
+        }
+        catch
+        {
+            stamps.Undo();
+            throw;
+        }
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AvysenDbContext).Assembly);
+        RecordFilters.Apply(modelBuilder);
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
