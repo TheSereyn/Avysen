@@ -53,6 +53,15 @@ public class TaskFilterTests
     }
 
     [Test]
+    public async Task After_today_matches_every_later_date()
+    {
+        await using var data = await Dataset.CreateAsync();
+
+        await Assert.That(await data.QueryAsync(new TaskFilter { Due = [DueCondition.AfterToday] }))
+            .IsEquivalentTo(["Tomorrow", "In a week", "Later"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task No_date_matches_undated_tasks_and_top_level_only_leaves_out_subtasks()
     {
         await using var data = await Dataset.CreateAsync();

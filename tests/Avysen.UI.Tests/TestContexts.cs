@@ -30,6 +30,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<TaskService>();
         Services.AddScoped<AreaTreeState>();
         Services.AddScoped<TaskChanges>();
+        Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
     }
 

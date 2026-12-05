@@ -118,6 +118,7 @@ public static class AvysenHost
         builder.Services.AddSingleton<TaskService>();
         builder.Services.AddScoped<AreaTreeState>();
         builder.Services.AddScoped<TaskChanges>();
+        builder.Services.AddScoped<DayChanges>();
         builder.Services.AddScoped<ToastService>();
         builder.Services.AddHostedService<DatabaseStartup>();
         builder.Services.AddSingleton(CreateAppInfo());

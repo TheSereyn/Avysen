@@ -1,30 +1,3 @@
 @page "/tasks"
-@implements IDisposable
-@inject TaskService Tasks
-@inject TaskChanges Changes
 
-<PageTitle>All tasks · Avysen</PageTitle>
-
-<h1 tabindex="-1">All tasks</h1>
-
-<QuickAddTask />
-
-<TaskList Tasks="_tasks" EmptyText="No tasks yet. Add one above, or press Ctrl+N anywhere." />
-
-@code {
-    private IReadOnlyList<WorkTask> _tasks = [];
-
-    protected override async Task OnInitializedAsync()
-    {
-        Changes.Changed += ReloadAsync;
-        _tasks = await Tasks.ListAsync();
-    }
-
-    private async Task ReloadAsync()
-    {
-        _tasks = await Tasks.ListAsync();
-        await InvokeAsync(StateHasChanged);
-    }
-
-    public void Dispose() => Changes.Changed -= ReloadAsync;
-}
+<TaskView Title="All tasks" Filter="TaskViews.All" QuickAdd="true" EmptyText="No tasks yet. Add one above, or press Ctrl+N anywhere." />

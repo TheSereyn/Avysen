@@ -151,4 +151,21 @@ public class UserClockTests
         await Assert.That(() => new DateRange(new DateOnly(2026, 7, 2), new DateOnly(2026, 7, 1)))
             .Throws<ArgumentException>();
     }
+
+    [Test]
+    [Arguments("Europe/London", "2026-07-01T12:00:00Z", "2026-07-01T23:00:00Z")]
+    [Arguments("America/New_York", "2026-07-01T12:00:00Z", "2026-07-02T04:00:00Z")]
+    // The night the clocks go forward in London, the next day starts at the usual midnight.
+    [Arguments("Europe/London", "2026-03-28T12:00:00Z", "2026-03-29T00:00:00Z")]
+    // In Santiago midnight is skipped on 6 September 2026, so the day starts at 01:00.
+    [Arguments("America/Santiago", "2026-09-05T12:00:00Z", "2026-09-06T04:00:00Z")]
+    public async Task Next_midnight_is_when_the_next_local_day_starts(string zoneId, string now, string expected)
+    {
+        var (clock, time) = ClockAt(now, zoneId);
+
+        await Assert.That(clock.NextMidnight).IsEqualTo(DateTimeOffset.Parse(expected));
+
+        time.SetUtcNow(clock.NextMidnight);
+        await Assert.That(clock.Today).IsEqualTo(DateOnly.FromDateTime(DateTimeOffset.Parse(now).UtcDateTime).AddDays(1));
+    }
 }

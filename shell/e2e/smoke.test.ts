@@ -101,6 +101,22 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('button', { name: 'Undo' }).click();
     await page.getByRole('link', { name: 'Mow the lawn' }).waitFor();
 
+
+    // Today: a task due today shows there; rescheduling it to tomorrow can be undone; completing clears it.
+    await page.getByRole('link', { name: 'Mow the lawn' }).click();
+    await page.getByLabel('Status').selectOption({ label: 'To do' });
+    await page.getByLabel('Due date').fill(localDate(new Date()));
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Saved').waitFor();
+    await sidebar.getByRole('link', { name: 'Today' }).click();
+    await page.getByRole('link', { name: 'Mow the lawn' }).waitFor();
+    await page.getByRole('button', { name: 'Reschedule Mow the lawn' }).click();
+    await page.getByRole('group', { name: 'Reschedule Mow the lawn' }).getByRole('button', { name: 'Tomorrow' }).click();
+    await page.getByRole('link', { name: 'Mow the lawn' }).waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('checkbox', { name: 'Done: Mow the lawn' }).check();
+    await page.getByText('Nothing due today or overdue.').waitFor();
+
     await sidebar.getByRole('link', { name: 'Home' }).first().click();
     await page.locator('h1', { hasText: 'Avysen' }).waitFor();
 
@@ -157,6 +173,12 @@ async function until(condition: () => Promise<boolean>, what: string, timeoutMs 
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+}
+
+/** A date as YYYY-MM-DD in the local zone, the value a date field takes. */
+function localDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function readJson(file: string): unknown {
