@@ -2,3 +2,6 @@
 
 # Shell scripts run inside Linux containers and must keep LF endings on every platform.
 *.sh text eol=lf
+
+# SQLite databases, such as the upgrade test fixtures.
+*.db binary
