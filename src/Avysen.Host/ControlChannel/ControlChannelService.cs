@@ -1,3 +1,4 @@
+using Avysen.Core.Captures;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
@@ -6,21 +7,27 @@ namespace Avysen.Host.ControlChannel;
 
 /// <summary>
 /// Talks to the Electron shell over standard input and output: sends <see cref="ReadyMessage"/>
-/// once Kestrel is listening, and stops the host on <see cref="QuitMessage"/> or when the shell
-/// closes the channel.
+/// once Kestrel is listening, then the quick capture shortcut and any change to it, and stops the
+/// host on <see cref="QuitMessage"/> or when the shell closes the channel.
 /// </summary>
 internal sealed partial class ControlChannelService(
     ControlChannelStreams streams,
     IServer server,
     IHostApplicationLifetime lifetime,
+    CaptureShortcutService captureShortcut,
     ILogger<ControlChannelService> logger) : BackgroundService
 {
+    /// <summary>Messages come from more than one place, so one line is written at a time.</summary>
+    private readonly SemaphoreSlim _writing = new(1, 1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        captureShortcut.Changed += SendCaptureShortcutAsync;
         try
         {
             await WaitForStartAsync(stoppingToken);
             await SendAsync(new ReadyMessage(ListeningPort()));
+            await SendCaptureShortcutAsync(await captureShortcut.GetAsync(stoppingToken));
 
             // Reading standard input may not observe cancellation, so stop waiting for it
             // when the host stops rather than holding up shutdown.
@@ -30,6 +37,29 @@ internal sealed partial class ControlChannelService(
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
         }
+        finally
+        {
+            captureShortcut.Changed -= SendCaptureShortcutAsync;
+        }
+    }
+
+    private async Task SendCaptureShortcutAsync(Shortcut shortcut)
+    {
+        try
+        {
+            await SendAsync(new CaptureShortcutMessage(shortcut.Accelerator));
+        }
+        catch (IOException exception)
+        {
+            // The shell has gone, so the host is stopping; the setting itself is saved.
+            LogSendFailed(exception);
+        }
+    }
+
+    public override void Dispose()
+    {
+        _writing.Dispose();
+        base.Dispose();
     }
 
     private async Task WaitForStartAsync(CancellationToken stoppingToken)
@@ -47,8 +77,16 @@ internal sealed partial class ControlChannelService(
 
     private async Task SendAsync(HostMessage message)
     {
-        await streams.Output.WriteLineAsync(ControlMessages.Serialize(message));
-        await streams.Output.FlushAsync();
+        await _writing.WaitAsync();
+        try
+        {
+            await streams.Output.WriteLineAsync(ControlMessages.Serialize(message));
+            await streams.Output.FlushAsync();
+        }
+        finally
+        {
+            _writing.Release();
+        }
     }
 
     private async Task ReadUntilClosedAsync(CancellationToken stoppingToken)
@@ -81,6 +119,9 @@ internal sealed partial class ControlChannelService(
         LogClosed();
         lifetime.StopApplication();
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not send the quick capture shortcut to the shell.")]
+    private partial void LogSendFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The shell asked the host to quit.")]
     private partial void LogQuit();

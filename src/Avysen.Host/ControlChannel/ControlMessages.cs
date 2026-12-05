@@ -10,10 +10,17 @@ namespace Avysen.Host.ControlChannel;
 /// <summary>A message the host sends to the shell.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = ControlMessages.TypeProperty)]
 [JsonDerivedType(typeof(ReadyMessage), "ready")]
+[JsonDerivedType(typeof(CaptureShortcutMessage), "captureShortcut")]
 public abstract record HostMessage;
 
 /// <summary>Kestrel is listening on <paramref name="Port"/> on the loopback address.</summary>
 public sealed record ReadyMessage(int Port) : HostMessage;
+
+/// <summary>
+/// The shortcut that opens quick capture, as an Electron accelerator such as <c>Control+Alt+Space</c>.
+/// Sent after ready and whenever the user changes it (decision 0015).
+/// </summary>
+public sealed record CaptureShortcutMessage(string Accelerator) : HostMessage;
 
 /// <summary>A message the shell sends to the host.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = ControlMessages.TypeProperty)]

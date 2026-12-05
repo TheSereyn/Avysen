@@ -2,7 +2,7 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
-import { parseHostLine, serialize } from './controlChannel.ts';
+import { parseHostLine, serialize, type HostMessage } from './controlChannel.ts';
 import { dataDirectoryVariable } from './dataDirectory.ts';
 
 /** Environment variable that carries the launch secret; the host clears it once read. */
@@ -16,6 +16,8 @@ export interface HostOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** How long to wait for ready before giving up on the host. */
   readonly readyTimeoutMs?: number;
+  /** Receives every message after ready. */
+  readonly onMessage?: (message: HostMessage) => void;
 }
 
 /** How the host ended: its exit code, or the signal that stopped it. */
@@ -73,6 +75,8 @@ export class HostProcess {
         if (parsed.kind === 'message' && parsed.message.type === 'ready') {
           clearTimeout(timeout);
           resolve(parsed.message.port);
+        } else if (parsed.kind === 'message') {
+          options.onMessage?.(parsed.message);
         } else if (parsed.kind === 'unknown') {
           console.error(`Ignored a control message of unknown type ${parsed.type}.`);
         } else if (parsed.kind === 'invalid') {

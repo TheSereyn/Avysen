@@ -30,7 +30,7 @@ public class MainLayoutTests
 
         var nav = layout.Find("nav");
         await Assert.That(nav.GetAttribute("aria-label")).IsEqualTo("Main");
-        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home", "Inbox", "Today", "Upcoming", "Overdue", "Waiting", "All tasks", "Areas"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home", "Inbox", "Today", "Upcoming", "Overdue", "Waiting", "All tasks", "Areas", "Settings"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]
@@ -46,7 +46,9 @@ public class MainLayoutTests
         await Assert.That(dialog.GetAttribute("aria-modal")).IsEqualTo("true");
         await Assert.That(layout.Find("#" + dialog.GetAttribute("aria-labelledby")).TextContent).IsEqualTo("Keyboard shortcuts");
         var actions = dialog.QuerySelectorAll("tbody tr td:last-child").Select(cell => cell.TextContent).ToList();
-        await Assert.That(actions).IsEquivalentTo(KeyboardShortcuts.All.Select(shortcut => shortcut.Action));
+        await Assert.That(actions).IsEquivalentTo([.. KeyboardShortcuts.All.Select(shortcut => shortcut.Action), "Quick capture, from anywhere"]);
+        var captureKeys = dialog.QuerySelectorAll("tbody tr").Last().QuerySelectorAll("kbd").Select(key => key.TextContent);
+        await Assert.That(captureKeys).IsEquivalentTo(["Ctrl", "Alt", "Space"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         context.JSInterop.VerifyFocusAsyncInvoke();
     }
 

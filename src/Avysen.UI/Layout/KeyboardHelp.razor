@@ -1,4 +1,5 @@
 @* The list of keyboard shortcuts, opened with Ctrl+/. Escape, Ctrl+/ or Close shuts it. *@
+@inject CaptureShortcutService CaptureShortcut
 
 <div class="keyboard-help-backdrop">
     <div class="keyboard-help" role="dialog" aria-modal="true" aria-labelledby="keyboard-help-title" tabindex="-1" @ref="_dialog">
@@ -14,17 +15,15 @@
                 @foreach (var shortcut in KeyboardShortcuts.All)
                 {
                     <tr>
-                        <td>
-                            @for (var i = 0; i < shortcut.Keys.Count; i++)
-                            {
-                                @if (i > 0)
-                                {
-                                    <span aria-hidden="true">+</span>
-                                }
-                                <kbd>@shortcut.Keys[i]</kbd>
-                            }
-                        </td>
+                        <td><ShortcutKeys Keys="shortcut.Keys" /></td>
                         <td>@shortcut.Action</td>
+                    </tr>
+                }
+                @if (_captureShortcut is not null)
+                {
+                    <tr>
+                        <td><ShortcutKeys Keys="_captureShortcut.DisplayKeys" /></td>
+                        <td>Quick capture, from anywhere</td>
                     </tr>
                 }
             </tbody>
@@ -35,6 +34,9 @@
 
 @code {
     private ElementReference _dialog;
+    private Shortcut? _captureShortcut;
+
+    protected override async Task OnInitializedAsync() => _captureShortcut = await CaptureShortcut.GetAsync();
 
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }

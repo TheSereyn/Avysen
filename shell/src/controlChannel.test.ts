@@ -9,6 +9,13 @@ test('reads ready with its port', () => {
   });
 });
 
+test('reads the quick capture shortcut', () => {
+  assert.deepEqual(parseHostLine('{"type":"captureShortcut","accelerator":"Control+Alt+Space"}'), {
+    kind: 'message',
+    message: { type: 'captureShortcut', accelerator: 'Control+Alt+Space' },
+  });
+});
+
 test('reports an unknown type without treating it as invalid', () => {
   assert.deepEqual(parseHostLine('{"type":"show-window"}'), { kind: 'unknown', type: 'show-window' });
 });
@@ -23,6 +30,10 @@ for (const [line, reason] of [
   ['{"type":"ready","port":"51234"}', 'ready needs a port from 1 to 65535'],
   ['{"type":"ready","port":70000}', 'ready needs a port from 1 to 65535'],
   ['{"type":"ready","port":1.5}', 'ready needs a port from 1 to 65535'],
+  ['{"type":"captureShortcut","accelerator":"Control+Alt+Space","extra":1}', 'unknown property'],
+  ['{"type":"captureShortcut","accelerator":"Space"}', 'captureShortcut needs an accelerator such as Control+Alt+Space'],
+  ['{"type":"captureShortcut","accelerator":"Control+Alt+ "}', 'captureShortcut needs an accelerator such as Control+Alt+Space'],
+  ['{"type":"captureShortcut","accelerator":7}', 'captureShortcut needs an accelerator such as Control+Alt+Space'],
 ] as const) {
   test(`rejects ${line}`, () => {
     assert.deepEqual(parseHostLine(line), { kind: 'invalid', reason });

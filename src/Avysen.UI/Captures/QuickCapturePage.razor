@@ -1,0 +1,86 @@
+@page "/capture"
+@layout CaptureLayout
+@inject CaptureService Captures
+@inject InboxChanges Inbox
+@inject IJSRuntime JS
+
+@* The page in the shell's quick capture window. Enter saves to the Inbox and closes; Escape closes. *@
+<PageTitle>Quick capture · Avysen</PageTitle>
+
+<form class="quick-capture-form" @onsubmit="SaveAsync">
+    <input id="quick-capture" @ref="_input" @bind="_text" @bind:event="oninput" @onkeydown="OnKeyDown"
+           aria-label="Capture" placeholder="Capture a thought, then press Enter" maxlength="@Capture.TextMaxLength" autocomplete="off" autofocus />
+</form>
+
+@if (_message is not null)
+{
+    <p class="form-error" role="alert">@_message</p>
+}
+
+@code {
+    private ElementReference _input;
+    private string _text = "";
+    private string? _message;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _input.FocusAsync();
+            // Interactive now: the shell can show the window and Enter will save.
+            await CallShellAsync("avysen.captureReady");
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_text))
+        {
+            await CloseAsync();
+            return;
+        }
+
+        try
+        {
+            // The text is saved first; anything after it can fail without losing it.
+            await Captures.CaptureAsync(_text);
+        }
+        catch (RuleException exception)
+        {
+            _message = exception.Message;
+            return;
+        }
+
+        await Inbox.NotifyAsync();
+        await CloseAsync();
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            await CloseAsync();
+        }
+    }
+
+    /// <summary>Empties the field for next time and asks the shell to hide the window.</summary>
+    private async Task CloseAsync()
+    {
+        _text = "";
+        _message = null;
+        await _input.FocusAsync();
+        await CallShellAsync("avysen.closeCapture");
+    }
+
+    private async Task CallShellAsync(string function)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(function);
+        }
+        catch (JSException)
+        {
+            // Outside the shell, as in the browser development loop, there's no window to tell.
+        }
+    }
+}

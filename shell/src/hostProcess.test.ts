@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
 import { hostExecutable } from './hostExecutable.ts';
+import type { HostMessage } from './controlChannel.ts';
 import { HostProcess } from './hostProcess.ts';
 
 // These run the real host as the app does: the self-contained one `npm run host` publishes, or the one
@@ -32,12 +33,15 @@ afterEach(async () => {
   }
 });
 
-function startHost(dataDirectory = temporaryFolder()): { host: HostProcess; launchSecret: string; dataDirectory: string } {
+function startHost(
+  dataDirectory = temporaryFolder(),
+  onMessage?: (message: HostMessage) => void,
+): { host: HostProcess; launchSecret: string; dataDirectory: string } {
   const launchSecret = randomBytes(32).toString('base64url');
   const env = { ...process.env };
   delete env['ASPNETCORE_ENVIRONMENT'];
   delete env['DOTNET_ENVIRONMENT'];
-  const host = HostProcess.start({ executable, dataDirectory, launchSecret, env });
+  const host = HostProcess.start({ executable, dataDirectory, launchSecret, env, ...(onMessage ? { onMessage } : {}) });
   hosts.push(host);
   return { host, launchSecret, dataDirectory };
 }
@@ -138,4 +142,10 @@ test('fails start-up when the host cannot be run', options, async () => {
   });
 
   await assert.rejects(host.ready, /stopped before it was ready/);
+});
+
+test('passes on the quick capture shortcut the host sends after ready', options, async () => {
+  const message = new Promise<HostMessage>((resolve) => startHost(undefined, resolve));
+
+  assert.deepEqual(await message, { type: 'captureShortcut', accelerator: 'Control+Alt+Space' });
 });

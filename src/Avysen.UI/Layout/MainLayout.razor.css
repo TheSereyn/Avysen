@@ -64,28 +64,3 @@
     padding: 2rem 1.5rem;
     max-width: 48rem;
 }
-
-#blazor-error-ui {
-    display: none;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0.6rem 3rem 0.7rem 1.5rem;
-    background: var(--warning-surface);
-    color: var(--text);
-    border-top: 1px solid var(--border);
-    z-index: 1000;
-}
-
-#blazor-error-ui .dismiss {
-    position: absolute;
-    right: 0.75rem;
-    top: 0.4rem;
-    border: 0;
-    background: none;
-    color: inherit;
-    font-size: 1.25rem;
-    cursor: pointer;
-}

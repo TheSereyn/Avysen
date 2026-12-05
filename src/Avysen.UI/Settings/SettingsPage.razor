@@ -1,0 +1,112 @@
+@page "/settings"
+@inject CaptureShortcutService CaptureShortcut
+
+<PageTitle>Settings · Avysen</PageTitle>
+<h1 tabindex="-1">Settings</h1>
+
+<section aria-labelledby="quick-capture-heading">
+    <h2 id="quick-capture-heading">Quick capture</h2>
+    <p>A small window for getting a thought into the Inbox without leaving what you're doing. Open it with the shortcut, or Quick capture in the tray menu.</p>
+
+    @if (_shortcut is not null)
+    {
+        <p class="shortcut" id="capture-shortcut">Shortcut: <ShortcutKeys Keys="_shortcut.DisplayKeys" /></p>
+    }
+
+    @if (_recording)
+    {
+        <div class="inline-form">
+            <label for="shortcut-recorder">New shortcut</label>
+            <input id="shortcut-recorder" @ref="_recorder" readonly value="Press the keys" aria-describedby="shortcut-recorder-hint"
+                   @onkeydown="RecordAsync" @onkeydown:preventDefault @onkeydown:stopPropagation />
+            <button type="button" @onclick="StopRecording">Cancel</button>
+        </div>
+        <p id="shortcut-recorder-hint" class="hint">Hold Ctrl, Alt or Super and press a letter, digit, function key or Space. Escape cancels.</p>
+    }
+    else
+    {
+        <div class="actions">
+            <button type="button" @onclick="StartRecording">Change shortcut</button>
+            @if (_shortcut is not null && _shortcut != Shortcut.DefaultCapture)
+            {
+                <button type="button" @onclick="ResetAsync">Use <ShortcutKeys Keys="Shortcut.DefaultCapture.DisplayKeys" /></button>
+            }
+            <span role="status">@_status</span>
+        </div>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="form-error" role="alert">@_error</p>
+    }
+
+    <p class="hint">
+        If another app already uses the shortcut, Avysen tells you when it starts. Where shortcuts can't work across
+        the whole desktop, set one up in your desktop's settings that runs <code>avysen --capture</code>.
+    </p>
+</section>
+
+@code {
+    private Shortcut? _shortcut;
+    private bool _recording;
+    private bool _focusRecorder;
+    private ElementReference _recorder;
+    private string? _status;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => _shortcut = await CaptureShortcut.GetAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusRecorder)
+        {
+            _focusRecorder = false;
+            await _recorder.FocusAsync();
+        }
+    }
+
+    private void StartRecording()
+    {
+        (_recording, _focusRecorder, _status, _error) = (true, true, null, null);
+    }
+
+    private void StopRecording() => _recording = false;
+
+    private async Task RecordAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !e.CtrlKey && !e.AltKey && !e.MetaKey && !e.ShiftKey)
+        {
+            StopRecording();
+            return;
+        }
+
+        if (ShortcutInput.FromKeyboard(e) is not { } pressed)
+        {
+            // A modifier on its own: wait for the rest of the combination.
+            return;
+        }
+
+        if (!pressed.IsValid)
+        {
+            _error = "That can't be a shortcut. Hold Ctrl, Alt or Super and press a letter, digit, function key or Space.";
+            return;
+        }
+
+        await SaveAsync(pressed);
+    }
+
+    private Task ResetAsync() => SaveAsync(Shortcut.DefaultCapture);
+
+    private async Task SaveAsync(Shortcut shortcut)
+    {
+        try
+        {
+            await CaptureShortcut.SetAsync(shortcut);
+            (_shortcut, _recording, _error, _status) = (shortcut, false, null, "Saved");
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+}

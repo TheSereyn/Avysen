@@ -1,15 +1,16 @@
-// The Electron main process: splash, host start-up, the app and error windows, and the tray.
+// The Electron main process: splash, host start-up, the app, error and quick capture windows, and the tray.
 // It holds no application logic; everything else is the host's.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, Menu, Notification, Tray, app, ipcMain, nativeImage, session, shell, type WebPreferences } from 'electron';
+import { BrowserWindow, Menu, Notification, Tray, app, globalShortcut, ipcMain, nativeImage, session, shell, type WebPreferences } from 'electron';
 import { channels } from './channels.ts';
 import { logsDirectory, resolveDataDirectory } from './dataDirectory.ts';
 import { hostExecutable } from './hostExecutable.ts';
 import { HostProcess, describeExit } from './hostProcess.ts';
 import { appOrigin, isAppUrl, isExternalWebUrl, launchUrl } from './navigation.ts';
+import { displayAccelerator, matchesAccelerator, wantsCapture } from './quickCapture.ts';
 import { readShellState, shellStateFileName, writeShellState } from './shellState.ts';
 
 const pages = __dirname;
@@ -35,6 +36,18 @@ let currentOrigin: string | undefined;
 let splashWindow: BrowserWindow | undefined;
 let appWindow: BrowserWindow | undefined;
 let errorWindow: BrowserWindow | undefined;
+/** Quick capture: created hidden once the app has loaded, and shown and hidden from then on. */
+let captureWindow: BrowserWindow | undefined;
+/** Whether the capture page is interactive, so the window can show at once and keep what is typed. */
+let captureReady = false;
+/** Quick capture was asked for before its window was ready; it shows as soon as it is. */
+let capturePending = wantsCapture(process.argv);
+/** Started by `avysen --capture`: the first start opens quick capture and leaves the app window in the tray. */
+let startingForCapture = capturePending;
+/** The quick capture shortcut the host last sent, as an Electron accelerator. */
+let captureAccelerator: string | undefined;
+/** Shortcuts already reported as unavailable, so the notice shows once each. */
+const unavailableShortcuts = new Set<string>();
 /** The window that Open Avysen, a click on the tray icon or a second launch brings back. */
 let currentWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
@@ -48,10 +61,15 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.thesereyn.Avysen');
 }
 app.setPath('userData', shellDirectory);
+if (process.platform === 'linux') {
+  // On Wayland, shortcuts that work across the desktop go through its GlobalShortcuts portal.
+  app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
+}
 
 if (app.requestSingleInstanceLock()) {
-  // A second launch hands over to this copy and exits; show what this copy is showing.
-  app.on('second-instance', () => showCurrentWindow());
+  // A second launch hands over to this copy and exits: it opens quick capture if asked, and
+  // otherwise shows what this copy is showing.
+  app.on('second-instance', (_event, argv) => (wantsCapture(argv) ? openCapture() : showCurrentWindow()));
 
   app.whenReady().then(() => {
     lockDown();
@@ -63,6 +81,21 @@ if (app.requestSingleInstanceLock()) {
     ipcMain.on(channels.openLogs, (event) => {
       if (event.sender === errorWindow?.webContents) {
         void openLogs();
+      }
+    });
+    ipcMain.on(channels.closeCapture, (event) => {
+      if (event.sender === captureWindow?.webContents) {
+        captureWindow.hide();
+      }
+    });
+    // The page says so once Blazor has made it interactive; showing it any earlier, a typed Enter
+    // would do nothing.
+    ipcMain.on(channels.captureReady, (event) => {
+      if (event.sender === captureWindow?.webContents) {
+        captureReady = true;
+        if (capturePending) {
+          openCapture();
+        }
       }
     });
     tray = createTray();
@@ -97,13 +130,17 @@ app.on('before-quit', (event) => {
     });
 });
 
-app.on('will-quit', () => tray?.destroy());
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  tray?.destroy();
+});
 
 /** Shows the splash at once, starts the host, and swaps the splash for the app once it has rendered. */
 async function start(): Promise<void> {
   splashWindow = createSplashWindow();
   closeWindow(errorWindow);
   closeWindow(appWindow);
+  closeCaptureWindow();
   errorWindow = undefined;
   appWindow = undefined;
   if (host !== undefined && !host.quitting) {
@@ -131,6 +168,11 @@ async function start(): Promise<void> {
     dataDirectory,
     launchSecret,
     env: process.env,
+    onMessage: (message) => {
+      if (host === started && message.type === 'captureShortcut') {
+        useCaptureShortcut(message.accelerator);
+      }
+    },
   });
   host = started;
 
@@ -164,9 +206,16 @@ async function start(): Promise<void> {
   // ready-to-show follows the first paint of the page the launch redirect lands on.
   window.once('ready-to-show', () => {
     currentWindow = window;
-    window.show();
+    if (startingForCapture) {
+      // Started for quick capture: the app stays in the tray until opened.
+      startingForCapture = false;
+    } else {
+      window.show();
+    }
     closeWindow(splashWindow);
     splashWindow = undefined;
+    // The launch has signed the session in, so the capture page can load now.
+    createCaptureWindow();
   });
 
   try {
@@ -206,7 +255,101 @@ function createAppWindow(): BrowserWindow {
     webPreferences: locked,
   });
   hideOnClose(window);
+  // The quick capture shortcut also works inside the app, even where it can't be registered globally.
+  window.webContents.on('before-input-event', (event, input) => {
+    if (captureAccelerator !== undefined && matchesAccelerator(input, captureAccelerator)) {
+      event.preventDefault();
+      openCapture();
+    }
+  });
   return window;
+}
+
+/**
+ * A small window on top of everything with one field, kept loaded and hidden so it opens at once.
+ * Its page says when it's ready, saves to the Inbox and asks to be hidden again; closing it also
+ * only hides it.
+ */
+function createCaptureWindow(): void {
+  if (currentOrigin === undefined) {
+    return;
+  }
+
+  const window = new BrowserWindow({
+    width: 560,
+    height: 120,
+    show: false,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    center: true,
+    title: 'Quick capture',
+    webPreferences: { ...locked, preload: path.join(__dirname, 'capturePreload.cjs') },
+  });
+  captureWindow = window;
+  captureReady = false;
+  window.on('close', (event) => {
+    if (!quitting) {
+      event.preventDefault();
+      window.hide();
+    }
+  });
+  window.loadURL(`${currentOrigin}/capture`).catch((error: unknown) => {
+    console.error(`Could not load quick capture: ${error instanceof Error ? error.message : error}`);
+  });
+}
+
+/** Shows quick capture ready for typing, or as soon as it can be. Without a host, shows the error window. */
+function openCapture(): void {
+  const window = captureWindow;
+  if (window === undefined || window.isDestroyed() || !captureReady) {
+    if (errorWindow !== undefined && currentWindow === errorWindow) {
+      showCurrentWindow();
+    } else {
+      capturePending = true;
+    }
+    return;
+  }
+
+  capturePending = false;
+  window.show();
+  window.focus();
+  window.webContents.focus();
+}
+
+function closeCaptureWindow(): void {
+  closeWindow(captureWindow);
+  captureWindow = undefined;
+  captureReady = false;
+}
+
+/** Registers the quick capture shortcut across the desktop, replacing the one before. */
+function useCaptureShortcut(accelerator: string): void {
+  if (captureAccelerator !== undefined) {
+    globalShortcut.unregister(captureAccelerator);
+  }
+  captureAccelerator = accelerator;
+
+  let registered = false;
+  try {
+    registered = globalShortcut.register(accelerator, () => openCapture());
+  } catch (error) {
+    console.error(`Could not register ${accelerator}: ${error instanceof Error ? error.message : error}`);
+  }
+
+  if (!registered && !unavailableShortcuts.has(accelerator)) {
+    unavailableShortcuts.add(accelerator);
+    console.error(`The quick capture shortcut ${accelerator} could not be registered.`);
+    notify(
+      'Quick capture shortcut unavailable',
+      `${displayAccelerator(accelerator)} is in use by another app or can't be used here, so it only works inside Avysen. ` +
+        'Choose another in Settings, or set up a desktop shortcut that runs avysen --capture.',
+    );
+  }
 }
 
 /** Replaces whatever is showing with the error window, which offers Restart and Open logs. */
@@ -229,17 +372,19 @@ function showError(): void {
 
   closeWindow(splashWindow);
   closeWindow(appWindow);
+  closeCaptureWindow();
   splashWindow = undefined;
   appWindow = undefined;
 }
 
-/** The tray icon, with Open Avysen and Quit. It stays for as long as Avysen runs, whatever the host does. */
+/** The tray icon, with Open Avysen, Quick capture and Quit. It stays for as long as Avysen runs, whatever the host does. */
 function createTray(): Tray {
   const icon = new Tray(nativeImage.createFromPath(path.join(pages, 'tray.png')));
   icon.setToolTip('Avysen');
   icon.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Open Avysen', click: () => showCurrentWindow() },
+      { label: 'Quick capture', click: () => openCapture() },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]),
@@ -286,8 +431,11 @@ function showTrayNoticeOnce(): void {
     console.error(`Could not save the shell's state: ${error instanceof Error ? error.message : error}`);
   }
 
-  const title = 'Avysen is still running';
-  const content = 'Closing the window keeps Avysen running in the tray. To stop it, choose Quit from the tray icon.';
+  notify('Avysen is still running', 'Closing the window keeps Avysen running in the tray. To stop it, choose Quit from the tray icon.');
+}
+
+/** A one-off notice: a tray balloon on Windows, a notification elsewhere. */
+function notify(title: string, content: string): void {
   if (process.platform === 'win32' && tray !== undefined) {
     tray.displayBalloon({ title, content, iconType: 'info' });
   } else if (Notification.isSupported()) {
