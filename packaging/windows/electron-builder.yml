@@ -1,0 +1,32 @@
+# Windows installers: a per-user NSIS installer for each architecture, with the .NET host for that
+# architecture beside the shell. Build from shell/ after `npm run build` and publishing the hosts:
+#   dotnet publish ../src/Avysen.Host -c Release -r win-x64 --self-contained -o ../artifacts/host/win-x64
+#   dotnet publish ../src/Avysen.Host -c Release -r win-arm64 --self-contained -o ../artifacts/host/win-arm64
+#   npx electron-builder --config ../packaging/windows/electron-builder.yml --win --x64
+#   npx electron-builder --config ../packaging/windows/electron-builder.yml --win --arm64
+# One architecture per run, so each installer carries only its own host.
+appId: com.thesereyn.Avysen
+productName: Avysen
+copyright: Copyright © TheSereyn
+directories:
+  output: ../artifacts/installers
+  buildResources: ../packaging/windows
+files:
+  - dist/**
+  - package.json
+# The host runs as its own process, so it sits outside the app archive, where the shell looks for it.
+extraResources:
+  - from: ../artifacts/host/win-${arch}
+    to: host
+win:
+  target: nsis
+  icon: ../packaging/icons/com.thesereyn.Avysen-256.png
+# Installs for the current user only, without administrator rights.
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Avysen-Setup-${version}-${arch}.${ext}
+  shortcutName: Avysen
+  uninstallDisplayName: Avysen
+  deleteAppDataOnUninstall: false
+publish: null

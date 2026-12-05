@@ -43,6 +43,10 @@ let quitting = false;
 let hostStopped = false;
 
 app.setName('Avysen');
+if (process.platform === 'win32') {
+  // As the installer's shortcuts carry it, so Windows groups the windows and notices under Avysen.
+  app.setAppUserModelId('com.thesereyn.Avysen');
+}
 app.setPath('userData', shellDirectory);
 
 if (app.requestSingleInstanceLock()) {

@@ -4,6 +4,7 @@
   "productName": "Avysen",
   "private": true,
   "description": "Avysen's Electron shell: windows and native integration around the .NET host.",
+  "author": "TheSereyn",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/main.cjs",
@@ -19,11 +20,13 @@
   "devDependencies": {
     "@types/node": "24.19.4",
     "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2",
     "typescript": "7.0.2"
   },
   "allowScripts": {
-    "esbuild": false
+    "esbuild": false,
+    "electron-winstaller": false
   }
 }
