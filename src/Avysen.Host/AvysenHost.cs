@@ -36,6 +36,12 @@ public static class AvysenHost
     /// </summary>
     public const string LaunchSecretKey = "Avysen:LaunchSecret";
 
+    /// <summary>
+    /// How long stopping waits for open requests and connections. The shell ends the host forcibly
+    /// if it has not stopped 10 seconds after quit, so this stays well inside that.
+    /// </summary>
+    public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
+
     private const string LaunchSecretVariable = "Avysen__LaunchSecret";
 
     public static WebApplication Create(string[] args)
@@ -51,6 +57,8 @@ public static class AvysenHost
             : 0;
 
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
+
+        builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = ShutdownTimeout);
 
         var dataDirectory = DataDirectory.Resolve(builder.Configuration);
 

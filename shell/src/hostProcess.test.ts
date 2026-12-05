@@ -97,6 +97,17 @@ test('quits the host cleanly', options, async () => {
   assert.equal(host.quitting, true);
 });
 
+test('asking the host to quit again waits for the same stop', options, async () => {
+  const { host } = startHost();
+  await host.ready;
+
+  const first = host.quit();
+  const second = host.quit();
+
+  assert.equal(second, first);
+  assert.deepEqual(await second, { code: 0, signal: null });
+});
+
 test('notices when the host stops without being asked', options, async () => {
   const { host } = startHost();
   await host.ready;

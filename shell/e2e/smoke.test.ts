@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { _electron, type ElectronApplication, type Page } from 'playwright-core';
+import { hostExecutable } from '../src/hostExecutable.ts';
+
+// Runs the built shell (npm run build) with the published host (npm run host), as a user would.
+// Electron needs a display: on Linux without a desktop session, run this under xvfb-run.
+
+const shellFolder = path.join(import.meta.dirname, '..');
+const electronExecutable = createRequire(import.meta.url)('electron') as string;
+
+const executable = hostExecutable({ isPackaged: false, platform: process.platform, resourcesPath: '', appPath: shellFolder, env: process.env });
+if (!existsSync(executable)) {
+  throw new Error(`No host at ${executable}. Run \`npm run host\` first.`);
+}
+if (!existsSync(path.join(shellFolder, 'dist', 'main.cjs'))) {
+  throw new Error('The shell is not built. Run `npm run build` first.');
+}
+
+const dataDirectory = mkdtempSync(path.join(os.tmpdir(), 'avysen-smoke-'));
+after(() => rmSync(dataDirectory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
+
+const env: Record<string, string> = {};
+for (const [name, value] of Object.entries(process.env)) {
+  if (value !== undefined && name !== 'ASPNETCORE_ENVIRONMENT' && name !== 'DOTNET_ENVIRONMENT') {
+    env[name] = value;
+  }
+}
+env['Avysen__DataDirectory'] = dataDirectory;
+
+test('starts with a splash, closes to the tray, comes back on a second launch and quits', { timeout: 180_000 }, async () => {
+  const app = await _electron.launch({ executablePath: electronExecutable, args: [shellFolder], cwd: shellFolder, env, timeout: 60_000 });
+  const electronProcess = app.process();
+  const exited = new Promise<number | null>((resolve) => electronProcess.once('exit', (code) => resolve(code)));
+  let output = '';
+  electronProcess.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
+
+  try {
+    // Start-up: the splash shows at once, then the page the host renders.
+    const splash = await app.firstWindow();
+    assert.match(splash.url(), /splash\.html$/);
+
+    const page = await appPage(app);
+    await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    const window = await app.browserWindow(page);
+    await until(() => window.evaluate((w) => w.isVisible()), 'the app window to show');
+    await until(async () => app.windows().every((w) => !w.url().endsWith('splash.html')), 'the splash to close');
+
+    // Close to the tray: the window hides, the app and host keep running, and the notice is recorded.
+    await window.evaluate((w) => w.close());
+    await until(async () => !(await window.evaluate((w) => w.isVisible())), 'the window to hide');
+    assert.equal(electronProcess.exitCode, null, 'Avysen quit when its window was closed');
+    assert.deepEqual(readJson(path.join(dataDirectory, 'shell', 'state.json')), { trayNoticeShown: true });
+    await page.reload();
+    await page.locator('h1', { hasText: 'Avysen' }).waitFor();
+
+    // A second launch hands over to the running copy, which shows its window again.
+    const second = spawn(electronExecutable, [shellFolder], { cwd: shellFolder, env, stdio: 'ignore' });
+    const secondExit = await new Promise<number | null>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        second.kill();
+        reject(new Error('The second launch kept running instead of handing over.'));
+      }, 30_000);
+      second.once('exit', (code) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+    });
+    assert.equal(secondExit, 0);
+    await until(() => window.evaluate((w) => w.isVisible()), 'the window to show again');
+
+    // Quit, as the tray's Quit does: the host stops cleanly, then the shell.
+    await app.evaluate(({ app: electronApp }) => electronApp.quit());
+    assert.equal(await exited, 0);
+    assert.match(output, /The host stopped \(exit code 0\)\./, 'the shell exited without stopping the host first');
+    assert.match(hostLog(), /Application is shutting down/);
+  } finally {
+    if (electronProcess.exitCode === null) {
+      await app.close();
+    }
+  }
+});
+
+/** The window showing the host's page, once the launch redirect has landed on it. */
+async function appPage(app: ElectronApplication): Promise<Page> {
+  let found: Page | undefined;
+  await until(async () => {
+    found = app.windows().find((w) => w.url().startsWith('http://127.0.0.1:'));
+    return found !== undefined;
+  }, 'the app window');
+  return found!;
+}
+
+async function until(condition: () => Promise<boolean>, what: string, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await condition())) {
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for ${what}.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+function readJson(file: string): unknown {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function hostLog(): string {
+  const logs = path.join(dataDirectory, 'logs');
+  return readdirSync(logs)
+    .map((name) => readFileSync(path.join(logs, name), 'utf8'))
+    .join('');
+}

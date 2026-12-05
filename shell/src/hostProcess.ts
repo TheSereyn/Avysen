@@ -37,6 +37,7 @@ export class HostProcess {
 
   readonly #child: ChildProcessByStdio<Writable, Readable, null>;
   #quitting = false;
+  #stopping: Promise<HostExit> | undefined;
 
   private constructor(options: HostOptions) {
     this.#child = spawn(options.executable, ['--Avysen:ControlChannel=true'], {
@@ -104,8 +105,16 @@ export class HostProcess {
     return this.#quitting;
   }
 
-  /** Asks the host to quit and waits for it, ending it forcibly if it takes too long. */
-  async quit(timeoutMs = 10_000): Promise<HostExit> {
+  /**
+   * Asks the host to quit and waits for it, ending it forcibly if it takes too long. Asking again
+   * waits for the same stop.
+   */
+  quit(timeoutMs = 10_000): Promise<HostExit> {
+    this.#stopping ??= this.#stop(timeoutMs);
+    return this.#stopping;
+  }
+
+  async #stop(timeoutMs: number): Promise<HostExit> {
     this.#quitting = true;
 
     if (this.#child.exitCode === null && this.#child.signalCode === null) {

@@ -58,7 +58,9 @@ Electron shell (TypeScript)                 .NET host (C#)
 4. Electron loads the app URL with the launch secret. The host exchanges it once for a session cookie and redirects.
 5. The splash closes once the first page has rendered.
 
-If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds.
+If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting closes the windows, sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds. The host waits at most 5 seconds for open connections as it stops, so a clean stop always fits inside that.
+
+**Tray and windows.** The tray icon offers Open Avysen and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
 
 **Sleep and resume.** Electron's power events call Blazor's circuit pause before suspend and resume afterwards. Component and service state that must survive uses `[PersistentState]`. The template's `ReconnectModal` is the fallback UI. After resume, the host recalculates timers and delivers missed reminders.
 
@@ -143,7 +145,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 
 **Activity log** records task and project status changes, due date changes and moves, with timestamps, and marks AI-originated changes. There is no sync journal or event sourcing.
 
-**Settings** live in the database. Anything needed before the database opens, such as the data path and log level, goes in a small `appsettings.json`. Electron keeps its own window state.
+**Settings** live in the database. Anything needed before the database opens, such as the data path and log level, goes in a small `appsettings.json`. Electron keeps its own state, such as whether the tray notice has been shown, in `shell/state.json` in the data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
 **Data directories**
 
@@ -153,7 +155,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
 
-Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Copies taken before migrating go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory.
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Copies taken before migrating go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
 ## Time
 
@@ -306,7 +308,7 @@ Use these before considering a library.
 | Test runner | `dotnet test` in Microsoft.Testing.Platform mode (set in `global.json`) |
 | SQL logging without personal data | EF Core's default redaction of inlined values |
 
-**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright, TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). Anything else needs a decision record.
+**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). Anything else needs a decision record.
 
 ## Engineering conventions
 
@@ -342,4 +344,5 @@ Data tests use real SQLite, never an in-memory substitute. Test data is syntheti
 
 - Day to day, run `Avysen.Host` with `dotnet watch` and open it in a normal browser, using a development-only sign-in. This gives hot reload and browser developer tools.
 - Start Electron only when working on the shell, tray, notifications or packaging. Electron needs a desktop session, which the Dev Container does not provide, so it runs on the desktop without .NET. In the Dev Container, `npm run host` in `shell/` publishes a self-contained Debug host into `shell/host/`. Then, on the desktop, `npm ci` and `npm start` in `shell/` build the shell and open the app with that host. `npm test` (in the Dev Container or CI, after `npm run host`) checks types and runs the shell's tests, which start that published host. The shell starts the host in the host's own folder, where it finds `wwwroot` and `appsettings.json`.
+- The shell's Playwright smoke test (`npm run test:e2e` in `shell/`, after `npm run build` and `npm run host`) drives the real Electron app with `playwright-core`. It needs a display: in the Dev Container and on Linux CI it runs under `xvfb-run`, which the Dev Container image installs with Electron's system libraries.
 - The VS Code Dev Container is the reference environment. The daily loop needs no GUI inside the container.
