@@ -256,6 +256,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 - A development-only sign-in, compiled only into Debug builds and answering only in the Development environment, lets `dotnet watch` be used from a normal browser.
 - Host and Origin headers must match the loopback address and port. Requests without the cookie, or with a foreign Origin, are refused (tested).
 - Antiforgery on form posts. No CORS.
+- Data protection keys, which protect antiforgery tokens and Blazor's component state, are held in memory for the life of the host process and never written to disk ([0013](decisions/0013-data-protection-keys-in-memory.md)).
 
 **Electron**
 

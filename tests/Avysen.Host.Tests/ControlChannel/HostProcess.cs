@@ -44,7 +44,10 @@ internal sealed class HostProcess : IAsyncDisposable
         }
     }
 
-    public static HostProcess Start(params string[] args)
+    public static HostProcess Start(params string[] args) => Start(new Dictionary<string, string>(), args);
+
+    /// <summary>Starts the host with extra environment variables, which override the ones it would inherit.</summary>
+    public static HostProcess Start(IReadOnlyDictionary<string, string> environment, params string[] args)
     {
         var executable = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Avysen.Host.exe" : "Avysen.Host");
         var startInfo = new ProcessStartInfo(executable)
@@ -71,6 +74,11 @@ internal sealed class HostProcess : IAsyncDisposable
         // Never touch the real user data folder.
         var dataDirectory = RunningHost.NewDataDirectory();
         startInfo.Environment["Avysen__DataDirectory"] = dataDirectory;
+
+        foreach (var (name, value) in environment)
+        {
+            startInfo.Environment[name] = value;
+        }
 
         return new HostProcess(Process.Start(startInfo)!, launchSecret, dataDirectory);
     }

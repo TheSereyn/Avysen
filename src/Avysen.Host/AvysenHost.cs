@@ -8,6 +8,7 @@ using Avysen.Host.Security;
 using Avysen.Host.Storage;
 using Avysen.UI;
 using Avysen.UI.Home;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Configuration;
 using Microsoft.Extensions.Logging.Console;
@@ -86,6 +87,13 @@ public static class AvysenHost
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
         builder.Services.AddSingleton(TimeProvider.System);
+
+        // Keys for antiforgery tokens and Blazor's protected state are held in memory for the life of the
+        // process, like the session they serve, and never written to disk (decision 0013).
+        builder.Services.AddDataProtection();
+        builder.Services.Configure<KeyManagementOptions>(keys => keys.XmlRepository = new MemoryXmlRepository());
+        // Its warning that keys are stored unencrypted does not apply to keys that are never stored.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager", LogLevel.Error);
 
         var database = DatabaseLocation.InDirectory(dataDirectory);
         builder.Services.AddSingleton(database);
