@@ -9,5 +9,6 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<A
     public AvysenDbContext CreateDbContext(string[] args) =>
         new(new DbContextOptionsBuilder<AvysenDbContext>()
             .UseSqlite(DatabaseLocation.InDirectory(Path.GetTempPath()).ConnectionString)
-            .Options);
+            .Options,
+            TimeProvider.System);
 }

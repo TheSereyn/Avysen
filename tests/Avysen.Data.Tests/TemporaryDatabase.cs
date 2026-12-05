@@ -27,7 +27,7 @@ internal sealed class TemporaryDatabase : IDisposable, IDbContextFactory<AvysenD
         new(Location, this, Time, NullLogger<DatabaseMigrator>.Instance);
 
     public AvysenDbContext CreateDbContext() =>
-        new(new DbContextOptionsBuilder<AvysenDbContext>().UseSqlite(Location.ConnectionString).Options);
+        new(new DbContextOptionsBuilder<AvysenDbContext>().UseSqlite(Location.ConnectionString).Options, Time);
 
     /// <summary>Runs SQL directly against a database file, outside EF Core.</summary>
     public static void Execute(string databasePath, string sql)

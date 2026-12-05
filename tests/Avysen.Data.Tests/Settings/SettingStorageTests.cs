@@ -11,13 +11,7 @@ public class SettingStorageTests
         using var database = new TemporaryDatabase();
         await database.CreateMigrator().MigrateAsync();
         var created = new DateTimeOffset(2026, 3, 29, 1, 30, 0, TimeSpan.FromHours(1));
-        var id = Guid.CreateVersion7();
-
-        await using (var context = database.CreateDbContext())
-        {
-            context.Settings.Add(NewSetting(id, "theme", created));
-            await context.SaveChangesAsync();
-        }
+        var id = await AddWithCreatedTimeAsync(database, "theme", created);
 
         await using var reading = database.CreateDbContext();
         var stored = await reading.Settings.SingleAsync(setting => setting.Id == id);
@@ -35,11 +29,8 @@ public class SettingStorageTests
         var earlier = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.FromHours(5));
         var later = new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero);
 
-        await using (var context = database.CreateDbContext())
-        {
-            context.Settings.AddRange(NewSetting(Guid.CreateVersion7(), "later", later), NewSetting(Guid.CreateVersion7(), "earlier", earlier));
-            await context.SaveChangesAsync();
-        }
+        await AddWithCreatedTimeAsync(database, "later", later);
+        await AddWithCreatedTimeAsync(database, "earlier", earlier);
 
         await using var reading = database.CreateDbContext();
         var keys = await reading.Settings.OrderBy(setting => setting.CreatedAt).Select(setting => setting.Key).ToListAsync();
@@ -52,46 +43,22 @@ public class SettingStorageTests
         using var database = new TemporaryDatabase();
         await database.CreateMigrator().MigrateAsync();
         await using var context = database.CreateDbContext();
-        context.Settings.AddRange(
-            NewSetting(Guid.CreateVersion7(), "theme", database.Time.GetUtcNow()),
-            NewSetting(Guid.CreateVersion7(), "theme", database.Time.GetUtcNow()));
+        context.Settings.AddRange(NewSetting("theme"), NewSetting("theme"));
 
         await Assert.That(() => context.SaveChangesAsync()).Throws<DbUpdateException>();
     }
 
-    [Test]
-    public async Task A_stale_revision_is_a_concurrency_conflict()
+    /// <summary>Adds a setting, then sets its created time, which saving otherwise takes from the clock.</summary>
+    private static async Task<Guid> AddWithCreatedTimeAsync(TemporaryDatabase database, string key, DateTimeOffset createdAt)
     {
-        using var database = new TemporaryDatabase();
-        await database.CreateMigrator().MigrateAsync();
-        var id = Guid.CreateVersion7();
-        await using (var context = database.CreateDbContext())
-        {
-            context.Settings.Add(NewSetting(id, "theme", database.Time.GetUtcNow()));
-            await context.SaveChangesAsync();
-        }
-
-        await using var first = database.CreateDbContext();
-        await using var second = database.CreateDbContext();
-        var mine = await first.Settings.SingleAsync(setting => setting.Id == id);
-        var theirs = await second.Settings.SingleAsync(setting => setting.Id == id);
-        theirs.Value = "\"dark\"";
-        theirs.Revision++;
-        await second.SaveChangesAsync();
-
-        mine.Value = "\"light\"";
-        mine.Revision++;
-
-        await Assert.That(() => first.SaveChangesAsync()).Throws<DbUpdateConcurrencyException>();
+        await using var context = database.CreateDbContext();
+        var setting = NewSetting(key);
+        context.Settings.Add(setting);
+        await context.SaveChangesAsync();
+        setting.CreatedAt = createdAt;
+        await context.SaveChangesAsync();
+        return setting.Id;
     }
 
-    private static Setting NewSetting(Guid id, string key, DateTimeOffset at) => new()
-    {
-        Id = id,
-        Key = key,
-        Value = "\"system\"",
-        CreatedAt = at,
-        UpdatedAt = at,
-        Revision = 1,
-    };
+    private static Setting NewSetting(string key) => new() { Key = key, Value = "\"system\"" };
 }

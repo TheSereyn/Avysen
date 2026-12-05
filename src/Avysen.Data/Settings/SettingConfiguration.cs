@@ -10,9 +10,7 @@ internal sealed class SettingConfiguration : IEntityTypeConfiguration<Setting>
     {
         builder.ToTable("Settings");
         builder.HasKey(setting => setting.Id);
-        builder.Property(setting => setting.Id).ValueGeneratedNever();
         builder.Property(setting => setting.Key).HasMaxLength(200);
         builder.HasIndex(setting => setting.Key).IsUnique();
-        builder.Property(setting => setting.Revision).IsConcurrencyToken();
     }
 }
