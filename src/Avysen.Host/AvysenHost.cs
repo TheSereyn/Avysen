@@ -1,8 +1,10 @@
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Avysen.Core.Settings;
 using Avysen.Core.Time;
 using Avysen.Data.Database;
+using Avysen.Data.Settings;
 using Avysen.Host.ControlChannel;
 using Avysen.Host.Logging;
 using Avysen.Host.Security;
@@ -101,6 +103,8 @@ public static class AvysenHost
         builder.Services.AddSingleton(database);
         builder.Services.AddDbContextFactory<AvysenDbContext>(options => options.UseSqlite(database.ConnectionString));
         builder.Services.AddSingleton<DatabaseMigrator>();
+        builder.Services.AddSingleton<ISettingsStore, SettingsStore>();
+        builder.Services.AddSingleton<SettingsService>();
         builder.Services.AddHostedService<DatabaseStartup>();
         builder.Services.AddSingleton(CreateAppInfo());
         builder.Services.AddRazorComponents()

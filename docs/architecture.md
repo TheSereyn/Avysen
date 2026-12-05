@@ -147,7 +147,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 
 **Activity log** records task and project status changes, due date changes and moves, with timestamps, and marks AI-originated changes. There is no sync journal or event sourcing.
 
-**Settings** live in the database. Anything needed before the database opens, such as the data path and log level, goes in a small `appsettings.json`. Electron keeps its own state, such as whether the tray notice has been shown, in `shell/state.json` in the data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
+**Settings** live in the database, one row per setting with a JSON value, read and written through `SettingsService` with typed `SettingKey<T>` names; a value that can't be read falls back to its default. Anything needed before the database opens, such as the data path and log level, goes in a small `appsettings.json`. Electron keeps its own state, such as whether the tray notice has been shown, in `shell/state.json` in the data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
 **Data directories**
 
@@ -210,6 +210,8 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 - Sort by due date, priority, manual order, created or updated. Group by status, project, container, priority or due bucket.
 - "This project" and "this area" resolve from the page's or dashboard's context.
 - The filter is a C# record translated to an EF Core query, with tests that check exact results. Saved filters can be named and reused.
+
+**App frame:** the layout holds the header, the sidebar navigation and the app-wide keyboard shortcuts. Its frame element is focusable, so keys pressed anywhere in the app reach one Blazor handler without a JavaScript helper. Every shortcut is listed in `KeyboardShortcuts`, which Ctrl+/ shows. Unfinished areas of the app have no navigation entry.
 
 **Built-in views:** Inbox, Today, Upcoming, Overdue, Waiting, All tasks; each project's list, board and outline; each area's overview; Archive; Trash.
 

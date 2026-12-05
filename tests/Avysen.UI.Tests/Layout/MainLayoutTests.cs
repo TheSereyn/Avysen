@@ -1,11 +1,14 @@
 using Avysen.UI.Layout;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace Avysen.UI.Tests.Layout;
 
 public class MainLayoutTests
 {
+    private static readonly KeyboardEventArgs _ctrlSlash = new() { Key = "/", Code = "Slash", CtrlKey = true };
+
     [Test]
     public async Task Renders_the_page_body_inside_the_layout()
     {
@@ -16,6 +19,111 @@ public class MainLayoutTests
 
         await Assert.That(layout.Find(".app-name").TextContent).IsEqualTo("Avysen");
         await Assert.That(layout.Find("main .body-marker").TextContent).IsEqualTo("Body");
+    }
+
+    [Test]
+    public async Task Has_main_navigation_with_a_link_home()
+    {
+        using var context = new BunitContext();
+
+        var layout = context.Render<MainLayout>();
+
+        var nav = layout.Find("nav");
+        await Assert.That(nav.GetAttribute("aria-label")).IsEqualTo("Main");
+        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home"]);
+    }
+
+    [Test]
+    public async Task Ctrl_slash_opens_the_keyboard_shortcuts_and_lists_every_shortcut()
+    {
+        using var context = new BunitContext();
+        var layout = context.Render<MainLayout>();
+        await Assert.That(layout.FindAll("[role=dialog]")).IsEmpty();
+
+        layout.Find(".app").KeyDown(_ctrlSlash);
+
+        var dialog = layout.Find("[role=dialog]");
+        await Assert.That(dialog.GetAttribute("aria-modal")).IsEqualTo("true");
+        await Assert.That(layout.Find("#" + dialog.GetAttribute("aria-labelledby")).TextContent).IsEqualTo("Keyboard shortcuts");
+        var actions = dialog.QuerySelectorAll("tbody tr td:last-child").Select(cell => cell.TextContent).ToList();
+        await Assert.That(actions).IsEquivalentTo(KeyboardShortcuts.All.Select(shortcut => shortcut.Action));
+        context.JSInterop.VerifyFocusAsyncInvoke();
+    }
+
+    [Test]
+    public async Task A_slash_typed_with_shift_still_counts()
+    {
+        // On some keyboard layouts the slash is Shift+7, so the key is "/" but the code is not Slash.
+        using var context = new BunitContext();
+        var layout = context.Render<MainLayout>();
+
+        layout.Find(".app").KeyDown(new KeyboardEventArgs { Key = "/", Code = "Digit7", CtrlKey = true, ShiftKey = true });
+
+        await Assert.That(layout.FindAll("[role=dialog]")).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_slash_without_ctrl_does_nothing()
+    {
+        using var context = new BunitContext();
+        var layout = context.Render<MainLayout>();
+
+        layout.Find(".app").KeyDown(new KeyboardEventArgs { Key = "/", Code = "Slash" });
+
+        await Assert.That(layout.FindAll("[role=dialog]")).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("Escape")]
+    [Arguments("Ctrl+/")]
+    [Arguments("Close")]
+    public async Task The_keyboard_shortcuts_close(string how)
+    {
+        using var context = new BunitContext();
+        var layout = context.Render<MainLayout>();
+        layout.Find(".app").KeyDown(_ctrlSlash);
+
+        switch (how)
+        {
+            case "Escape":
+                layout.Find(".keyboard-help").KeyDown(new KeyboardEventArgs { Key = "Escape", Code = "Escape" });
+                break;
+            case "Ctrl+/":
+                layout.Find(".keyboard-help").KeyDown(_ctrlSlash);
+                break;
+            default:
+                layout.Find(".keyboard-help-close").Click();
+                break;
+        }
+
+        await Assert.That(layout.FindAll("[role=dialog]")).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_header_button_opens_the_keyboard_shortcuts_and_names_its_shortcut()
+    {
+        using var context = new BunitContext();
+        var layout = context.Render<MainLayout>();
+        var button = layout.Find(".shortcuts-button");
+
+        await Assert.That(button.GetAttribute("aria-keyshortcuts")).IsEqualTo("Control+/");
+        button.Click();
+
+        await Assert.That(layout.FindAll("[role=dialog]")).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Every_control_has_an_accessible_name()
+    {
+        using var context = new BunitContext();
+        var layout = context.Render<MainLayout>();
+        layout.Find(".app").KeyDown(_ctrlSlash);
+
+        foreach (var control in layout.FindAll("button, a"))
+        {
+            var name = control.GetAttribute("aria-label") ?? control.TextContent;
+            await Assert.That(name.Trim()).IsNotEmpty().Because($"<{control.LocalName} class=\"{control.ClassName}\"> needs a name");
+        }
     }
 
     [Test]
