@@ -23,7 +23,8 @@ public class StartupFailureTests
 
             await Assert.That(await host.WaitForExitAsync()).IsEqualTo(1);
             await Assert.That(host.StandardError).Contains("Hosting failed to start");
-            await Assert.That(host.StandardError).Contains(Path.Combine(blocking, "avysen"));
+            // The cause names the file in the way (Windows names it alone, Linux the full path below it).
+            await Assert.That(host.StandardError).Contains(blocking);
             await Assert.That(host.StandardError).DoesNotContain("Unhandled exception");
         }
         finally
