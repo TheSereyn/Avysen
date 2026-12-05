@@ -87,7 +87,11 @@ modules:
       - install -Dm755 packaging/flatpak/avysen.sh /app/bin/avysen
       - install -Dm644 packaging/flatpak/com.thesereyn.Avysen.desktop -t /app/share/applications
       - install -Dm644 packaging/flatpak/com.thesereyn.Avysen.metainfo.xml -t /app/share/metainfo
-      - install -Dm644 packaging/icons/com.thesereyn.Avysen.svg -t /app/share/icons/hicolor/scalable/apps
+      - >-
+        for size in 128 256 512; do
+        install -Dm644 packaging/icons/com.thesereyn.Avysen-$size.png
+        /app/share/icons/hicolor/${size}x${size}/apps/com.thesereyn.Avysen.png;
+        done
     sources:
       - *repository
       - generated/shell-sources.json
