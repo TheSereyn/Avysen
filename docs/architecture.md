@@ -49,6 +49,7 @@ Electron shell (TypeScript)                 .NET host (C#)
 - With the channel on, standard output carries only messages. Logging and anything else written to the console go to standard error.
 - The host ignores and logs messages of an unknown type and invalid lines, without logging their content. It stops when it receives `quit` or when the shell closes its standard input.
 - The message types are defined once on each side: `Avysen.Host/ControlChannel/ControlMessages.cs` in the host and `shell/src/controlChannel.ts` in the shell.
+- So far the host sends `ready` and `captureShortcut`, the quick capture shortcut as an Electron accelerator, after ready and whenever it changes ([0015](decisions/0015-quick-capture-window.md)). The shell sends `quit`.
 
 **Start-up**
 
@@ -60,7 +61,14 @@ Electron shell (TypeScript)                 .NET host (C#)
 
 If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting closes the windows, sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds. The host waits at most 5 seconds for open connections as it stops, so a clean stop always fits inside that.
 
-**Tray and windows.** The tray icon offers Open Avysen and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
+**Tray and windows.** The tray icon offers Open Avysen, Quick capture and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
+
+**Quick capture** ([0015](decisions/0015-quick-capture-window.md)):
+
+- **The window.** A small window, on top of other windows and outside the taskbar, showing the host's `/capture` page. The shell creates it hidden once the app window has rendered, and only shows and hides it afterwards, so opening it takes no page load.
+- **Opening it.** The tray's Quick capture, the global shortcut (Ctrl+Alt+Space unless changed in Settings), the same keys inside the app window, or `avysen --capture`. A first launch with `--capture` leaves the app window in the tray.
+- **Using it.** Enter saves the text to the Inbox, then empties the field and hides the window; Escape hides it without saving. The page hides the window through `avysen.closeCapture()`, the only function its preload exposes.
+- **A busy shortcut.** If the global shortcut can't be registered, the shell says so once in a notification.
 
 **Sleep and resume.** Electron's power events call Blazor's circuit pause before suspend and resume afterwards. Component and service state that must survive uses `[PersistentState]`. The template's `ReconnectModal` is the fallback UI. After resume, the host recalculates timers and delivers missed reminders.
 
@@ -282,7 +290,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window has none; the error window's exposes Restart and Open logs, and the main process accepts them only from that window.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window has none; the error window's exposes Restart and Open logs, and the quick capture window's exposes only closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts and styles only from the app.
@@ -308,7 +316,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 - Releases follow [releasing.md](releasing.md): pushing a `vX.Y.Z` tag that matches the version in `Directory.Build.props`, `shell/package.json` and the AppStream metadata builds every package and drafts a GitHub Release with notes from the merged pull requests. The maintainer checks the packages by hand, edits the notes and publishes.
 - The Packages workflow builds the Flatpak and both installers on main. It installs each installer on its own architecture, runs the shell's smoke test against the installed app, and uninstalls it.
 - Flatpak permissions: Wayland with X11 fallback, GPU, IPC, the tray (StatusNotifierWatcher), notifications, network (model downloads only), and the background portal for start on login. No home directory access; files come through the file chooser portal.
-- `avysen --capture` opens quick capture directly, so a desktop shortcut can be bound to it where a global shortcut is unavailable.
+- `avysen --capture` opens quick capture directly, so a desktop shortcut can be bound to it where a global shortcut is unavailable. On Linux the shell turns on Chromium's `GlobalShortcutsPortal` feature so the global shortcut goes through the desktop portal under Wayland.
 - Builds are reproducible: pinned .NET SDK in `global.json`, central package management with NuGet lock files, an npm lockfile, and Flatpak offline sources generated from the lock files.
 - Code signing and Windows auto-update come after the MVP. Until the project is public, builds are installed from GitHub Releases or CI artifacts.
 

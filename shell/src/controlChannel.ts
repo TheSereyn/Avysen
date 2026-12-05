@@ -3,7 +3,10 @@
 // unknown properties and duplicate properties make a message invalid.
 
 /** Messages the host sends. */
-export type HostMessage = { readonly type: 'ready'; readonly port: number };
+export type HostMessage =
+  | { readonly type: 'ready'; readonly port: number }
+  /** The quick capture shortcut as an Electron accelerator, after ready and on every change (decision 0015). */
+  | { readonly type: 'captureShortcut'; readonly accelerator: string };
 
 /** Messages the shell sends. */
 export type ShellMessage = { readonly type: 'quit' };
@@ -51,6 +54,16 @@ export function parseHostLine(line: string): HostLine {
         return invalid('ready needs a port from 1 to 65535');
       }
       return { kind: 'message', message: { type: 'ready', port } };
+    }
+    case 'captureShortcut': {
+      const accelerator = message['accelerator'];
+      if (!onlyProperties(message, ['type', 'accelerator'])) {
+        return invalid('unknown property');
+      }
+      if (typeof accelerator !== 'string' || !/^[A-Za-z0-9]+(\+[A-Za-z0-9]+)+$/.test(accelerator) || accelerator.length > 64) {
+        return invalid('captureShortcut needs an accelerator such as Control+Alt+Space');
+      }
+      return { kind: 'message', message: { type: 'captureShortcut', accelerator } };
     }
     default:
       return { kind: 'unknown', type: message['type'] };

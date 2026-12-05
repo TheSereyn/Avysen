@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { _electron, type ElectronApplication, type Page } from 'playwright-core';
+import type { BrowserWindow } from 'electron';
+import { _electron, type ElectronApplication, type JSHandle, type Page } from 'playwright-core';
 import { hostExecutable } from '../src/hostExecutable.ts';
 
 // Runs the built shell (npm run build) with the published host (npm run host), as a user would. With
@@ -131,6 +132,33 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.locator('h1', { hasText: 'Book the MOT' }).waitFor();
     await page.locator('blockquote', { hasText: 'Ring the garage about the MOT' }).waitFor();
 
+    // Quick capture: the shortcut opens a small window on top, ready for typing. Enter saves to the
+    // Inbox, which updates, and hides the window; Escape hides it without saving.
+    const capture = await capturePage(app);
+    const captureWindow = await app.browserWindow(capture);
+    await capture.locator('#quick-capture').waitFor();
+    assert.equal(await captureWindow.evaluate((w) => w.isVisible()), false);
+    await sidebar.getByRole('link', { name: 'Inbox' }).click();
+    await page.getByText('Nothing to process. New captures land here.').waitFor();
+    const pressed = Date.now();
+    await pressCaptureShortcut(window);
+    await until(() => captureWindow.evaluate((w) => w.isVisible()), 'quick capture to open', 5_000);
+    console.log(`Quick capture opened ${Date.now() - pressed} ms after the shortcut.`);
+    assert.equal(await captureWindow.evaluate((w) => w.isAlwaysOnTop()), true);
+    assert.equal(await capture.locator('#quick-capture').evaluate((field) => field === document.activeElement), true);
+    await capture.keyboard.type('Buy a birthday card');
+    await capture.keyboard.press('Enter');
+    await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to close');
+    await page.getByText('Buy a birthday card').waitFor();
+
+    await pressCaptureShortcut(window);
+    await until(() => captureWindow.evaluate((w) => w.isVisible()), 'quick capture to open again', 5_000);
+    assert.equal(await capture.locator('#quick-capture').inputValue(), '');
+    await capture.keyboard.type('Never mind');
+    await capture.keyboard.press('Escape');
+    await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to close without saving');
+    assert.equal(await page.getByText('Never mind').count(), 0);
+
     await sidebar.getByRole('link', { name: 'Home' }).first().click();
     await page.locator('h1', { hasText: 'Avysen' }).waitFor();
 
@@ -157,6 +185,14 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     assert.equal(secondExit, 0);
     await until(() => window.evaluate((w) => w.isVisible()), 'the window to show again');
 
+    // `avysen --capture` on a running copy opens quick capture.
+    const captureLaunch = spawn(appExecutable, [...appArgs, '--capture'], { cwd: shellFolder, env, stdio: 'ignore' });
+    assert.equal(await new Promise<number | null>((resolve) => captureLaunch.once('exit', resolve)), 0);
+    const quickCapture = await app.browserWindow(await capturePage(app));
+    await until(() => quickCapture.evaluate((w) => w.isVisible()), 'avysen --capture to open quick capture');
+    await quickCapture.evaluate((w) => w.close());
+    await until(async () => !(await quickCapture.evaluate((w) => w.isVisible())), 'quick capture to hide when closed');
+
     // Quit, as the tray's Quit does: the host stops cleanly, then the shell.
     await app.evaluate(({ app: electronApp }) => electronApp.quit());
     assert.equal(await exited, 0);
@@ -169,14 +205,60 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
   }
 });
 
+test('avysen --capture starts with quick capture open and the app in the tray', { timeout: 120_000 }, async () => {
+  const app = await _electron.launch({ executablePath: appExecutable, args: [...appArgs, '--capture'], cwd: shellFolder, env, timeout: 60_000 });
+  const electronProcess = app.process();
+  try {
+    const capture = await capturePage(app);
+    const captureWindow = await app.browserWindow(capture);
+    await until(() => captureWindow.evaluate((w) => w.isVisible()), 'quick capture to open', 60_000);
+    const appWindow = await app.browserWindow(await appPage(app));
+    assert.equal(await appWindow.evaluate((w) => w.isVisible()), false);
+
+    await capture.locator('#quick-capture').fill('Started from a desktop shortcut');
+    await capture.keyboard.press('Enter');
+    await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to close');
+  } finally {
+    if (electronProcess.exitCode === null) {
+      await app.evaluate(({ app: electronApp }) => electronApp.quit());
+      await new Promise((resolve) => electronProcess.once('exit', resolve));
+    }
+  }
+});
+
 /** The window showing the host's page, once the launch redirect has landed on it. */
 async function appPage(app: ElectronApplication): Promise<Page> {
   let found: Page | undefined;
   await until(async () => {
-    found = app.windows().find((w) => w.url().startsWith('http://127.0.0.1:'));
+    found = app.windows().find((w) => w.url().startsWith('http://127.0.0.1:') && !isCapturePage(w));
     return found !== undefined;
   }, 'the app window');
   return found!;
+}
+
+/**
+ * Presses Ctrl+Alt+Space in the app window as the keyboard would, through Electron's input path.
+ * Playwright's own key presses bypass the shell's handling of keys, so they can't stand in for it.
+ */
+async function pressCaptureShortcut(window: JSHandle<BrowserWindow>): Promise<void> {
+  await window.evaluate((w) => {
+    w.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Space', modifiers: ['control', 'alt'] });
+    w.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Space', modifiers: ['control', 'alt'] });
+  });
+}
+
+/** The quick capture window's page, which the shell loads hidden once the app has started. */
+async function capturePage(app: ElectronApplication): Promise<Page> {
+  let found: Page | undefined;
+  await until(async () => {
+    found = app.windows().find(isCapturePage);
+    return found !== undefined;
+  }, 'the quick capture window');
+  return found!;
+}
+
+function isCapturePage(page: Page): boolean {
+  return new URL(page.url()).pathname === '/capture';
 }
 
 async function until(condition: () => Promise<boolean>, what: string, timeoutMs = 30_000): Promise<void> {

@@ -5,6 +5,8 @@
 @inject UserClock Clock
 @inject ToastService Toasts
 @inject NavigationManager Navigation
+@inject InboxChanges InboxChanges
+@implements IDisposable
 
 <PageTitle>Inbox · Avysen</PageTitle>
 <h1 tabindex="-1">Inbox</h1>
@@ -98,7 +100,17 @@ else
     {
         await AreaTree.EnsureLoadedAsync();
         await ReloadAsync();
+        InboxChanges.Changed += OnInboxChanged;
     }
+
+    public void Dispose() => InboxChanges.Changed -= OnInboxChanged;
+
+    /// <summary>A capture was added in another window, such as quick capture; show it.</summary>
+    private Task OnInboxChanged() => InvokeAsync(async () =>
+    {
+        await ReloadAsync();
+        StateHasChanged();
+    });
 
     private async Task ReloadAsync()
     {

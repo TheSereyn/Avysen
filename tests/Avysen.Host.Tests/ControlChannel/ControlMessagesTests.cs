@@ -13,6 +13,14 @@ public class ControlMessagesTests
     }
 
     [Test]
+    public async Task Serializes_the_capture_shortcut_with_its_accelerator()
+    {
+        var line = ControlMessages.Serialize(new CaptureShortcutMessage("Control+Alt+Space"));
+
+        await Assert.That(line).IsEqualTo("""{"type":"captureShortcut","accelerator":"Control\u002BAlt\u002BSpace"}""");
+    }
+
+    [Test]
     public async Task Parses_quit()
     {
         var result = ControlMessages.Parse("""{"type":"quit"}""");

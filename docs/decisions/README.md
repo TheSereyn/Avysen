@@ -22,3 +22,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0012](0012-how-the-flatpak-is-built.md) | How the Flatpak is built | Accepted |
 | [0013](0013-data-protection-keys-in-memory.md) | Data protection keys are held in memory | Accepted |
 | [0014](0014-feature-stores.md) | Core services reach the database through feature stores | Accepted |
+| [0015](0015-quick-capture-window.md) | The quick capture window and its shortcut | Proposed |

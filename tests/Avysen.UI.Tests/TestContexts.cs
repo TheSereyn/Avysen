@@ -1,9 +1,11 @@
 using System.Globalization;
 using Avysen.Core.Areas;
 using Avysen.Core.Captures;
+using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.UI.Areas;
+using Avysen.UI.Captures;
 using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
 using Avysen.UI.Tests.Captures;
@@ -33,6 +35,10 @@ internal sealed class AppTestContext : BunitContext
         CaptureStore = new MemoryCaptureStore(TaskStore, Time);
         Services.AddSingleton<ICaptureStore>(CaptureStore);
         Services.AddSingleton<CaptureService>();
+        Services.AddSingleton<ISettingsStore>(SettingsStore);
+        Services.AddSingleton<SettingsService>();
+        Services.AddSingleton<CaptureShortcutService>();
+        Services.AddSingleton<InboxChanges>();
         Services.AddScoped<AreaTreeState>();
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
@@ -46,6 +52,8 @@ internal sealed class AppTestContext : BunitContext
     public MemoryTaskStore TaskStore { get; } = new();
 
     public MemoryCaptureStore CaptureStore { get; }
+
+    public MemorySettingsStore SettingsStore { get; } = new();
 
     public AreaService Areas => Services.GetRequiredService<AreaService>();
 
@@ -66,4 +74,19 @@ internal sealed class AppTestContext : BunitContext
 
         builder.CloseComponent();
     };
+}
+
+/// <summary>Settings in memory, as JSON text like the real store keeps them.</summary>
+internal sealed class MemorySettingsStore : ISettingsStore
+{
+    public Dictionary<string, string> Values { get; } = [];
+
+    public Task<string?> FindValueAsync(string name, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Values.GetValueOrDefault(name));
+
+    public Task SaveValueAsync(string name, string json, CancellationToken cancellationToken = default)
+    {
+        Values[name] = json;
+        return Task.CompletedTask;
+    }
 }

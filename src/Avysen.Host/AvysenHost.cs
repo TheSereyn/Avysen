@@ -17,6 +17,7 @@ using Avysen.Host.Security;
 using Avysen.Host.Storage;
 using Avysen.UI;
 using Avysen.UI.Areas;
+using Avysen.UI.Captures;
 using Avysen.UI.Home;
 using Avysen.UI.Tasks;
 using Avysen.UI.Toasts;
@@ -120,6 +121,8 @@ public static class AvysenHost
         builder.Services.AddSingleton<TaskService>();
         builder.Services.AddSingleton<ICaptureStore, CaptureStore>();
         builder.Services.AddSingleton<CaptureService>();
+        builder.Services.AddSingleton<CaptureShortcutService>();
+        builder.Services.AddSingleton<InboxChanges>();
         builder.Services.AddScoped<AreaTreeState>();
         builder.Services.AddScoped<TaskChanges>();
         builder.Services.AddScoped<DayChanges>();

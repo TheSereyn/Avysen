@@ -372,3 +372,69 @@ blockquote.capture-text {
 .process-form {
     margin: 0.75rem 0 0.25rem;
 }
+
+kbd {
+    display: inline-block;
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background: var(--surface);
+    font-family: inherit;
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+.app-settings-link {
+    margin-top: 1rem;
+}
+
+.shortcut {
+    margin: 0.5rem 0;
+}
+
+#shortcut-recorder {
+    width: 18rem;
+}
+
+/* The quick capture window: one field filling a small window. */
+.quick-capture {
+    padding: 0.75rem;
+}
+
+.quick-capture-form input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    font-size: 1.125rem;
+}
+
+.quick-capture .form-error {
+    margin: 0.5rem 0 0;
+}
+
+/* Blazor's error bar, shown by its script when something goes wrong, in every layout. */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem 3rem 0.7rem 1.5rem;
+    background: var(--warning-surface);
+    color: var(--text);
+    border-top: 1px solid var(--border);
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    right: 0.75rem;
+    top: 0.4rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.25rem;
+    cursor: pointer;
+}

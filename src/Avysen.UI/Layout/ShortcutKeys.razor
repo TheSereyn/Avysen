@@ -1,0 +1,14 @@
+@* Keys pressed together, such as Ctrl + Alt + Space, each in a kbd element. *@
+@for (var i = 0; i < Keys.Count; i++)
+{
+    @if (i > 0)
+    {
+        <span aria-hidden="true">+</span>
+    }
+    <kbd>@Keys[i]</kbd>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Keys { get; set; } = [];
+}

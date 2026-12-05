@@ -21,10 +21,20 @@ public class ControlChannelProcessTests
     }
 
     [Test]
+    public async Task Sends_the_quick_capture_shortcut_after_ready()
+    {
+        await using var host = HostProcess.Start(ControlChannelOn);
+        ReadyPort(await host.ReadLineAsync());
+
+        await Assert.That(await host.ReadLineAsync()).IsEqualTo("""{"type":"captureShortcut","accelerator":"Control\u002BAlt\u002BSpace"}""");
+    }
+
+    [Test]
     public async Task Quits_cleanly_and_writes_nothing_else_to_standard_output()
     {
         await using var host = HostProcess.Start(ControlChannelOn);
         ReadyPort(await host.ReadLineAsync());
+        await host.ReadLineAsync();
 
         await host.SendAsync("""{"type":"quit"}""");
 
@@ -38,6 +48,7 @@ public class ControlChannelProcessTests
     {
         await using var host = HostProcess.Start(ControlChannelOn);
         var port = ReadyPort(await host.ReadLineAsync());
+        await host.ReadLineAsync();
 
         await host.SendAsync("""{"type":"show-window"}""");
         await host.SendAsync("not json");
