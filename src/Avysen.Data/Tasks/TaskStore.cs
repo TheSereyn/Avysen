@@ -25,6 +25,12 @@ public sealed class TaskStore(IDbContextFactory<AvysenDbContext> contextFactory)
         return await tasks.OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<WorkTask>> QueryAsync(TaskQuery query, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await TaskFilterQuery.Apply(context, query).AsNoTracking().ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<WorkTask>> ListSubtasksAsync(Guid parentId, bool includingDeleted = false, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);

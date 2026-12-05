@@ -9,6 +9,9 @@ public interface ITaskStore
     /// <summary>Every live top-level task, or those in one area, oldest first. Subtasks are listed with their parent.</summary>
     Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>The tasks a resolved filter matches, in its sort order.</summary>
+    Task<IReadOnlyList<WorkTask>> QueryAsync(TaskQuery query, CancellationToken cancellationToken = default);
+
     /// <summary>A task's live subtasks, oldest first, with those in the trash too if asked.</summary>
     Task<IReadOnlyList<WorkTask>> ListSubtasksAsync(Guid parentId, bool includingDeleted = false, CancellationToken cancellationToken = default);
 

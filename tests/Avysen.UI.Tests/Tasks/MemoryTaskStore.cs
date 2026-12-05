@@ -23,6 +23,28 @@ internal sealed class MemoryTaskStore : ITaskStore
             .Select(Copy)
             .ToList());
 
+    /// <summary>The filter's conditions in memory, sorted by due date or creation; the real translation is tested in Data.</summary>
+    public Task<IReadOnlyList<WorkTask>> QueryAsync(TaskQuery query, CancellationToken cancellationToken = default)
+    {
+        var filter = query.Filter;
+        var matches = _tasks.Values.Where(task =>
+            task.DeletedAt is null
+            && (filter.Archived == ArchivedTasks.Include || task.IsArchived == (filter.Archived == ArchivedTasks.Only))
+            && (!filter.TopLevelOnly || task.ParentId is null)
+            && (filter.Statuses.Count == 0 || filter.Statuses.Contains(task.Status))
+            && (filter.Priorities.Count == 0 || filter.Priorities.Contains(task.Priority))
+            && (query.AreaIds.Count == 0 || (task.AreaId is { } areaId && query.AreaIds.Contains(areaId)))
+            && (filter.Due.Count == 0 || filter.Due.Any(condition => condition.DatesFrom(query.Today) is var (from, to)
+                ? task.DueDate is { } due && (from is null || due >= from) && (to is null || due <= to)
+                : task.DueDate is null))
+            && (filter.HasOpenSubtasks is not { } has
+                || _tasks.Values.Any(subtask => subtask.ParentId == task.Id && subtask.DeletedAt is null && subtask.IsOpen) == has));
+        var sorted = filter.Sort.Field == TaskSortField.DueDate
+            ? matches.OrderBy(task => task.DueDate is null).ThenBy(task => task.DueDate).ThenBy(task => task.DueAt is not null).ThenBy(task => task.DueAt).ThenBy(task => task.Id)
+            : matches.OrderBy(task => task.Id);
+        return Task.FromResult<IReadOnlyList<WorkTask>>(sorted.Select(Copy).ToList());
+    }
+
     public Task<IReadOnlyList<WorkTask>> ListSubtasksAsync(Guid parentId, bool includingDeleted = false, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<WorkTask>>(_tasks.Values
             .Where(task => task.ParentId == parentId && !task.IsArchived && (includingDeleted || task.DeletedAt is null))
