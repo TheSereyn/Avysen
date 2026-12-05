@@ -67,7 +67,7 @@ If the host crashes, or stops or times out before it is ready, Electron shows an
 
 - **The window.** A small window, on top of other windows and outside the taskbar, showing the host's `/capture` page. The shell creates it hidden once the app window has rendered, and only shows and hides it afterwards, so opening it takes no page load.
 - **Opening it.** The tray's Quick capture, the global shortcut (Ctrl+Alt+Space unless changed in Settings), the same keys inside the app window, or `avysen --capture`. A first launch with `--capture` leaves the app window in the tray.
-- **Using it.** Enter saves the text to the Inbox, then empties the field and hides the window; Escape hides it without saving. The page hides the window through `avysen.closeCapture()`, the only function its preload exposes.
+- **Using it.** Enter saves the text to the Inbox, then empties the field and hides the window; Escape hides it without saving. The page tells the shell it's interactive through `avysen.captureReady()`, and the window is never shown before that. It hides the window through `avysen.closeCapture()`. These two are all its preload exposes.
 - **A busy shortcut.** If the global shortcut can't be registered, the shell says so once in a notification.
 
 **Sleep and resume.** Electron's power events call Blazor's circuit pause before suspend and resume afterwards. Component and service state that must survive uses `[PersistentState]`. The template's `ReconnectModal` is the fallback UI. After resume, the host recalculates timers and delivers missed reminders.
@@ -290,7 +290,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window has none; the error window's exposes Restart and Open logs, and the quick capture window's exposes only closing itself. The main process accepts each only from its own window.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window has none; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts and styles only from the app.

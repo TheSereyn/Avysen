@@ -12,7 +12,10 @@ Quick capture must open from the tray, an in-app shortcut, a configurable global
 
 - **The capture page.** The capture window is a shell window that loads the host page `/capture`, with a layout of its own: one field. Enter saves the text to the Inbox through `CaptureService`, then empties the field. Escape empties it without saving. Either way, the page then asks the shell to hide the window.
 - **Opening fast.** The shell creates the window hidden, on top of other windows and outside the taskbar, as soon as the app window has rendered. Opening it is then only showing and focusing it. Closing it only hides it.
-- **Closing from the page.** The capture window's own preload exposes one function, `avysen.closeCapture()`, which the page calls through Blazor's JS interop. This uses no script file of its own. The main process accepts that message only from the capture window, as it does for the error window's two actions. Hiding a window is between a page and its window, so it doesn't go over the control channel.
+- **Talking to the shell from the page.** The capture window's own preload exposes two functions, which the page calls through Blazor's JS interop with no script file of its own:
+  - `avysen.captureReady()`, called once Blazor has made the page interactive. The shell shows the window only after that, because a first paint comes before interactivity, and an Enter typed in between would do nothing.
+  - `avysen.closeCapture()`, called when the page is done.
+  The main process accepts these only from the capture window, as it does for the error window's two actions. They are between a page and its own window, so they don't go over the control channel.
 - **One new control message, `captureShortcut`, from the host to the shell.** It carries the shortcut as an Electron accelerator, such as `{"type":"captureShortcut","accelerator":"Control+Alt+Space"}`. The host sends it straight after `ready` and again whenever the setting changes.
   - The shell registers the accelerator as a global shortcut, replacing the previous one.
   - It also matches it in the app window's key events, so the in-app shortcut works where global registration doesn't.
@@ -28,7 +31,7 @@ Quick capture must open from the tray, an in-app shortcut, a configurable global
 
 ## Consequences
 
-- **Speed.** Opening quick capture doesn't wait for a page load or a new circuit. The window and its circuit are already there, at the cost of a second, idle circuit while the app runs.
+- **Speed.** Once the app is running, opening quick capture doesn't wait for a page load or a new circuit. The window and its circuit are already there, at the cost of a second, idle circuit while the app runs.
 - **Live Inbox.** A capture saved in the capture window reaches an open Inbox in the app window through `InboxChanges`, a singleton shared by every circuit.
 - **Fallback.** Where the global shortcut can't be registered, quick capture is still reachable from the tray, the in-app shortcut and a desktop shortcut running `avysen --capture`.
 - **Tests.**

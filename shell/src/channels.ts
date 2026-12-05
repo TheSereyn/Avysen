@@ -3,4 +3,5 @@ export const channels = {
   restart: 'avysen:restart',
   openLogs: 'avysen:open-logs',
   closeCapture: 'avysen:close-capture',
+  captureReady: 'avysen:capture-ready',
 } as const;

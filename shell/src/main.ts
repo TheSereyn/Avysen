@@ -38,7 +38,7 @@ let appWindow: BrowserWindow | undefined;
 let errorWindow: BrowserWindow | undefined;
 /** Quick capture: created hidden once the app has loaded, and shown and hidden from then on. */
 let captureWindow: BrowserWindow | undefined;
-/** Whether the capture window has rendered its page, so it can show at once. */
+/** Whether the capture page is interactive, so the window can show at once and keep what is typed. */
 let captureReady = false;
 /** Quick capture was asked for before its window was ready; it shows as soon as it is. */
 let capturePending = wantsCapture(process.argv);
@@ -86,6 +86,16 @@ if (app.requestSingleInstanceLock()) {
     ipcMain.on(channels.closeCapture, (event) => {
       if (event.sender === captureWindow?.webContents) {
         captureWindow.hide();
+      }
+    });
+    // The page says so once Blazor has made it interactive; showing it any earlier, a typed Enter
+    // would do nothing.
+    ipcMain.on(channels.captureReady, (event) => {
+      if (event.sender === captureWindow?.webContents) {
+        captureReady = true;
+        if (capturePending) {
+          openCapture();
+        }
       }
     });
     tray = createTray();
@@ -257,7 +267,8 @@ function createAppWindow(): BrowserWindow {
 
 /**
  * A small window on top of everything with one field, kept loaded and hidden so it opens at once.
- * Its page saves to the Inbox and asks to be hidden again; closing it also only hides it.
+ * Its page says when it's ready, saves to the Inbox and asks to be hidden again; closing it also
+ * only hides it.
  */
 function createCaptureWindow(): void {
   if (currentOrigin === undefined) {
@@ -285,14 +296,6 @@ function createCaptureWindow(): void {
     if (!quitting) {
       event.preventDefault();
       window.hide();
-    }
-  });
-  window.once('ready-to-show', () => {
-    if (captureWindow === window) {
-      captureReady = true;
-      if (capturePending) {
-        openCapture();
-      }
     }
   });
   window.loadURL(`${currentOrigin}/capture`).catch((error: unknown) => {

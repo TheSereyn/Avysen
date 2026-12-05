@@ -27,6 +27,8 @@
         if (firstRender)
         {
             await _input.FocusAsync();
+            // Interactive now: the shell can show the window and Enter will save.
+            await CallShellAsync("avysen.captureReady");
         }
     }
 
@@ -67,13 +69,18 @@
         _text = "";
         _message = null;
         await _input.FocusAsync();
+        await CallShellAsync("avysen.closeCapture");
+    }
+
+    private async Task CallShellAsync(string function)
+    {
         try
         {
-            await JS.InvokeVoidAsync("avysen.closeCapture");
+            await JS.InvokeVoidAsync(function);
         }
         catch (JSException)
         {
-            // Outside the shell, as in the browser development loop, there's no window to close.
+            // Outside the shell, as in the browser development loop, there's no window to tell.
         }
     }
 }
