@@ -1,0 +1,62 @@
+name: Release
+
+# Pushing a version tag (vX.Y.Z) builds every package and drafts a GitHub Release with them, its notes
+# drafted from the merged pull requests. The maintainer edits the notes, runs the checks in
+# docs/releasing.md, and publishes the release by hand.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag matches the app's version
+        run: node packaging/check-version.mjs "$GITHUB_REF_NAME"
+
+  packages:
+    name: Packages
+    needs: check
+    uses: ./.github/workflows/packages.yml
+
+  release:
+    name: Draft release
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: avysen-*
+          path: packages
+          merge-multiple: true
+
+      - name: Name the files for the release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mv packages/Avysen-x86_64.flatpak "packages/Avysen-$version-x86_64.flatpak"
+          cd packages
+          sha256sum -- * > SHA256SUMS
+          ls -l
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" packages/*
+          --repo "$GITHUB_REPOSITORY"
+          --draft
+          --verify-tag
+          --title "Avysen ${GITHUB_REF_NAME#v}"
+          --generate-notes

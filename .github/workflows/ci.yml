@@ -58,6 +58,10 @@ jobs:
 
       # Formatting is platform-independent, so it is checked once. Windows checkouts
       # convert line endings, which the LF rule in .editorconfig would report.
+      - name: Check versions agree
+        if: matrix.format
+        run: node packaging/check-version.mjs
+
       - name: Check formatting
         if: matrix.format
         run: dotnet format --no-restore --verify-no-changes

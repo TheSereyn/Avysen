@@ -1,0 +1,18 @@
+# How GitHub groups merged pull requests in drafted release notes, by their labels.
+changelog:
+  exclude:
+    labels:
+      - wontfix
+      - duplicate
+      - invalid
+  categories:
+    - title: New
+      labels: [type:feature]
+    - title: Fixes
+      labels: [bug]
+    - title: Packaging and releases
+      labels: [area:packaging, area:ci]
+    - title: Documentation
+      labels: [type:docs]
+    - title: Other changes
+      labels: ["*"]
