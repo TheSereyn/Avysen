@@ -43,13 +43,24 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
 
     public async Task<WorkTask> CreateAsync(TaskDetails details, CancellationToken cancellationToken = default)
     {
+        var (task, activity) = await PrepareAsync(details, cancellationToken);
+        await store.AddAsync(task, activity, cancellationToken);
+        return task;
+    }
+
+    /// <summary>
+    /// A new task checked against the rules, with its first activity entry, ready for a store to add.
+    /// For commands that add a task together with other records in one transaction, such as
+    /// processing a capture; anything else uses <see cref="CreateAsync(TaskDetails, CancellationToken)"/>.
+    /// </summary>
+    /// <exception cref="RuleException">The details break a rule.</exception>
+    public async Task<NewTask> PrepareAsync(TaskDetails details, CancellationToken cancellationToken = default)
+    {
         await CheckAreaAsync(details.AreaId, cancellationToken);
         var task = new WorkTask { Title = "", Position = NextPosition() };
         Apply(task, details);
         // The ID is given when the task is added, so the entry is linked to it then.
-        var created = new TaskActivity { Kind = TaskActivityKind.Created };
-        await store.AddAsync(task, [created], cancellationToken);
-        return task;
+        return new NewTask(task, [new TaskActivity { Kind = TaskActivityKind.Created }]);
     }
 
     /// <summary>Adds a subtask to a top-level task. It goes in the parent's area.</summary>

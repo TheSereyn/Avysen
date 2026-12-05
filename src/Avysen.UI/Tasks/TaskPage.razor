@@ -1,5 +1,6 @@
 @page "/tasks/{Id:guid}"
 @inject TaskService Tasks
+@inject CaptureService Captures
 @inject TaskChanges Changes
 @inject AreaTreeState AreaTree
 @inject UserClock Clock
@@ -123,6 +124,21 @@ else if (_task is not null)
         </section>
     }
 
+    @if (_origin is not null)
+    {
+        <section aria-labelledby="origin-heading">
+            <h2 id="origin-heading">Origin</h2>
+            <p class="task-meta">
+                <time datetime="@_origin.CreatedAt.UtcDateTime.ToString("O")">Captured @TaskFormat.When(_origin.CreatedAt, Clock)</time>
+            </p>
+            <blockquote class="capture-text">@_origin.Text</blockquote>
+            @if (_origin.Link is { } link)
+            {
+                <p class="capture-link"><a href="@link" target="_blank" rel="noopener noreferrer">@link</a></p>
+            }
+        </section>
+    }
+
     <section aria-labelledby="activity-heading">
         <h2 id="activity-heading">Activity</h2>
         <ol class="activity">
@@ -144,6 +160,7 @@ else if (_task is not null)
     private int _openSubtasks;
     private string _subtaskTitle = "";
     private IReadOnlyList<TaskActivity> _activity = [];
+    private Capture? _origin;
     private bool _loaded;
     private string _title = "";
     private string _notes = "";
@@ -183,6 +200,7 @@ else if (_task is not null)
     private async Task ReloadRelatedAsync(WorkTask task)
     {
         _activity = await Tasks.GetActivityAsync(task);
+        _origin = await Captures.FindOriginAsync(task);
         _parent = task.ParentId is { } parentId ? await Tasks.FindAsync(parentId) : null;
         _subtasks = task.IsSubtask ? [] : await Tasks.GetSubtasksAsync(task);
     }

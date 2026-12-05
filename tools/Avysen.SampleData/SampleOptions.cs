@@ -12,11 +12,11 @@ internal sealed record SampleOptions(string DataDirectory, int Tasks, int Seed)
     public const int MaxTasks = 10_000;
 
     public const string Usage = """
-        Fills an empty Avysen data directory with synthetic areas and tasks.
+        Fills an empty Avysen data directory with synthetic areas, tasks and captures.
 
         Usage: dotnet run --project tools/Avysen.SampleData -- --data <directory> [--tasks <count>] [--seed <number>]
 
-          --data   The data directory to fill. It is created if needed; its database must hold no areas or tasks.
+          --data   The data directory to fill. It is created if needed; its database must hold no areas, tasks or captures.
           --tasks  How many tasks, subtasks included, from 1 to 10000. Default 500.
           --seed   Seed for the random choices. The same seed and day give the same data. Default 1.
         """;

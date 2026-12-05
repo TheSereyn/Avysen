@@ -1,8 +1,10 @@
 using System.Data.Common;
 using Avysen.Core.Areas;
+using Avysen.Core.Captures;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.Data.Areas;
+using Avysen.Data.Captures;
 using Avysen.Data.Database;
 using Avysen.Data.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +16,7 @@ namespace Avysen.SampleData;
 /// <summary>Creates or upgrades the database in a data directory, then fills it with synthetic data.</summary>
 internal static class SampleData
 {
-    /// <exception cref="InvalidOperationException">The database already holds areas or tasks; nothing was written.</exception>
+    /// <exception cref="InvalidOperationException">The database already holds areas, tasks or captures; nothing was written.</exception>
     public static async Task<SampleSummary> FillAsync(SampleOptions options, DateTimeOffset now, TimeZoneInfo zone, CancellationToken cancellationToken = default)
     {
         var clock = new SampleClock(now - SampleDataGenerator.History, zone);
@@ -26,17 +28,21 @@ internal static class SampleData
         await using (var context = contexts.CreateDbContext())
         {
             if (await context.Areas.IgnoreQueryFilters().AnyAsync(cancellationToken)
-                || await context.Tasks.IgnoreQueryFilters().AnyAsync(cancellationToken))
+                || await context.Tasks.IgnoreQueryFilters().AnyAsync(cancellationToken)
+                || await context.Captures.IgnoreQueryFilters().AnyAsync(cancellationToken))
             {
                 throw new InvalidOperationException(
-                    $"The database in {options.DataDirectory} already holds areas or tasks. Choose an empty or new data directory.");
+                    $"The database in {options.DataDirectory} already holds areas, tasks or captures. Choose an empty or new data directory.");
             }
         }
 
         var areaStore = new AreaStore(contexts);
+        var userClock = new UserClock(clock);
+        var tasks = new TaskService(new TaskStore(contexts), areaStore, userClock);
         var generator = new SampleDataGenerator(
             new AreaService(areaStore, clock),
-            new TaskService(new TaskStore(contexts), areaStore, new UserClock(clock)),
+            tasks,
+            new CaptureService(new CaptureStore(contexts), tasks, userClock),
             clock,
             new Random(options.Seed));
         return await generator.GenerateAsync(options.Tasks, now, cancellationToken);

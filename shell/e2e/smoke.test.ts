@@ -117,6 +117,20 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('checkbox', { name: 'Done: Mow the lawn' }).check();
     await page.getByText('Nothing due today or overdue.').waitFor();
 
+    // Inbox: a capture is processed into a task in an area, which shows the capture as its origin.
+    await sidebar.getByRole('link', { name: 'Inbox' }).click();
+    await page.getByLabel('Capture').fill('Ring the garage about the MOT');
+    await page.getByRole('button', { name: 'Add to Inbox' }).click();
+    await page.getByRole('button', { name: 'Make a task from Ring the garage about the MOT' }).click();
+    const processing = page.getByRole('group', { name: 'Make a task from Ring the garage about the MOT' });
+    await processing.getByLabel('Title').fill('Book the MOT');
+    await processing.getByLabel('Area').selectOption({ label: 'Home' });
+    await processing.getByRole('button', { name: 'Create task' }).click();
+    await page.getByText('Nothing to process. New captures land here.').waitFor();
+    await page.getByRole('button', { name: 'Open' }).click();
+    await page.locator('h1', { hasText: 'Book the MOT' }).waitFor();
+    await page.locator('blockquote', { hasText: 'Ring the garage about the MOT' }).waitFor();
+
     await sidebar.getByRole('link', { name: 'Home' }).first().click();
     await page.locator('h1', { hasText: 'Avysen' }).waitFor();
 

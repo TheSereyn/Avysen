@@ -88,14 +88,14 @@ Then open <http://localhost:5180>. Port 5180 is forwarded from the container. In
 
 ### Sample data
 
-To try the app with realistic data, fill a separate data directory with synthetic areas and tasks, then point the host at it:
+To try the app with realistic data, fill a separate data directory with synthetic areas, tasks and captures, then point the host at it:
 
 ```sh
 dotnet run --project tools/Avysen.SampleData -- --data ~/avysen-sample --tasks 2000
 Avysen__DataDirectory=~/avysen-sample dotnet watch --project src/Avysen.Host
 ```
 
-`--tasks` takes up to 10,000, the size of the performance test dataset, and `--seed` picks a different but repeatable set. The generator only writes to a database with no areas or tasks in it, so it never mixes with your own data. Everything it writes is invented.
+`--tasks` takes up to 10,000, the size of the performance test dataset, and `--seed` picks a different but repeatable set. The generator only writes to a database with no areas, tasks or captures in it, so it never mixes with your own data. Everything it writes is invented.
 
 ### Running the Electron shell
 
