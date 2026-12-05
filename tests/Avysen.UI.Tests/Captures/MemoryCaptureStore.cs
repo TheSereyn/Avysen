@@ -14,6 +14,9 @@ internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? ti
 {
     private readonly Dictionary<Guid, Capture> _captures = [];
 
+    /// <summary>IDs in the order the captures were added, as the real store orders by creation time.</summary>
+    private readonly List<Guid> _added = [];
+
     public List<CaptureOutput> Outputs { get; } = [];
 
     /// <summary>Makes the next save fail, as a broken disk would.</summary>
@@ -23,9 +26,10 @@ internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? ti
         Task.FromResult(_captures.TryGetValue(id, out var capture) && capture.DeletedAt is null ? Copy(capture) : null);
 
     public Task<IReadOnlyList<Capture>> ListNewAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Capture>>(_captures.Values
+        // Not by ID: IDs made in the same millisecond sort in random order.
+        Task.FromResult<IReadOnlyList<Capture>>(_added
+            .Select(id => _captures[id])
             .Where(capture => capture.State == CaptureState.New && capture.DeletedAt is null && !capture.IsArchived)
-            .OrderBy(capture => capture.Id)
             .Select(Copy)
             .ToList());
 
@@ -36,6 +40,7 @@ internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? ti
         capture.Revision = 1;
         capture.CreatedAt = capture.UpdatedAt = time?.GetUtcNow() ?? default;
         _captures[capture.Id] = Copy(capture);
+        _added.Add(capture.Id);
         return Task.CompletedTask;
     }
 
