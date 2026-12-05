@@ -175,9 +175,9 @@ jobs:
         run: |
           $installer = Get-ChildItem installers -Filter "Avysen-Setup-*-${{ matrix.arch }}.exe" | Select-Object -First 1
           Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
-          $app = Join-Path $env:LOCALAPPDATA 'Programs\Avysen\Avysen.exe'
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\avysen\Avysen.exe'
           if (-not (Test-Path $app)) { throw "Avysen was not installed at $app." }
-          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Avysen\resources\host\Avysen.Host.exe'))) { throw 'The host was not installed.' }
+          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\avysen\resources\host\Avysen.Host.exe'))) { throw 'The host was not installed.' }
           "AVYSEN_APP_PATH=$app" >> $env:GITHUB_ENV
 
       - name: Smoke test the installed app
@@ -187,7 +187,7 @@ jobs:
       - name: Uninstall
         shell: pwsh
         run: |
-          $folder = Join-Path $env:LOCALAPPDATA 'Programs\Avysen'
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\avysen'
           Start-Process -FilePath (Join-Path $folder 'Uninstall Avysen.exe') -ArgumentList '/S' -Wait
           # The uninstaller hands over to a copy of itself, so wait for the files to go.
           for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $folder 'Avysen.exe')); $i++) { Start-Sleep -Seconds 1 }
