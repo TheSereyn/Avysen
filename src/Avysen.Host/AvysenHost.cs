@@ -1,8 +1,10 @@
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Avysen.Core.Areas;
 using Avysen.Core.Settings;
 using Avysen.Core.Time;
+using Avysen.Data.Areas;
 using Avysen.Data.Database;
 using Avysen.Data.Settings;
 using Avysen.Host.ControlChannel;
@@ -10,6 +12,7 @@ using Avysen.Host.Logging;
 using Avysen.Host.Security;
 using Avysen.Host.Storage;
 using Avysen.UI;
+using Avysen.UI.Areas;
 using Avysen.UI.Home;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
@@ -105,6 +108,9 @@ public static class AvysenHost
         builder.Services.AddSingleton<DatabaseMigrator>();
         builder.Services.AddSingleton<ISettingsStore, SettingsStore>();
         builder.Services.AddSingleton<SettingsService>();
+        builder.Services.AddSingleton<IAreaStore, AreaStore>();
+        builder.Services.AddSingleton<AreaService>();
+        builder.Services.AddScoped<AreaTreeState>();
         builder.Services.AddHostedService<DatabaseStartup>();
         builder.Services.AddSingleton(CreateAppInfo());
         builder.Services.AddRazorComponents()

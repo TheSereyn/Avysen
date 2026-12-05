@@ -71,6 +71,19 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.keyboard.press('Escape');
     await shortcuts.waitFor({ state: 'detached' });
 
+    // Areas: create one, give it a sub-area, and both show in the sidebar as a tree.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Areas', exact: true }).click();
+    await page.getByLabel('New area').fill('Home');
+    await page.getByRole('button', { name: 'Create' }).click();
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+    await sidebar.getByRole('link', { name: 'Home' }).nth(1).click();
+    await page.locator('h1', { hasText: 'Home' }).waitFor();
+    await page.getByLabel('New sub-area').fill('Garden');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await sidebar.locator('.area-tree .area-tree').getByRole('link', { name: 'Garden' }).waitFor();
+    await sidebar.getByRole('link', { name: 'Home' }).first().click();
+    await page.locator('h1', { hasText: 'Avysen' }).waitFor();
+
     // Close to the tray: the window hides, the app and host keep running, and the notice is recorded.
     await window.evaluate((w) => w.close());
     await until(async () => !(await window.evaluate((w) => w.isVisible())), 'the window to hide');

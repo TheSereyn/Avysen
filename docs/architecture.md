@@ -121,6 +121,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Pages belong to one shared library. A page's context decides which project or area lists it and what "this project" means for its embeds. Completing or archiving a project never archives or deletes its pages.
 - Moving a task moves its subtasks. Moving a container moves everything beneath it; a move that would create more than two container levels is refused. Deleting a container asks whether to move its contents up a level or delete them. A task moved into a project takes the project's Area.
 - Archive is a reversible visibility flag, separate from status. Delete moves to trash; trash empties after 30 days or on request.
+- Archiving or deleting an Area does the same to its sub-areas, in one transaction. Sibling Areas sort by name in natural order.
 - Removing an embed or a link never deletes the target record.
 
 **Common fields on every record:** ID (UUID v7, generated locally), created and updated times, revision number, archived flag, deleted time.
