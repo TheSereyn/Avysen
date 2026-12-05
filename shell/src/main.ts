@@ -1,15 +1,16 @@
-// The Electron main process: splash, host start-up, the app window and the error window.
+// The Electron main process: splash, host start-up, the app and error windows, and the tray.
 // It holds no application logic; everything else is the host's.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, Menu, app, ipcMain, session, shell, type WebPreferences } from 'electron';
+import { BrowserWindow, Menu, Notification, Tray, app, ipcMain, nativeImage, session, shell, type WebPreferences } from 'electron';
 import { channels } from './channels.ts';
 import { logsDirectory, resolveDataDirectory } from './dataDirectory.ts';
 import { hostExecutable } from './hostExecutable.ts';
 import { HostProcess, describeExit } from './hostProcess.ts';
 import { appOrigin, isAppUrl, isExternalWebUrl, launchUrl } from './navigation.ts';
+import { readShellState, shellStateFileName, writeShellState } from './shellState.ts';
 
 const pages = __dirname;
 
@@ -24,41 +25,75 @@ const locked: WebPreferences = {
 
 const dataDirectory = resolveDataDirectory({ platform: process.platform, env: process.env, home: os.homedir() });
 
+// Electron's own files (its browser profile and the shell's state) go in the data directory too. The
+// single-instance lock is held on this folder, so one copy of Avysen runs per data directory.
+const shellDirectory = path.join(dataDirectory, 'shell');
+const shellStateFile = path.join(shellDirectory, shellStateFileName);
+
 let host: HostProcess | undefined;
 let currentOrigin: string | undefined;
 let splashWindow: BrowserWindow | undefined;
 let appWindow: BrowserWindow | undefined;
 let errorWindow: BrowserWindow | undefined;
+/** The window that Open Avysen, a click on the tray icon or a second launch brings back. */
+let currentWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
+/** Set once the user quits: windows may then close for real, and the host is being stopped. */
 let quitting = false;
+let hostStopped = false;
 
-app.whenReady().then(() => {
-  lockDown();
-  ipcMain.on(channels.restart, (event) => {
-    if (event.sender === errorWindow?.webContents) {
-      void start();
-    }
-  });
-  ipcMain.on(channels.openLogs, (event) => {
-    if (event.sender === errorWindow?.webContents) {
-      void openLogs();
-    }
-  });
-  void start();
-});
+app.setName('Avysen');
+app.setPath('userData', shellDirectory);
 
-// Closing the last window quits for now; the tray keeps the app running later (#13).
-app.on('window-all-closed', () => app.quit());
+if (app.requestSingleInstanceLock()) {
+  // A second launch hands over to this copy and exits; show what this copy is showing.
+  app.on('second-instance', () => showCurrentWindow());
+
+  app.whenReady().then(() => {
+    lockDown();
+    ipcMain.on(channels.restart, (event) => {
+      if (event.sender === errorWindow?.webContents) {
+        void start();
+      }
+    });
+    ipcMain.on(channels.openLogs, (event) => {
+      if (event.sender === errorWindow?.webContents) {
+        void openLogs();
+      }
+    });
+    tray = createTray();
+    void start();
+  });
+} else {
+  app.quit();
+}
+
+// Closing a window only hides it, and Avysen keeps running in the tray until the user quits.
+// Listening here stops Electron's default of quitting when the last window goes.
+app.on('window-all-closed', () => {});
 
 app.on('before-quit', (event) => {
-  if (quitting || host === undefined) {
+  quitting = true;
+  if (hostStopped || host === undefined) {
     return;
   }
 
-  // Stop the host cleanly first, then quit for real.
+  // Stop the host cleanly first, then quit for real. The windows go first, so the pages' connections
+  // to the host are closed and nothing holds up its shutdown.
   event.preventDefault();
-  quitting = true;
-  void host.quit().finally(() => app.quit());
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.destroy();
+  }
+  void host
+    .quit()
+    .then((exit) => console.log(`The host stopped (${describeExit(exit)}).`))
+    .finally(() => {
+      hostStopped = true;
+      app.quit();
+    });
 });
+
+app.on('will-quit', () => tray?.destroy());
 
 /** Shows the splash at once, starts the host, and swaps the splash for the app once it has rendered. */
 async function start(): Promise<void> {
@@ -69,6 +104,10 @@ async function start(): Promise<void> {
   appWindow = undefined;
   if (host !== undefined && !host.quitting) {
     await host.quit();
+  }
+
+  if (quitting) {
+    return;
   }
 
   const executable = hostExecutable({
@@ -110,12 +149,17 @@ async function start(): Promise<void> {
     return;
   }
 
+  if (quitting) {
+    return;
+  }
+
   currentOrigin = appOrigin(port);
   const window = createAppWindow();
   appWindow = window;
 
   // ready-to-show follows the first paint of the page the launch redirect lands on.
   window.once('ready-to-show', () => {
+    currentWindow = window;
     window.show();
     closeWindow(splashWindow);
     splashWindow = undefined;
@@ -142,12 +186,13 @@ function createSplashWindow(): BrowserWindow {
     title: 'Avysen',
     webPreferences: locked,
   });
+  currentWindow = window;
   void window.loadFile(path.join(pages, 'splash.html'));
   return window;
 }
 
 function createAppWindow(): BrowserWindow {
-  return new BrowserWindow({
+  const window = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 640,
@@ -156,6 +201,8 @@ function createAppWindow(): BrowserWindow {
     title: 'Avysen',
     webPreferences: locked,
   });
+  hideOnClose(window);
+  return window;
 }
 
 /** Replaces whatever is showing with the error window, which offers Restart and Open logs. */
@@ -170,13 +217,78 @@ function showError(): void {
       title: 'Avysen stopped',
       webPreferences: { ...locked, preload: path.join(__dirname, 'preload.cjs') },
     });
+    hideOnClose(errorWindow);
     void errorWindow.loadFile(path.join(pages, 'error.html'));
   }
+
+  currentWindow = errorWindow;
 
   closeWindow(splashWindow);
   closeWindow(appWindow);
   splashWindow = undefined;
   appWindow = undefined;
+}
+
+/** The tray icon, with Open Avysen and Quit. It stays for as long as Avysen runs, whatever the host does. */
+function createTray(): Tray {
+  const icon = new Tray(nativeImage.createFromPath(path.join(pages, 'tray.png')));
+  icon.setToolTip('Avysen');
+  icon.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Open Avysen', click: () => showCurrentWindow() },
+      { type: 'separator' },
+      { label: 'Quit', click: () => app.quit() },
+    ]),
+  );
+  icon.on('click', () => showCurrentWindow());
+  return icon;
+}
+
+function showCurrentWindow(): void {
+  const window = currentWindow;
+  if (window === undefined || window.isDestroyed()) {
+    return;
+  }
+
+  if (window.isMinimized()) {
+    window.restore();
+  }
+  window.show();
+  window.focus();
+}
+
+/** Closing the window hides it instead, unless the user is quitting. */
+function hideOnClose(window: BrowserWindow): void {
+  window.on('close', (event) => {
+    if (quitting) {
+      return;
+    }
+
+    event.preventDefault();
+    window.hide();
+    showTrayNoticeOnce();
+  });
+}
+
+/** The first time a window is closed, explains that Avysen is still running in the tray. */
+function showTrayNoticeOnce(): void {
+  if (readShellState(shellStateFile).trayNoticeShown) {
+    return;
+  }
+
+  try {
+    writeShellState(shellStateFile, { trayNoticeShown: true });
+  } catch (error) {
+    console.error(`Could not save the shell's state: ${error instanceof Error ? error.message : error}`);
+  }
+
+  const title = 'Avysen is still running';
+  const content = 'Closing the window keeps Avysen running in the tray. To stop it, choose Quit from the tray icon.';
+  if (process.platform === 'win32' && tray !== undefined) {
+    tray.displayBalloon({ title, content, iconType: 'info' });
+  } else if (Notification.isSupported()) {
+    new Notification({ title, body: content }).show();
+  }
 }
 
 async function openLogs(): Promise<void> {

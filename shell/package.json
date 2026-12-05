@@ -11,12 +11,14 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
     "host": "dotnet publish ../src/Avysen.Host --configuration Debug --use-current-runtime --self-contained --output host --verbosity quiet",
-    "start": "node build.mjs && electron ."
+    "start": "node build.mjs && electron .",
+    "test:e2e": "node --test \"e2e/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "24.19.4",
     "electron": "45.6.1",
     "esbuild": "0.28.2",
+    "playwright-core": "1.65.2",
     "typescript": "7.0.2"
   },
   "allowScripts": {

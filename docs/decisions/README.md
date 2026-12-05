@@ -18,3 +18,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0008](0008-instants-stored-as-utc-ticks.md) | Instants are stored as UTC ticks | Accepted |
 | [0009](0009-typescript-tooling-for-the-shell.md) | TypeScript compiler and Node types for the shell | Accepted |
 | [0010](0010-shell-passes-the-data-directory.md) | The shell passes the data directory to the host | Accepted |
+| [0011](0011-shell-files-in-the-data-directory.md) | The shell keeps its files in the data directory | Proposed |
