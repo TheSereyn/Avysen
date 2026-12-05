@@ -219,6 +219,16 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 
 **Built-in views:** Inbox, Today, Upcoming, Overdue, Waiting, All tasks; each project's list, board and outline; each area's overview; Archive; Trash.
 
+- Inbox holds unprocessed captures only, not tasks. Today, Upcoming, Overdue, Waiting and All tasks are task filters defined in `TaskViews` and shown by one `TaskView` component:
+  - **Today:** open tasks that are overdue or due today.
+  - **Upcoming:** open tasks due after today, grouped by due bucket.
+  - **Overdue:** open tasks due before today.
+  - **Waiting:** tasks with the Waiting status.
+  - **All tasks:** top-level tasks, grouped by status.
+- Lists render through Blazor's `Virtualize`, so long lists draw only the rows in view.
+- `DayChanges` (per circuit) fires at the next local midnight from `UserClock.NextMidnight` and re-arms itself, so open views move to the new day without a reload.
+- Each row has quick actions: complete, reschedule (today, tomorrow, next Monday, no date or a picked date; a timed task keeps its time of day) and snooze (from the later of the due date and today). Each returns a `TaskUndo` holding the previous status and due values, which the toast's Undo button restores through `TaskService.UndoAsync`.
+
 **Context home pages:** each Area and Project opens to a generated overview (open tasks, upcoming dates, pages, recent activity). The user can set one of their own pages as the home instead, and switch back.
 
 **Dashboards:** a page kind with a 12-column CSS grid. Widgets snap to size presets (small, medium, large, full width). Edit mode adds, removes, reorders (drag or keyboard) and resizes; normal mode is fully interactive. Widgets: task list, task board, agenda, project list, page list, counts and progress, text block. On narrow windows, widgets stack in reading order.

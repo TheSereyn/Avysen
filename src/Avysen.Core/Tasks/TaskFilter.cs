@@ -46,6 +46,9 @@ public sealed record DueCondition(DueKind Kind, DateOnly? From = null, DateOnly?
     /// <summary>Due after today and at most seven days from today, so it never overlaps <see cref="Today"/>.</summary>
     public static DueCondition Next7Days { get; } = new(DueKind.Next7Days);
 
+    /// <summary>Due on any day after today.</summary>
+    public static DueCondition AfterToday { get; } = new(DueKind.AfterToday);
+
     public static DueCondition NoDate { get; } = new(DueKind.NoDate);
 
     /// <summary>Due on or between two dates; either end can be open.</summary>
@@ -57,6 +60,7 @@ public sealed record DueCondition(DueKind Kind, DateOnly? From = null, DateOnly?
         DueKind.Overdue => (null, today.AddDays(-1)),
         DueKind.Today => (today, today),
         DueKind.Next7Days => (today.AddDays(1), today.AddDays(7)),
+        DueKind.AfterToday => (today.AddDays(1), null),
         DueKind.Range => (From, To),
         _ => null,
     };
@@ -69,6 +73,7 @@ public enum DueKind
     Next7Days,
     NoDate,
     Range,
+    AfterToday,
 }
 
 public enum ArchivedTasks

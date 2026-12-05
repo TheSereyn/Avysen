@@ -1,5 +1,4 @@
-@inject UserClock Clock
-@inject AreaTreeState AreaTree
+@* A list of tasks. Long lists render only the rows in view. *@
 
 @if (Tasks.Count == 0)
 {
@@ -8,31 +7,15 @@
 else
 {
     <ul class="task-list">
-        @foreach (var task in Tasks)
-        {
-            <li @key="task.Id" class="@(task.IsOpen ? null : "closed")">
-                <a href="@($"tasks/{task.Id}")">@task.Title</a>
-                <span class="task-meta">
-                    <span class="status status-@task.Status.ToString().ToLowerInvariant()">@TaskLabels.Of(task.Status)</span>
-                    @if (task.Priority != Priority.None)
-                    {
-                        <span>@TaskLabels.Of(task.Priority) priority</span>
-                    }
-                    @if (TaskFormat.Due(task, Clock) is { } due)
-                    {
-                        <span>Due @due</span>
-                    }
-                    @if (ShowArea && task.AreaId is { } areaId && AreaTree.Find(areaId) is { } area)
-                    {
-                        <span>@area.Area.Name</span>
-                    }
-                </span>
-            </li>
-        }
+        <Virtualize Items="_items" Context="task" SpacerElement="li" ItemSize="45" OverscanCount="10">
+            <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" Actions="Actions" />
+        </Virtualize>
     </ul>
 }
 
 @code {
+    private List<WorkTask> _items = [];
+
     [Parameter, EditorRequired]
     public IReadOnlyList<WorkTask> Tasks { get; set; } = [];
 
@@ -40,7 +23,10 @@ else
     public bool ShowArea { get; set; } = true;
 
     [Parameter]
+    public bool Actions { get; set; } = true;
+
+    [Parameter]
     public string EmptyText { get; set; } = "No tasks.";
 
-    protected override Task OnInitializedAsync() => AreaTree.EnsureLoadedAsync();
+    protected override void OnParametersSet() => _items = Tasks as List<WorkTask> ?? [.. Tasks];
 }

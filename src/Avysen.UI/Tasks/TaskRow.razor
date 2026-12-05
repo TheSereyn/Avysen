@@ -1,0 +1,186 @@
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject AreaTreeState AreaTree
+@inject ToastService Toasts
+@inject UserClock Clock
+
+@* One task in a list, with Complete, Reschedule and Snooze as single actions that can be undone. *@
+<li class="task-row @(Task.IsOpen ? null : "closed")">
+    <div class="task-line">
+        @if (Actions)
+        {
+            <input type="checkbox" checked="@(Task.Status == WorkTaskStatus.Done)" aria-label="@($"Done: {Task.Title}")"
+                   disabled="@(Task.Status == WorkTaskStatus.Cancelled)" @onchange="e => ToggleDoneAsync(e.Value is true)" />
+        }
+        <a href="@($"tasks/{Task.Id}")">@Task.Title</a>
+        <span class="task-meta">
+            @if (Task.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
+            {
+                <span class="status">@TaskLabels.Of(Task.Status)</span>
+            }
+            @if (Task.Priority != Priority.None)
+            {
+                <span>@TaskLabels.Of(Task.Priority) priority</span>
+            }
+            @if (TaskFormat.Due(Task, Clock) is { } due)
+            {
+                @if (Task.IsOpen && Clock.IsOverdue(Task.DueDate!.Value))
+                {
+                    <span class="overdue">Overdue · @due</span>
+                }
+                else
+                {
+                    <span>Due @due</span>
+                }
+            }
+            @if (Task.IsSubtask)
+            {
+                <span>Subtask</span>
+            }
+            @if (ShowArea && Task.AreaId is { } areaId && AreaTree.Find(areaId) is { } area)
+            {
+                <span>@area.Area.Name</span>
+            }
+        </span>
+        @if (Actions && Task.IsOpen)
+        {
+            <span class="task-actions">
+                <button type="button" aria-expanded="@(_panel == Panel.Reschedule ? "true" : "false")" aria-label="@($"Reschedule {Task.Title}")"
+                        @onclick="() => Toggle(Panel.Reschedule)">Reschedule</button>
+                <button type="button" aria-expanded="@(_panel == Panel.Snooze ? "true" : "false")" aria-label="@($"Snooze {Task.Title}")"
+                        @onclick="() => Toggle(Panel.Snooze)">Snooze</button>
+            </span>
+        }
+    </div>
+
+    @if (_panel == Panel.Reschedule)
+    {
+        <div class="task-panel" role="group" aria-label="@($"Reschedule {Task.Title}")">
+            <button type="button" @onclick="() => RescheduleAsync(Clock.Today)">Today</button>
+            <button type="button" @onclick="() => RescheduleAsync(Clock.Today.AddDays(1))">Tomorrow</button>
+            <button type="button" @onclick="() => RescheduleAsync(NextMonday())">Next week</button>
+            <button type="button" @onclick="() => RescheduleAsync(null)">No date</button>
+            <form class="inline-form" @onsubmit="RescheduleToPickedAsync">
+                <input type="date" aria-label="New due date" @bind="_picked" />
+                <button type="submit">Set</button>
+            </form>
+        </div>
+    }
+    else if (_panel == Panel.Snooze)
+    {
+        <div class="task-panel" role="group" aria-label="@($"Snooze {Task.Title}")">
+            <button type="button" @onclick="() => SnoozeAsync(1)">1 day</button>
+            <button type="button" @onclick="() => SnoozeAsync(7)">1 week</button>
+        </div>
+    }
+    else if (_openSubtasks > 0)
+    {
+        <div class="task-panel" role="group" aria-label="@($"Complete {Task.Title}")">
+            <span>@_openSubtasks open subtask@(_openSubtasks == 1 ? "" : "s"). Complete @(_openSubtasks == 1 ? "it" : "them all") too?</span>
+            <button type="button" class="primary" @onclick="() => CompleteAsync(completeOpenSubtasks: true)">Complete all</button>
+            <button type="button" @onclick="() => _openSubtasks = 0">Keep the task open</button>
+        </div>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="form-error" role="alert">@_error</p>
+    }
+</li>
+
+@code {
+    private enum Panel { None, Reschedule, Snooze }
+
+    private Panel _panel;
+    private DateOnly? _picked;
+    private int _openSubtasks;
+    private string? _error;
+
+    [Parameter, EditorRequired]
+    public WorkTask Task { get; set; } = default!;
+
+    [Parameter]
+    public bool ShowArea { get; set; } = true;
+
+    [Parameter]
+    public bool Actions { get; set; } = true;
+
+    private void Toggle(Panel panel)
+    {
+        _panel = _panel == panel ? Panel.None : panel;
+        _picked = Task.DueDate;
+    }
+
+    private DateOnly NextMonday()
+    {
+        var today = Clock.Today;
+        var days = ((int)DayOfWeek.Monday - (int)today.DayOfWeek + 7) % 7;
+        return today.AddDays(days == 0 ? 7 : days);
+    }
+
+    private async Task ToggleDoneAsync(bool done)
+    {
+        if (done)
+        {
+            await CompleteAsync(completeOpenSubtasks: false);
+        }
+        else
+        {
+            await RunAsync(ReopenAsync, "Reopened");
+        }
+    }
+
+    private async Task<TaskUndo> ReopenAsync()
+    {
+        var undo = TaskUndo.Of([Task]);
+        await Tasks.SetStatusAsync(Task, WorkTaskStatus.ToDo);
+        return undo;
+    }
+
+    private async Task CompleteAsync(bool completeOpenSubtasks)
+    {
+        _openSubtasks = 0;
+        try
+        {
+            await RunAsync(() => Tasks.CompleteAsync(Task, completeOpenSubtasks), "Completed");
+        }
+        catch (OpenSubtasksException exception)
+        {
+            _openSubtasks = exception.OpenSubtasks;
+            _panel = Panel.None;
+        }
+    }
+
+    private Task RescheduleAsync(DateOnly? date) =>
+        RunAsync(() => Tasks.RescheduleAsync(Task, date), date is { } day ? $"Due {TaskFormat.Due(day, null, Clock)}" : "No due date");
+
+    private Task RescheduleToPickedAsync() => RescheduleAsync(_picked);
+
+    private Task SnoozeAsync(int days) => RunAsync(() => Tasks.SnoozeAsync(Task, days), "Snoozed");
+
+    /// <summary>Runs a quick action, refreshes the lists and offers to undo it.</summary>
+    private async Task RunAsync(Func<Task<TaskUndo>> action, string done)
+    {
+        var title = Task.Title;
+        TaskUndo undo;
+        try
+        {
+            undo = await action();
+        }
+        catch (RecordConflictException)
+        {
+            _error = "This task was changed somewhere else, so nothing was changed. The list has been refreshed.";
+            await Changes.NotifyAsync();
+            return;
+        }
+
+        _error = null;
+        _panel = Panel.None;
+        await Changes.NotifyAsync();
+        Toasts.Show($"{done}: “{title}”", "Undo", async () =>
+        {
+            await Tasks.UndoAsync(undo);
+            await Changes.NotifyAsync();
+        });
+    }
+}

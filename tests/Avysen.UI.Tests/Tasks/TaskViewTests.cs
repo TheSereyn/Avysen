@@ -1,0 +1,227 @@
+using Avysen.Core.Tasks;
+using Avysen.UI.Layout;
+using Avysen.UI.Tasks;
+using Avysen.UI.Tasks.Views;
+using Bunit;
+using TUnit.Assertions.Enums;
+
+namespace Avysen.UI.Tests.Tasks;
+
+// The test clock starts at 10:00 in London on Wednesday 1 July 2026.
+public class TaskViewTests
+{
+    private static readonly DateOnly _today = new(2026, 7, 1);
+
+    [Test]
+    public async Task Today_lists_open_overdue_and_due_today_tasks_in_one_list_marking_the_overdue_ones()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Overdue", _today.AddDays(-2));
+        await AddAsync(context, "Due today", _today);
+        await AddAsync(context, "Done today", _today, WorkTaskStatus.Done);
+        await AddAsync(context, "Tomorrow", _today.AddDays(1));
+        await AddAsync(context, "Undated", null);
+
+        var page = context.Render<TodayPage>();
+
+        await Assert.That(Titles(page)).IsEquivalentTo(["Overdue", "Due today"], CollectionOrdering.Matching);
+        await Assert.That(page.FindAll(".task-list")).Count().IsEqualTo(1);
+        await Assert.That(page.Find(".overdue").TextContent).IsEqualTo("Overdue · Mon 29 Jun");
+    }
+
+    [Test]
+    public async Task Upcoming_groups_everything_after_today_into_the_next_7_days_and_later()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Due today", _today);
+        await AddAsync(context, "Tomorrow", _today.AddDays(1));
+        await AddAsync(context, "Next month", _today.AddDays(30));
+
+        var page = context.Render<UpcomingPage>();
+
+        await Assert.That(page.FindAll("h2").Select(heading => heading.FirstChild!.TextContent.Trim())).IsEquivalentTo(["Next 7 days", "Later"], CollectionOrdering.Matching);
+        await Assert.That(Titles(page)).IsEquivalentTo(["Tomorrow", "Next month"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Overdue_and_waiting_show_only_their_tasks()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Overdue", _today.AddDays(-1));
+        await AddAsync(context, "Waiting on a reply", null, WorkTaskStatus.Waiting);
+        await AddAsync(context, "Due today", _today);
+
+        await Assert.That(Titles(context.Render<OverduePage>())).IsEquivalentTo(["Overdue"]);
+        await Assert.That(Titles(context.Render<WaitingPage>())).IsEquivalentTo(["Waiting on a reply"]);
+    }
+
+    [Test]
+    public async Task All_tasks_groups_top_level_tasks_by_status()
+    {
+        using var context = new AppTestContext();
+        var parent = await AddAsync(context, "Paint the shed", null);
+        await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+        await AddAsync(context, "Filed", null, WorkTaskStatus.Done);
+
+        var page = context.Render<AllTasksPage>();
+
+        await Assert.That(page.FindAll("h2").Select(heading => heading.FirstChild!.TextContent.Trim())).IsEquivalentTo(["To do", "Done"], CollectionOrdering.Matching);
+        await Assert.That(Titles(page)).IsEquivalentTo(["Paint the shed", "Filed"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Completing_from_the_list_removes_the_task_with_an_undo_toast_that_brings_it_back()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Call the bank", _today);
+        var layout = RenderInLayout<TodayPage>(context);
+
+        layout.Find("input[aria-label='Done: Call the bank']").Change(true);
+
+        await Assert.That(Titles(layout)).IsEmpty();
+        await Assert.That(layout.Find(".toast").TextContent).Contains("Completed: “Call the bank”");
+
+        layout.Find(".toast-action").Click();
+
+        await Assert.That(Titles(layout)).IsEquivalentTo(["Call the bank"]);
+    }
+
+    [Test]
+    public async Task Rescheduling_to_tomorrow_moves_it_out_of_today_and_undo_moves_it_back()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Call the bank", _today);
+        var layout = RenderInLayout<TodayPage>(context);
+
+        layout.Find("button[aria-label='Reschedule Call the bank']").Click();
+        layout.FindAll(".task-panel button").Single(button => button.TextContent == "Tomorrow").Click();
+
+        await Assert.That(Titles(layout)).IsEmpty();
+        await Assert.That((await context.Tasks.ListAsync()).Single().DueDate).IsEqualTo(_today.AddDays(1));
+        await Assert.That(layout.Find(".toast").TextContent).Contains("Due Thu 2 Jul");
+
+        layout.Find(".toast-action").Click();
+
+        await Assert.That((await context.Tasks.ListAsync()).Single().DueDate).IsEqualTo(_today);
+        await Assert.That(Titles(layout)).IsEquivalentTo(["Call the bank"]);
+    }
+
+    [Test]
+    public async Task Rescheduling_to_a_picked_date_or_no_date()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Renew passport", _today);
+        var page = context.Render<AllTasksPage>();
+
+        page.Find("button[aria-label='Reschedule Renew passport']").Click();
+        page.Find("input[aria-label='New due date']").Change("2026-08-14");
+        page.Find(".task-panel form").Submit();
+        await Assert.That((await context.Tasks.ListAsync()).Single().DueDate).IsEqualTo(new DateOnly(2026, 8, 14));
+
+        page.Find("button[aria-label='Reschedule Renew passport']").Click();
+        page.FindAll(".task-panel button").Single(button => button.TextContent == "No date").Click();
+        await Assert.That((await context.Tasks.ListAsync()).Single().DueDate).IsNull();
+    }
+
+    [Test]
+    public async Task Next_week_is_the_coming_monday()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Plan the week", _today);
+        var page = context.Render<TodayPage>();
+
+        page.Find("button[aria-label='Reschedule Plan the week']").Click();
+        page.FindAll(".task-panel button").Single(button => button.TextContent == "Next week").Click();
+
+        await Assert.That((await context.Tasks.ListAsync()).Single().DueDate).IsEqualTo(new DateOnly(2026, 7, 6));
+    }
+
+    [Test]
+    public async Task Snoozing_an_overdue_task_for_a_day_makes_it_due_tomorrow()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Water plants", _today.AddDays(-3));
+        var page = context.Render<OverduePage>();
+
+        page.Find("button[aria-label='Snooze Water plants']").Click();
+        page.FindAll(".task-panel button").Single(button => button.TextContent == "1 day").Click();
+
+        await Assert.That(Titles(page)).IsEmpty();
+        await Assert.That((await context.Tasks.ListAsync()).Single().DueDate).IsEqualTo(_today.AddDays(1));
+    }
+
+    [Test]
+    public async Task Completing_a_parent_with_open_subtasks_from_the_list_asks_first()
+    {
+        using var context = new AppTestContext();
+        var parent = await AddAsync(context, "Paint the shed", _today);
+        await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+        var page = context.Render<TodayPage>();
+
+        page.Find("input[aria-label='Done: Paint the shed']").Change(true);
+
+        await Assert.That(page.Find(".task-panel span").TextContent).IsEqualTo("1 open subtask. Complete it too?");
+        await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
+
+        page.FindAll(".task-panel button").Single(button => button.TextContent == "Complete all").Click();
+
+        await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.Done);
+        await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.Done);
+    }
+
+    [Test]
+    public async Task Views_move_on_to_the_next_day_at_local_midnight()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Due tomorrow", _today.AddDays(1));
+        var page = context.Render<TodayPage>();
+        await Assert.That(Titles(page)).IsEmpty();
+
+        // Midnight in London is 23:00 UTC in July.
+        context.Time.SetUtcNow(new DateTimeOffset(2026, 7, 1, 23, 0, 0, TimeSpan.Zero));
+
+        page.WaitForState(() => Titles(page).Count == 1);
+        await Assert.That(Titles(page)).IsEquivalentTo(["Due tomorrow"]);
+    }
+
+    [Test]
+    public async Task Long_lists_render_only_part_of_the_list()
+    {
+        using var context = new AppTestContext();
+        for (var i = 0; i < 300; i++)
+        {
+            await AddAsync(context, $"Task {i}", _today);
+        }
+
+        var page = context.Render<TodayPage>();
+
+        await Assert.That(page.FindAll(".task-row").Count).IsLessThan(300);
+    }
+
+    [Test]
+    public async Task Every_quick_action_is_a_named_button_or_field_reachable_by_keyboard()
+    {
+        using var context = new AppTestContext();
+        await AddAsync(context, "Call the bank", _today);
+        var page = context.Render<TodayPage>();
+        page.Find("button[aria-label='Reschedule Call the bank']").Click();
+
+        var controls = page.FindAll(".task-row input, .task-row button");
+        await Assert.That(controls.Count).IsGreaterThan(6);
+        foreach (var control in controls)
+        {
+            var name = control.GetAttribute("aria-label") ?? control.TextContent;
+            await Assert.That(name.Trim()).IsNotEmpty();
+            await Assert.That(control.GetAttribute("tabindex")).IsNull();
+        }
+    }
+
+    private static IRenderedComponent<MainLayout> RenderInLayout<TPage>(AppTestContext context) where TPage : Microsoft.AspNetCore.Components.IComponent =>
+        context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<TPage>()));
+
+    private static List<string> Titles<T>(IRenderedComponent<T> component) where T : Microsoft.AspNetCore.Components.IComponent =>
+        component.FindAll(".task-row .task-line > a").Select(link => link.TextContent).ToList();
+
+    private static Task<WorkTask> AddAsync(AppTestContext context, string title, DateOnly? due, WorkTaskStatus status = WorkTaskStatus.ToDo) =>
+        context.Tasks.CreateAsync(new TaskDetails(title, "", status, Priority.None, due, null, null));
+}

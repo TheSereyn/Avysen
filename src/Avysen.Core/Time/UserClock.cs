@@ -24,6 +24,12 @@ public sealed class UserClock(TimeProvider timeProvider)
     /// <summary>Today's date in the user's zone.</summary>
     public DateOnly Today => DateOnly.FromDateTime(Now.DateTime);
 
+    /// <summary>
+    /// The instant the next day starts in the user's zone. Where the clocks skip midnight, that is
+    /// the first moment of the new day, such as 01:00.
+    /// </summary>
+    public DateTimeOffset NextMidnight => TimeZoneRules.ToInstant(Today.AddDays(1), TimeOnly.MinValue, Zone);
+
     /// <summary>The ISO week containing today, Monday to Sunday, in the user's zone.</summary>
     public DateRange ThisWeek => IsoWeekOf(Today);
 

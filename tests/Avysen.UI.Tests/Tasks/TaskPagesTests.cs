@@ -74,14 +74,14 @@ public class TaskPagesTests
         page.Find("input").Change("Buy milk");
         page.Find("form").Submit();
 
-        var rows = page.FindAll(".task-list li");
+        var rows = page.FindAll(".task-row");
         await Assert.That(rows.Count).IsEqualTo(2);
-        await Assert.That(rows[0].TextContent).Contains("Mow the lawn");
-        await Assert.That(rows[0].TextContent).Contains("Waiting");
-        await Assert.That(rows[0].TextContent).Contains("High priority");
-        await Assert.That(rows[0].TextContent).Contains("Due Fri 3 Jul 13:00");
-        await Assert.That(rows[0].TextContent).Contains("Home");
-        await Assert.That(rows[1].TextContent).Contains("Buy milk");
+        var mow = rows.Single(row => row.TextContent.Contains("Mow the lawn"));
+        await Assert.That(mow.TextContent).Contains("Waiting");
+        await Assert.That(mow.TextContent).Contains("High priority");
+        await Assert.That(mow.TextContent).Contains("Due Fri 3 Jul 13:00");
+        await Assert.That(mow.TextContent).Contains("Home");
+        await Assert.That(rows.Count(row => row.TextContent.Contains("Buy milk"))).IsEqualTo(1);
     }
 
     [Test]

@@ -1,0 +1,84 @@
+@implements IDisposable
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject DayChanges Days
+@inject AreaTreeState AreaTree
+
+@* A task view built on the task filter. It reloads when tasks change and when a new day starts. *@
+<PageTitle>@Title · Avysen</PageTitle>
+
+<h1 tabindex="-1">@Title</h1>
+
+@if (QuickAdd)
+{
+    <QuickAddTask />
+}
+
+@if (!_loaded)
+{
+    <p class="empty">Loading…</p>
+}
+else if (_groups.Count == 0)
+{
+    <p class="empty">@EmptyText</p>
+}
+else
+{
+    @foreach (var group in _groups)
+    {
+        <section class="task-group" aria-label="@(group.Name == "" ? Title : group.Name)">
+            @if (group.Name != "")
+            {
+                <h2>@group.Name <span class="count">@group.Tasks.Count</span></h2>
+            }
+            <TaskList Tasks="group.Tasks" />
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<TaskGroup> _groups = [];
+    private bool _loaded;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public TaskFilter Filter { get; set; } = new();
+
+    [Parameter]
+    public string EmptyText { get; set; } = "Nothing here.";
+
+    [Parameter]
+    public bool QuickAdd { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Changes.Changed += ReloadAsync;
+        Days.DayStarted += ReloadAsync;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await AreaTree.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _groups = await Tasks.FindGroupedAsync(Filter);
+        _loaded = true;
+    }
+
+    private Task ReloadAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Changes.Changed -= ReloadAsync;
+        Days.DayStarted -= ReloadAsync;
+    }
+}

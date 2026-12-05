@@ -175,6 +175,66 @@ public sealed class TaskService(ITaskStore store, IAreaStore areas, UserClock cl
         return subtasks;
     }
 
+    /// <summary>Completes a task in one action, returning how to undo it.</summary>
+    /// <exception cref="OpenSubtasksException">It has open subtasks and completing them wasn't confirmed; nothing was saved.</exception>
+    public async Task<TaskUndo> CompleteAsync(WorkTask task, bool completeOpenSubtasks = false, CancellationToken cancellationToken = default)
+    {
+        var subtasks = task.IsSubtask || !completeOpenSubtasks ? [] : await store.ListSubtasksAsync(task.Id, cancellationToken: cancellationToken);
+        var undo = TaskUndo.Of(subtasks.Where(subtask => subtask.IsOpen).Prepend(task));
+        await SetStatusAsync(task, WorkTaskStatus.Done, completeOpenSubtasks, cancellationToken);
+        return undo;
+    }
+
+    /// <summary>Moves a task to another due date, or no date, keeping its time of day; returns how to undo it.</summary>
+    public async Task<TaskUndo> RescheduleAsync(WorkTask task, DateOnly? dueDate, CancellationToken cancellationToken = default)
+    {
+        var undo = TaskUndo.Of([task]);
+        var details = DetailsOf(task);
+        await SaveAsync(task, details with { DueDate = dueDate, DueTime = dueDate is null ? null : details.DueTime }, cancellationToken: cancellationToken);
+        return undo;
+    }
+
+    /// <summary>
+    /// Puts a task off by some days, counted from its due date or from today if that is later, so an
+    /// overdue task snoozed for a day is due tomorrow. Returns how to undo it.
+    /// </summary>
+    public Task<TaskUndo> SnoozeAsync(WorkTask task, int days, CancellationToken cancellationToken = default)
+    {
+        var from = task.DueDate is { } due && due > clock.Today ? due : clock.Today;
+        return RescheduleAsync(task, from.AddDays(days), cancellationToken);
+    }
+
+    /// <summary>
+    /// Puts back the status and due date the tasks had before a quick action, in one save that is
+    /// logged like any other. Tasks deleted since are left alone.
+    /// </summary>
+    public async Task UndoAsync(TaskUndo undo, CancellationToken cancellationToken = default)
+    {
+        var tasks = new List<(WorkTask Task, TaskUndo.Previous Previous)>();
+        foreach (var previous in undo.Tasks)
+        {
+            if (await store.FindAsync(previous.Id, cancellationToken) is { } current)
+            {
+                tasks.Add((current, previous));
+            }
+        }
+
+        if (tasks.Count == 0)
+        {
+            return;
+        }
+
+        var changes = new Changes(tasks[0].Task, tasks.Skip(1).Select(entry => entry.Task).ToList());
+        foreach (var (task, previous) in tasks)
+        {
+            SetStatus(task, previous.Status);
+            task.DueDate = previous.DueDate;
+            task.DueAt = previous.DueAt;
+        }
+
+        await changes.SaveAsync(store, cancellationToken);
+    }
+
     /// <summary>Text for a due value in the activity log: an ISO date, then the UTC instant if there is a time.</summary>
     public static string? EncodeDue(DateOnly? date, DateTimeOffset? at) => date switch
     {

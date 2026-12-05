@@ -232,18 +232,8 @@ button.primary:hover {
 }
 
 .task-list li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
     padding: 0.5rem 0;
     border-bottom: 1px solid var(--border);
-}
-
-.task-list li.closed a {
-    color: var(--text-muted);
-    text-decoration: line-through;
 }
 
 .task-meta {
@@ -295,4 +285,53 @@ input[type="checkbox"] {
     height: 1.125rem;
     margin: 0;
     accent-color: var(--accent);
+}
+
+.task-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.task-line > a {
+    flex: 1 1 12rem;
+}
+
+.task-row.closed .task-line > a {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.task-actions {
+    display: flex;
+    gap: 0.375rem;
+}
+
+.task-actions button,
+.task-panel button {
+    padding: 0.125rem 0.625rem;
+    font-size: 0.875rem;
+}
+
+.task-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0.5rem 0 0.25rem 1.75rem;
+}
+
+.task-panel .inline-form {
+    margin: 0;
+}
+
+.overdue {
+    color: var(--danger);
+}
+
+.task-group h2 .count {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-size: 0.875rem;
 }
