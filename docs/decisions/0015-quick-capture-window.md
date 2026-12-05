@@ -1,6 +1,6 @@
 # 0015: The quick capture window and its shortcut
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 - Issue: #27
 
