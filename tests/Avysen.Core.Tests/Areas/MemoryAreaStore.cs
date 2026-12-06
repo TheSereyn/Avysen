@@ -48,6 +48,7 @@ internal sealed class MemoryAreaStore : IAreaStore
         Id = area.Id,
         Name = area.Name,
         ParentId = area.ParentId,
+        Colour = area.Colour,
         Revision = area.Revision,
         IsArchived = area.IsArchived,
         DeletedAt = area.DeletedAt,

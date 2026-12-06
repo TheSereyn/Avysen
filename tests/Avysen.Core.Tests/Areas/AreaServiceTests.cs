@@ -209,4 +209,78 @@ public class AreaServiceTests
         await Assert.That(() => _areas.UndoAsync(undo)).Throws<RecordConflictException>();
         await Assert.That(_store.All.All(area => area.IsArchived)).IsTrue();
     }
+
+    [Test]
+    public async Task New_areas_get_each_colour_in_turn_then_start_again()
+    {
+        var home = await _areas.CreateAsync("Home");
+        List<AreaColour> colours = [home.Colour];
+        for (var i = 2; i <= 9; i++)
+        {
+            // Sub-areas take their turn like any other.
+            colours.Add((await _areas.CreateAsync($"Area {i}", i % 2 == 0 ? home.Id : null)).Colour);
+        }
+
+        await Assert.That(colours).IsEquivalentTo([.. Enum.GetValues<AreaColour>(), AreaColour.Red], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_new_area_gets_the_colour_the_fewest_live_areas_have()
+    {
+        var red = await _areas.CreateAsync("Home");
+        var amber = await _areas.CreateAsync("Work");
+        var green = await _areas.CreateAsync("Health");
+        await _areas.ArchiveAsync(green);
+        await _areas.DeleteAsync(amber);
+        await Assert.That((await _areas.CreateAsync("Garden")).Colour).IsEqualTo(AreaColour.Amber);
+
+        await _areas.SetColourAsync(red, AreaColour.Green);
+        await Assert.That((await _areas.CreateAsync("Music")).Colour).IsEqualTo(AreaColour.Red);
+    }
+
+    [Test]
+    public async Task Changing_the_colour_saves_it()
+    {
+        var area = await _areas.CreateAsync("Home");
+
+        await _areas.SetColourAsync(area, AreaColour.Purple);
+
+        await Assert.That((await _areas.GetTreeAsync()).Single().Area.Colour).IsEqualTo(AreaColour.Purple);
+    }
+
+    [Test]
+    public async Task A_conflicting_colour_is_refused_and_goes_back()
+    {
+        var area = await _areas.CreateAsync("Home");
+        _store.ChangeElsewhere(area.Id);
+
+        await Assert.That(() => _areas.SetColourAsync(area, AreaColour.Purple)).Throws<RecordConflictException>();
+        await Assert.That(area.Colour).IsEqualTo(AreaColour.Red);
+        await Assert.That(_store.All.Single().Colour).IsEqualTo(AreaColour.Red);
+    }
+
+    [Test]
+    public async Task Undoing_an_archive_keeps_the_colour()
+    {
+        var area = await _areas.CreateAsync("Home");
+        await _areas.SetColourAsync(area, AreaColour.Purple);
+
+        await _areas.UndoAsync(await _areas.ArchiveAsync(area));
+
+        await Assert.That((await _areas.GetTreeAsync()).Single().Area.Colour).IsEqualTo(AreaColour.Purple);
+    }
+
+    [Test]
+    [Arguments(AreaColour.Red, 0)]
+    [Arguments(AreaColour.Amber, 1)]
+    [Arguments(AreaColour.Green, 2)]
+    [Arguments(AreaColour.Teal, 3)]
+    [Arguments(AreaColour.Blue, 4)]
+    [Arguments(AreaColour.Purple, 5)]
+    [Arguments(AreaColour.Pink, 6)]
+    [Arguments(AreaColour.Grey, 7)]
+    public async Task Colours_are_stored_as_numbers_that_never_change(AreaColour colour, int number)
+    {
+        await Assert.That((int)colour).IsEqualTo(number);
+    }
 }

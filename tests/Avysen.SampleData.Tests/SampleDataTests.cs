@@ -27,6 +27,7 @@ public class SampleDataTests
         await Assert.That(await context.Tasks.IgnoreQueryFilters().CountAsync()).IsEqualTo(300);
         await Assert.That(await context.Areas.CountAsync()).IsEqualTo(14);
         await Assert.That(await context.Areas.CountAsync(area => area.ParentId != null)).IsEqualTo(8);
+        await Assert.That(await context.Areas.Select(area => area.Colour).Distinct().CountAsync()).IsEqualTo(8);
     }
 
     [Test]

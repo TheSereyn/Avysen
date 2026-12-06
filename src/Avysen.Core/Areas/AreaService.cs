@@ -3,7 +3,7 @@ using Avysen.Core.Records;
 
 namespace Avysen.Core.Areas;
 
-/// <summary>Creates, renames, nests, moves, archives and deletes Areas.</summary>
+/// <summary>Creates, renames, colours, nests, moves, archives and deletes Areas.</summary>
 public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
 {
     /// <summary>Sorts names as people expect: case-insensitive, and "Area 2" before "Area 10".</summary>
@@ -26,7 +26,7 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
             throw new RuleException("The parent area no longer exists.");
         }
 
-        var created = new Area { Name = ValidName(name), ParentId = parentId };
+        var created = new Area { Name = ValidName(name), ParentId = parentId, Colour = NextColour(areas) };
         await store.AddAsync(created, cancellationToken);
         return created;
     }
@@ -37,6 +37,13 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
         var previous = area.Name;
         area.Name = validName;
         await SaveOrRevertAsync([area], () => area.Name = previous, cancellationToken);
+    }
+
+    public async Task SetColourAsync(Area area, AreaColour colour, CancellationToken cancellationToken = default)
+    {
+        var previous = area.Colour;
+        area.Colour = colour;
+        await SaveOrRevertAsync([area], () => area.Colour = previous, cancellationToken);
     }
 
     /// <summary>Moves an area, with its sub-areas, under another area or to the top level.</summary>
@@ -178,6 +185,10 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
 
         return Level(null, 0);
     }
+
+    /// <summary>The colour the fewest live areas have; the first of them in order, if several.</summary>
+    private static AreaColour NextColour(IReadOnlyCollection<Area> areas) =>
+        Enum.GetValues<AreaColour>().MinBy(colour => areas.Count(area => area.Colour == colour));
 
     private static string ValidName(string name)
     {

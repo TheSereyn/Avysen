@@ -11,4 +11,6 @@ public sealed class Area : Record
 
     /// <summary>The area this one sits under, or null for a top-level area.</summary>
     public Guid? ParentId { get; set; }
+
+    public AreaColour Colour { get; set; }
 }
