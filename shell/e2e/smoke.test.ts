@@ -57,7 +57,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     assert.equal(await app.evaluate(({ app: electronApp }) => electronApp.isPackaged), installedApp !== undefined);
 
     const page = await appPage(app);
-    await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    await page.locator('h1', { hasText: 'Today' }).waitFor({ timeout: 60_000 });
     const window = await app.browserWindow(page);
     await until(() => window.evaluate((w) => w.isVisible()), 'the app window to show');
     await until(async () => app.windows().every((w) => !w.url().endsWith('splash.html')), 'the splash to close');
@@ -73,12 +73,17 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
       assert.ok(served.includes(text), `the ${licence} licence is missing`);
     }
 
+    // New task in the sidebar opens the same dialog as Ctrl+N, and has focus again once it closes.
+    await page.getByRole('button', { name: 'New task' }).click();
+    await page.getByRole('dialog', { name: 'New task' }).getByLabel('Title').press('Escape');
+    await until(() => page.getByRole('button', { name: 'New task' }).evaluate((button) => button === document.activeElement), 'New task to have focus again');
+
     // Areas: create one, give it a sub-area, and both show in the sidebar as a tree.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Areas', exact: true }).click();
     await page.getByLabel('New area').fill('Home');
     await page.getByRole('button', { name: 'Create' }).click();
     const sidebar = page.getByRole('navigation', { name: 'Main' });
-    await sidebar.getByRole('link', { name: 'Home' }).nth(1).click();
+    await sidebar.getByRole('link', { name: 'Home' }).click();
     await page.locator('h1', { hasText: 'Home' }).waitFor();
     await page.getByLabel('New sub-area').fill('Garden');
     await page.getByRole('button', { name: 'Create' }).click();
@@ -210,8 +215,8 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.locator('#second-folder', { hasText: 'No second folder' }).waitFor();
     rmSync(secondFolder, { recursive: true, force: true });
 
-    await sidebar.getByRole('link', { name: 'Home' }).first().click();
-    await page.locator('h1', { hasText: 'Avysen' }).waitFor();
+    await sidebar.getByRole('link', { name: 'Today' }).click();
+    await page.locator('h1', { hasText: 'Today' }).waitFor();
 
     // Close to the tray: the window hides, the app and host keep running, and the notice is recorded.
     await window.evaluate((w) => w.close());
@@ -219,7 +224,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     assert.equal(electronProcess.exitCode, null, 'Avysen quit when its window was closed');
     assert.deepEqual(readJson(path.join(dataDirectory, 'shell', 'state.json')), { trayNoticeShown: true });
     await page.reload();
-    await page.locator('h1', { hasText: 'Avysen' }).waitFor();
+    await page.locator('h1', { hasText: 'Today' }).waitFor();
 
     // A second launch hands over to the running copy, which shows its window again.
     const second = spawn(appExecutable, appArgs, { cwd: shellFolder, env, stdio: 'ignore' });
@@ -282,7 +287,7 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
   const electronProcess = app.process();
   try {
     const page = await appPage(app);
-    await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    await page.locator('h1', { hasText: 'Today' }).waitFor({ timeout: 60_000 });
     await untilInteractive(page);
     const sidebar = page.getByRole('navigation', { name: 'Main' });
 
@@ -306,7 +311,7 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
     await until(async () => page.isClosed(), 'the old app window to close');
     const restored = await appPage(app);
     try {
-      await restored.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+      await restored.locator('h1', { hasText: 'Today' }).waitFor({ timeout: 60_000 });
       await untilInteractive(restored);
       const restoredSidebar = restored.getByRole('navigation', { name: 'Main' });
 
@@ -342,7 +347,7 @@ test('reaches every task in a long list, without it jumping', { timeout: 300_000
   const electronProcess = app.process();
   try {
     const page = await appPage(app);
-    await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    await page.locator('h1', { hasText: 'Today' }).waitFor({ timeout: 60_000 });
     await untilInteractive(page);
     const window = await app.browserWindow(page);
     // The smallest window, where rows are most likely to differ.

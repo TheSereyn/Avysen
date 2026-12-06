@@ -7,6 +7,7 @@ using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.UI.Areas;
 using Avysen.UI.Captures;
+using Avysen.UI.Settings;
 using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
 using Avysen.UI.Tests.Backups;
@@ -41,6 +42,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<SettingsService>();
         Services.AddSingleton<CaptureShortcutService>();
         Services.AddSingleton<InboxChanges>();
+        Services.AddSingleton(new AppInfo("1.2.3", ".NET 10.0.0"));
         BackupStore = new MemoryBackupStore(Time);
         Services.AddSingleton<IBackupStore>(BackupStore);
         Services.AddSingleton<BackupService>();

@@ -1,0 +1,41 @@
+@* The app's name, New task and the main navigation. In a narrow window it becomes a rail of icons. *@
+<div class="sidebar">
+    <div class="brand"><span class="brand-ring" aria-hidden="true"></span><span class="app-name">Avysen</span></div>
+
+    <Button class="new-task" Variant="ButtonVariant.Primary" Icon="IconName.Plus" aria-keyshortcuts="@KeyboardShortcuts.NewTask.AriaKeys"
+            @onclick="OnNewTask" @ref="_newTask"><span class="sidebar-label">New task</span></Button>
+
+    <nav aria-label="Main">
+        <ul>
+            <li><SidebarLink Href="inbox" Icon="IconName.Inbox" Label="Inbox" /></li>
+            <li><SidebarLink Href="today" Icon="IconName.Sun" Label="Today" /></li>
+            <li><SidebarLink Href="upcoming" Icon="IconName.CalendarRange" Label="Upcoming" /></li>
+            <li><SidebarLink Href="overdue" Icon="IconName.TriangleAlert" Label="Overdue" /></li>
+            <li><SidebarLink Href="waiting" Icon="IconName.Hourglass" Label="Waiting" /></li>
+            <li><SidebarLink Href="tasks" Icon="IconName.ListChecks" Label="All tasks" /></li>
+            <SidebarAreas />
+        </ul>
+        <ul class="foot">
+            <li>
+                <button type="button" class="sidebar-item shortcuts-button" aria-keyshortcuts="@KeyboardShortcuts.ShowShortcuts.AriaKeys"
+                        @onclick="OnShowShortcuts" @ref="_shortcuts"><Icon Name="IconName.Keyboard" /><span class="sidebar-label">Keyboard shortcuts</span></button>
+            </li>
+            <li><SidebarLink Href="settings" Icon="IconName.Settings" Label="Settings" /></li>
+        </ul>
+    </nav>
+</div>
+
+@code {
+    private Button _newTask = default!;
+    private ElementReference _shortcuts;
+
+    [Parameter, EditorRequired]
+    public EventCallback OnNewTask { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnShowShortcuts { get; set; }
+
+    public ValueTask FocusNewTaskAsync() => _newTask.FocusAsync();
+
+    public ValueTask FocusShortcutsAsync() => _shortcuts.FocusAsync();
+}

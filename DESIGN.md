@@ -91,7 +91,7 @@ Sentence case everywhere; no all-capitals labels. Figures that line up, such as 
    232 px       148 px      36 px gap, then at most 760 px
 ```
 
-- The sidebar is 232 px wide; below 900 px it becomes a 58 px rail of icons.
+- The sidebar is 232 px wide; below 900 px it becomes a 58 px rail of icons, whose labels show beside them on hover and focus. The area tree gives way to one Areas link.
 - The margin is 148 px wide, its text aligned right, ending 24 px from the line; below 1000 px it is 100 px. With text so large that even that doesn't fit, what's in the margin moves above the content it belongs to. These widths are in ems in code, so larger text counts as a narrower window.
 - The line is 2 px wide in `--line`, and runs the full height of the page, including beyond the window when it scrolls. Rings are 22 px with a 2.5 px border, centred on the line, filled with `--ground` so the line doesn't show through.
 - Content starts 36 px after the line and is at most 760 px wide. Views that need width, such as a board or a calendar, can use all of it with a 72 px margin.

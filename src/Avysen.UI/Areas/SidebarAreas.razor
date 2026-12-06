@@ -2,7 +2,7 @@
 @inject AreaTreeState AreaTree
 
 <li class="sidebar-section">
-    <NavLink href="areas" Match="NavLinkMatch.All">Areas</NavLink>
+    <SidebarLink Href="areas" Icon="IconName.Folder" Label="Areas" />
     @if (AreaTree.Tree.Count > 0)
     {
         @Branch(AreaTree.Tree)
@@ -15,7 +15,7 @@
             @foreach (var node in nodes)
             {
                 <li @key="node.Area.Id">
-                    <NavLink href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All">@node.Area.Name</NavLink>
+                    <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All">@node.Area.Name</NavLink>
                     @if (node.Children.Count > 0)
                     {
                         @Branch(node.Children)

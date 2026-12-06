@@ -30,7 +30,7 @@ public class DataProtectionTests
 
                 // The page prerenders an interactive component, whose state the host protects with data protection.
                 using var client = await host.SignInAsync(port);
-                using var response = await client.GetAsync("/");
+                using var response = await client.GetAsync("/today");
                 await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
                 await Assert.That(await response.Content.ReadAsStringAsync()).Contains("<!--Blazor:");
 

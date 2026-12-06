@@ -6,17 +6,29 @@ namespace Avysen.Host.Tests;
 public partial class BlazorPageTests
 {
     [Test]
-    public async Task Serves_the_start_page_for_interactive_server_rendering()
+    public async Task Serves_pages_for_interactive_server_rendering()
     {
         await using var host = await RunningHost.StartAsync();
 
         var client = await host.SignInAsync();
-        var html = await client.GetStringAsync("/");
+        var html = await client.GetStringAsync("/today");
 
-        await Assert.That(html).Contains("<title>Avysen</title>");
+        await Assert.That(html).Contains("<title>Today · Avysen</title>");
         await Assert.That(html).Matches(HeadingPattern());
         await Assert.That(html).Contains("""<!--Blazor:{"type":"server""");
         await Assert.That(html).Contains("""id="components-reconnect-modal""");
+    }
+
+    [Test]
+    public async Task Opens_on_Today()
+    {
+        await using var host = await RunningHost.StartAsync();
+        var client = await host.SignInAsync();
+
+        using var response = await client.GetAsync("/");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert.That(new Uri(client.BaseAddress!, response.Headers.Location!).AbsolutePath).IsEqualTo("/today");
     }
 
     [Test]
@@ -24,7 +36,7 @@ public partial class BlazorPageTests
     {
         await using var host = await RunningHost.StartAsync();
         var client = await host.SignInAsync();
-        var html = await client.GetStringAsync("/");
+        var html = await client.GetStringAsync("/today");
 
         var assets = AssetPattern().Matches(html).Select(match => match.Groups["url"].Value).ToList();
 
@@ -61,7 +73,7 @@ public partial class BlazorPageTests
         await Assert.That(html).Contains("Not found");
     }
 
-    [GeneratedRegex("""<h1[^>]*>Avysen</h1>""")]
+    [GeneratedRegex("""<h1[^>]*>Today</h1>""")]
     private static partial Regex HeadingPattern();
 
     [GeneratedRegex(@"(?:src|href)=""(?<url>(?:_framework|_content)/[^""]+)""")]

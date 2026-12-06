@@ -21,7 +21,7 @@ using Avysen.Host.Storage;
 using Avysen.UI;
 using Avysen.UI.Areas;
 using Avysen.UI.Captures;
-using Avysen.UI.Home;
+using Avysen.UI.Settings;
 using Avysen.UI.Tasks;
 using Avysen.UI.Toasts;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;

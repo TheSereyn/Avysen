@@ -1,9 +1,18 @@
 .sidebar-section {
-    margin-top: 1rem;
+  margin-top: var(--space-16);
 }
 
-.area-tree {
-    margin: 0;
-    padding-left: 0.75rem;
-    list-style: none;
+.sidebar-section .area-tree ::deep .sidebar-item {
+  /* In line with the label of Areas, after its icon. */
+  padding-left: calc(2 * var(--space-12) + 1.15em);
+}
+
+.sidebar-section .area-tree .area-tree {
+  padding-left: var(--space-16);
+}
+
+@media (max-width: 56.1875em) {
+  .sidebar-section {
+    margin-top: var(--space-4);
+  }
 }

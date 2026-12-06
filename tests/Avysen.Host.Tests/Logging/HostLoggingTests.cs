@@ -30,7 +30,7 @@ public class HostLoggingTests
         {
             secret = host.LaunchSecret;
             using var client = await host.SignInAsync();
-            using var page = await client.GetAsync("/");
+            using var page = await client.GetAsync("/today");
             await host.StopAsync();
             logs = ReadLogs(host.DataDirectory);
         }

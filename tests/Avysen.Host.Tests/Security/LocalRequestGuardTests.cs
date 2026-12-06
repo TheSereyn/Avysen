@@ -51,7 +51,7 @@ public partial class LocalRequestGuardTests
         await Assert.That(cookie).Contains("samesite=strict", StringComparison.OrdinalIgnoreCase);
         await Assert.That(cookie).Contains("path=/", StringComparison.OrdinalIgnoreCase);
 
-        using var page = await client.GetAsync("/");
+        using var page = await client.GetAsync("/today");
         await Assert.That(page.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
@@ -158,7 +158,7 @@ public partial class LocalRequestGuardTests
         await using var host = await RunningHost.StartAsync();
         var client = await host.SignInAsync();
 
-        using var response = await client.GetAsync("/");
+        using var response = await client.GetAsync("/today");
         var policy = response.Headers.GetValues("Content-Security-Policy").Single();
 
         await Assert.That(policy).Contains("default-src 'none'");
@@ -176,7 +176,7 @@ public partial class LocalRequestGuardTests
         await using var host = await RunningHost.StartAsync();
         var client = await host.SignInAsync();
 
-        var html = await client.GetStringAsync("/");
+        var html = await client.GetStringAsync("/today");
 
         await Assert.That(ScriptTag().Matches(html).Count).IsGreaterThan(0);
         await Assert.That(ScriptTag().Matches(html).Where(tag => !tag.Value.Contains(" src=", StringComparison.Ordinal))).IsEmpty();
@@ -205,7 +205,7 @@ public partial class LocalRequestGuardTests
 
 #if DEBUG
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
-        using var page = await client.GetAsync("/");
+        using var page = await client.GetAsync("/today");
         await Assert.That(page.StatusCode).IsEqualTo(HttpStatusCode.OK);
 #else
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
@@ -217,7 +217,7 @@ public partial class LocalRequestGuardTests
     {
         await using var host = await RunningHost.StartAsync("--environment", "Development");
         var client = await host.SignInAsync();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/today");
         request.Headers.Host = $"localhost:{host.Address.Port}";
 
         using var response = await client.SendAsync(request);

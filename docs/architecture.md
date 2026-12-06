@@ -227,7 +227,7 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 - `TaskFilter` lives in `Avysen.Core/Tasks`. `TaskService` resolves today and sub-areas into a `TaskQuery`, the task store translates that into one query, and grouping runs on the sorted results.
 - Manual order uses each task's position. A new task's position is its creation time in UTC ticks, so it goes last.
 
-**App frame:** the layout holds the header, the sidebar navigation, the toast area and the app-wide keyboard shortcuts. Its frame element is focusable, so keys pressed anywhere in the app reach one Blazor handler without a JavaScript helper. Every shortcut is listed in `KeyboardShortcuts`, which Ctrl+/ shows. Unfinished areas of the app have no navigation entry. Undoable actions show one toast at a time with an Undo button (`ToastService`, per circuit), dismissed after 8 seconds.
+**App frame:** the app opens on Today. The layout holds the sidebar, the toast area and the app-wide keyboard shortcuts. The sidebar holds New task, the main navigation and the area tree, and stays in place while the page scrolls; in a narrow window it becomes a rail of icons, through CSS alone. Its frame element is focusable, so keys pressed anywhere in the app reach one Blazor handler without a JavaScript helper. Every shortcut is listed in `KeyboardShortcuts`, which Ctrl+/ shows. Unfinished areas of the app have no navigation entry. Undoable actions show one toast at a time with an Undo button (`ToastService`, per circuit), dismissed after 8 seconds.
 
 **Built-in views:** Inbox, Today, Upcoming, Overdue, Waiting, All tasks; each project's list, board and outline; each area's overview; Archive; Trash.
 
