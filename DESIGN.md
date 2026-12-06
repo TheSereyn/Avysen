@@ -1,0 +1,146 @@
+# Avysen's design
+
+How Avysen looks, and why. Read it before changing anything the user sees. What the app does is in [docs/product.md](docs/product.md), and how it's built is in [docs/architecture.md](docs/architecture.md).
+
+To change the design, change this file and the code in the same pull request. Colours, sizes and spacing in code come from the tokens named here, never from values of their own.
+
+## Principles
+
+1. **Time is the structure.** The margin says when. Use it for a due date, a capture time, a date edited. On screens without time, such as Settings, it holds section headings.
+2. **An open ring is something still to do.** The ring comes from the app icon. It is used only for completing things, never as decoration.
+3. **Quiet everywhere else.** One accent colour. No gradients, no cards around list items, and shadows only on things that float.
+4. **Colour never carries meaning alone.** Overdue, priority, status and area are always also in words.
+5. **Keyboard first.** Focus is always visible, and whatever appears on hover also appears on focus.
+
+## Colour
+
+Tokens follow the system theme through `light-dark()`.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--ground` | `#ffffff` | `#111a17` | Page background |
+| `--sidebar` | `#e6f0eb` | `#0c1311` | Sidebar background |
+| `--surface` | `#ffffff` | `#18231f` | Fields and buttons |
+| `--raised` | `#ffffff` | `#1b2723` | Dialogs and other floating things |
+| `--text` | `#11271f` | `#e0ebe6` | Text |
+| `--muted` | `#52675e` | `#9bb0a7` | Supporting text, dates, placeholders |
+| `--line` | `#d3e0d9` | `#2b3a34` | The margin line and dividers; never the only edge of a control |
+| `--control` | `#73897f` | `#6b8479` | Borders of fields and buttons (3:1 or better) |
+| `--accent` | `#0b6b4f` | `#63c9a0` | Rings, links, primary buttons, focus |
+| `--accent-strong` | `#08523c` | `#8adcbb` | Primary button hover |
+| `--accent-soft` | `#dcefe6` | `#1d3a30` | Hover and selected backgrounds |
+| `--on-accent` | `#ffffff` | `#08211a` | Text on accent |
+| `--danger` | `#b3341b` | `#ff9c86` | Overdue, errors, destructive actions |
+| `--warn` | `#8a5a00` | `#eebf5c` | Waiting, warning icons |
+| `--warn-soft` | `#fff1cf` | `#3a2f14` | Message background |
+| `--toast` / `--on-toast` | `#20242a` / `#ffffff` | `#eceff2` / `#16191d` | Toasts |
+
+Area colours, used for the area marker only:
+
+| Name | Light | Dark |
+| --- | --- | --- |
+| Red | `#b0402b` | `#f0998a` |
+| Amber | `#8f5f00` | `#e3b458` |
+| Green | `#3a702f` | `#8fcb80` |
+| Teal | `#0b6b7c` | `#6cc5d6` |
+| Blue | `#2d5bb8` | `#8fb2f5` |
+| Purple | `#7347b0` | `#c3a3f0` |
+| Pink | `#a83a78` | `#f09ac6` |
+| Grey | `#5b646b` | `#aab4ba` |
+
+## Type
+
+Atkinson Hyperlegible Next for everything, falling back to the system font. Sizes are in rem, so they follow the user's font size.
+
+| Use | Size | Weight | Line height |
+| --- | --- | --- | --- |
+| Margin date numeral | 3.25rem | 700 | 0.82 |
+| Page title | 2.375rem, letter spacing -0.02em | 700 | 1.15 |
+| Task title as page heading | 1.875rem | 700 | 1.2 |
+| Section heading | 1.1875rem | 650 | 1.3 |
+| Task title in a list | 1.0625rem | 400 | 1.45 |
+| Body, controls | 1rem | 400; 550 for buttons | 1.45 |
+| Supporting text | 0.875rem | 400 | 1.45 |
+
+Sentence case everywhere; no all-capitals labels. Figures that line up, such as times, are tabular. Prose stays under about 70 characters a line.
+
+## Space and shape
+
+- Spacing steps: 4, 8, 12, 16, 24, 36 and 44 px (in rem).
+- Corner radius: 8 px for controls, 12 px for dialogs, messages and toasts. Rings are circles.
+- Controls are 38 px high, 30 px for small ones. Task rows are at least 56 px high. Every target is at least 24 × 24 px.
+- Icons are 1.15em, outline, 1.9 stroke, in the colour of their text. An icon without a visible label has an accessible name and a tooltip.
+
+## Layout
+
+```
+┌───────────┬──────────────┬──────────────────────────────┐
+│ ○ Avysen  │            6 │  Today                       │
+│ New task  │       Sunday │  5 due, 2 overdue            │
+│           │     December │                              │
+│ Inbox     │              │  + Add a task                │
+│ Today     │              │                              │
+│ Upcoming  │              │  Overdue 2                   │
+│ …         │        4 Dec ○  Book the boiler service     │
+│ Areas     │              │  ■ Home            ⚑ High    │
+│ ■ Home    │              │  Today 5                     │
+│   ■ Garden│        14:00 ○  Call about the ladder       │
+│           │              │  ■ Home                      │
+│ Settings  │              │                              │
+└───────────┴──────────────┴──────────────────────────────┘
+   232 px       148 px      36 px gap, then at most 760 px
+```
+
+- The sidebar is 232 px wide; below 900 px it becomes a 58 px rail of icons.
+- The margin is 148 px wide, its text aligned right, ending 24 px from the line; below 1000 px it is 100 px.
+- The line is 2 px wide in `--line`, and runs the full height of the page, including beyond the window when it scrolls. Rings are 22 px with a 2.5 px border, centred on the line, filled with `--ground` so the line doesn't show through.
+- Content starts 36 px after the line and is at most 760 px wide. Views that need width, such as a board or a calendar, can use all of it with a 72 px margin.
+
+## Components
+
+Shared components live in `src/Avysen.UI/Components`. A screen is put together from these, and adds styles only to place them. If nothing here fits, add a component or a variant and describe it here, rather than styling one screen.
+
+### Controls
+
+Every control has rest, hover, focus and disabled states. Focus is always the 2 px outline. Disabled controls are at half strength.
+
+| Component | Use it for | Variants | Don't |
+| --- | --- | --- | --- |
+| Button | Doing something | **Primary:** the one main action of a form, dialog or page. **Standard:** everything else. **Quiet:** minor actions beside others, such as Discard. **Danger:** deleting or replacing data. Each in normal and small, with an optional icon before its label | Use two primary buttons together, or a button to go to another page: that's a link |
+| IconButton | A repeated action in a row, where a label would be noise | One | Use it for a page's main action |
+| Field | A label above a control, with an optional hint, and an error that says how to fix it | With a hint, with an error | Use a placeholder as the only label |
+| Text input, text area, select, date, time, number | Entering a value | One style | Set widths in pixels: use a grid, or a maximum in rem |
+| QuickAdd | Adding something by its title alone | One: a plus, a field on a single line, and a button that shows while the field is in use | Use it when more than one value is needed |
+| CompletionRing | Completing a task or subtask | Normal (22 px) and small (18 px); open, done, and disabled for a cancelled task | Use it for settings or selection |
+| ShortcutKeys | Showing keys to press | One | |
+
+### Page
+
+| Component | Use it for | Notes |
+| --- | --- | --- |
+| Page | Every page | Draws the margin and the line. Wide, for a board or a calendar |
+| PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content |
+| Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |
+| MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch |
+| AreaMarker | Naming an area | A 9 px square with 3 px corners, always with the area's name |
+
+### Messages
+
+| Component | Use it for | Notes |
+| --- | --- | --- |
+| Message | Something the user must know or decide, in place | Warning or error. An error is announced at once |
+| EmptyState | A list with nothing in it | Says what will appear there |
+| Dialog | A short task that must be finished or dismissed first | Escape closes it. Not for confirmations: use Message where the question arises |
+| Toast | What just happened, with Undo | One at a time, for 8 seconds |
+
+## Motion
+
+Only in answer to an action, 150 ms or less, and none when the system asks for reduced motion.
+
+## Accessibility
+
+WCAG 2.2 AA in both themes: 4.5:1 for text, 3:1 for controls and focus, a 2 px focus outline with a 2 px offset, and usable in forced colours and at 200% text size.
+
+## Words
+
+Plain verbs and sentence case. A button says what it does, and the toast says the same thing afterwards. An error says what happened and what to do. An empty screen says what will appear there.
