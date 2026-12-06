@@ -49,7 +49,7 @@ Electron shell (TypeScript)                 .NET host (C#)
 - With the channel on, standard output carries only messages. Logging and anything else written to the console go to standard error.
 - The host ignores and logs messages of an unknown type and invalid lines, without logging their content. It stops when it receives `quit` or when the shell closes its standard input.
 - The message types are defined once on each side: `Avysen.Host/ControlChannel/ControlMessages.cs` in the host and `shell/src/controlChannel.ts` in the shell.
-- So far the host sends `ready`; `captureShortcut`, the quick capture shortcut as an Electron accelerator, after ready and whenever it changes ([0015](decisions/0015-quick-capture-window.md)); and `notify`, with a `title` and `body` the shell shows as a desktop notification ([0016](decisions/0016-backups-and-restore.md)). The shell sends `quit`, and `backUpNow` from the tray's Back up now.
+- So far the host sends `ready`; `captureShortcut`, the quick capture shortcut as an Electron accelerator, after ready and whenever it changes ([0015](decisions/0015-quick-capture-window.md)); `notify`, with a `title` and `body` the shell shows as a desktop notification; and `restart`, which makes the shell stop the host and start it again to finish a restore ([0016](decisions/0016-backups-and-restore.md)). The shell sends `quit`, and `backUpNow` from the tray's Back up now.
 
 **Start-up**
 
@@ -169,7 +169,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
 
-Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Backups go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Backups go in `backups/` inside the data directory, and a restore is staged in `restore/` until the host restarts. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
 ## Time
 
@@ -288,7 +288,13 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
   - `BackupStore` in Data writes, copies and lists archives, and `BackupArchive` reads and checks them.
   - `BackupScheduler` in the host waits for the next daily backup, looking again at least every 15 minutes and whenever the settings change. After a failure it notifies once and tries again hourly.
 
-**Restore:** check the manifest and checksums, restore into a staging folder, verify schema and references, take a backup of the current data, swap in and restart the host.
+**Restore** ([0016](decisions/0016-backups-and-restore.md)), from a backup in Settings' list or any archive chosen with the system's file chooser:
+
+1. **Check.** The archive's manifest and checksums are checked before anything changes, and an archive from a schema this version doesn't know is refused. Settings then shows what the backup holds and asks to confirm.
+2. **Back up.** The current data is backed up (`before-restore`).
+3. **Stage.** `RestoreStore` unpacks the database into `restore/` in the data directory and checks it again: checksums, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, the schema version, and the record count of every table against the manifest. A `ready` marker is written last.
+4. **Restart.** `RestoreService` asks the shell to restart the host through `AppRestart`, which the control channel connects. Without the shell, Settings says to restart Avysen.
+5. **Swap.** As the host starts, before the database is opened, `PendingRestore` deletes the old write-ahead log files, so SQLite can't apply them to the restored database, then moves the staged copy into place. Migrations then run as usual. A staging folder without its marker is removed and ignored.
 
 **Markdown export:** a page, a project (its pages plus a task list) or the whole workspace, to a folder of Markdown files with attachments alongside. Live embeds export as labelled static snapshots. Internal links become relative links. Export is not a backup.
 
@@ -305,7 +311,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder chooser; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder and backup file choosers; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts and styles only from the app.

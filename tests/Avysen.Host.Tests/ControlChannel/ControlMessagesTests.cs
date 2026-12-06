@@ -29,6 +29,12 @@ public class ControlMessagesTests
     }
 
     [Test]
+    public async Task Serializes_restart_with_only_its_type()
+    {
+        await Assert.That(ControlMessages.Serialize(new RestartMessage())).IsEqualTo("""{"type":"restart"}""");
+    }
+
+    [Test]
     public async Task Parses_back_up_now()
     {
         var result = ControlMessages.Parse("""{"type":"backUpNow"}""");

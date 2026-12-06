@@ -1,0 +1,269 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using Avysen.Core.Areas;
+using Avysen.Core.Backups;
+using Avysen.Core.Captures;
+using Avysen.Core.Tasks;
+using Avysen.Data.Areas;
+using Avysen.Data.Backups;
+using Avysen.Data.Captures;
+using Avysen.Data.Settings;
+using Avysen.Data.Tasks;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Avysen.Data.Tests.Backups;
+
+public class RestoreStoreTests
+{
+    [Test]
+    public async Task Restores_a_backup_into_a_clean_data_directory_with_every_record_and_file()
+    {
+        using var source = await BackupStoreTests.MigratedAsync();
+        await FillAsync(source);
+        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var manifest = await BackupArchive.VerifyAsync(backup.Path, CancellationToken.None);
+        // A clean install: the app has started once and made an empty database.
+        using var clean = await BackupStoreTests.MigratedAsync();
+
+        var details = await RestoreStore(clean).CheckAsync(backup.Path);
+        await RestoreStore(clean).StageAsync(backup.Path);
+        var applied = PendingRestore(clean).Apply();
+
+        await Assert.That(applied).IsTrue();
+        await Assert.That(details).IsEqualTo(new BackupDetails(backup.CreatedAt, BackupKind.Manual, TemporaryDatabase.AppVersion, manifest.Records.Values.Sum()));
+        await Assert.That(details.Records).IsGreaterThanOrEqualTo(8);
+        // The file swapped in is byte for byte the one the manifest describes.
+        var described = manifest.Files.Single(file => file.Path == BackupArchive.DatabaseEntry);
+        await Assert.That(Convert.ToHexStringLower(await HashAsync(clean.Location.DatabasePath))).IsEqualTo(described.Sha256);
+        await Assert.That(new FileInfo(clean.Location.DatabasePath).Length).IsEqualTo(described.Size);
+        await Assert.That(Directory.Exists(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName))).IsFalse();
+
+        // Every row of every table matches, read after the restored database has been migrated and opened as the app would.
+        await Assert.That(await clean.CreateMigrator().MigrateAsync()).IsNull();
+        await Assert.That(Dump(clean.Location.DatabasePath)).IsEquivalentTo(Dump(source.Location.DatabasePath));
+        await using var context = clean.CreateDbContext();
+        await Assert.That(await context.Tasks.Select(task => task.Title).OrderBy(title => title).ToListAsync())
+            .IsEquivalentTo(["Book the MOT", "Mow the lawn", "Trim the edges"]);
+    }
+
+    [Test]
+    public async Task Refuses_a_damaged_backup_before_changing_anything()
+    {
+        using var source = await BackupStoreTests.MigratedAsync();
+        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var bytes = await File.ReadAllBytesAsync(backup.Path);
+        bytes[bytes.Length / 2] ^= 0xFF;
+        await File.WriteAllBytesAsync(backup.Path, bytes);
+        using var clean = await BackupStoreTests.MigratedAsync();
+
+        var exception = await Assert.That(() => RestoreStore(clean).StageAsync(backup.Path)).Throws<BackupException>();
+
+        await Assert.That(exception!.Message).StartsWith("This backup can't be restored.");
+        await Assert.That(Directory.Exists(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName))).IsFalse();
+        await Assert.That(PendingRestore(clean).Apply()).IsFalse();
+    }
+
+    [Test]
+    public async Task Refuses_a_backup_from_a_newer_version()
+    {
+        using var folder = new TemporaryFolder();
+        using var clean = await BackupStoreTests.MigratedAsync();
+        var path = await RepackAsync(folder, clean, manifest => manifest with { SchemaVersion = "29991231000000_FromTheFuture" });
+
+        var exception = await Assert.That(() => RestoreStore(clean).CheckAsync(path)).Throws<BackupException>();
+
+        await Assert.That(exception!.Message).IsEqualTo("This backup can't be restored. It was made by a newer version of Avysen.");
+    }
+
+    [Test]
+    public async Task Refuses_a_backup_without_an_avysen_database()
+    {
+        using var folder = new TemporaryFolder();
+        using var clean = await BackupStoreTests.MigratedAsync();
+        var path = await RepackAsync(folder, clean, manifest => manifest with { SchemaVersion = null });
+
+        var exception = await Assert.That(() => RestoreStore(clean).CheckAsync(path)).Throws<BackupException>();
+
+        await Assert.That(exception!.Message).IsEqualTo("This backup can't be restored. It doesn't hold an Avysen database.");
+    }
+
+    [Test]
+    public async Task Refuses_a_database_that_does_not_hold_the_records_its_manifest_lists()
+    {
+        using var folder = new TemporaryFolder();
+        using var clean = await BackupStoreTests.MigratedAsync();
+        var path = await RepackAsync(folder, clean, manifest => manifest with
+        {
+            Records = manifest.Records.ToDictionary(count => count.Key, count => count.Key == "Tasks" ? 5 : count.Value),
+        });
+
+        await Assert.That(() => RestoreStore(clean).StageAsync(path)).Throws<BackupException>();
+
+        await Assert.That(Directory.Exists(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName))).IsFalse();
+    }
+
+    [Test]
+    public async Task Refuses_a_database_with_broken_references()
+    {
+        using var folder = new TemporaryFolder();
+        using var clean = await BackupStoreTests.MigratedAsync();
+        var path = await RepackAsync(folder, clean, manifest => manifest, database =>
+        {
+            // Foreign keys are on by default, so turn them off for this connection to write a broken row.
+            TemporaryDatabase.Execute(database, """
+                PRAGMA foreign_keys = OFF;
+                INSERT INTO Tasks (Id, Title, Notes, Status, Priority, AreaId, Position, CreatedAt, UpdatedAt, Revision, IsArchived)
+                VALUES ('0193a000-0000-7000-8000-000000000002', 'Orphan', '', 0, 0, '0193a000-0000-7000-8000-0000000000ff', 1, 0, 0, 1, 0);
+                """);
+        });
+
+        var exception = await Assert.That(() => RestoreStore(clean).StageAsync(path)).Throws<BackupException>();
+
+        await Assert.That(exception!.Message).IsEqualTo("This backup can't be restored. The database in it failed its checks.");
+    }
+
+    [Test]
+    public async Task Says_when_the_file_cannot_be_read()
+    {
+        using var clean = await BackupStoreTests.MigratedAsync();
+
+        var exception = await Assert.That(() => RestoreStore(clean).CheckAsync(Path.Combine(clean.DataDirectory, "missing.zip"))).Throws<BackupException>();
+
+        await Assert.That(exception!.Message).IsEqualTo("The backup file couldn't be read.");
+    }
+
+    [Test]
+    public async Task Swaps_in_the_staged_database_and_drops_the_old_write_ahead_log()
+    {
+        using var source = await BackupStoreTests.MigratedAsync();
+        await new SettingsStore(source).SaveValueAsync("synthetic.from-backup", "true");
+        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        using var clean = await BackupStoreTests.MigratedAsync();
+        await RestoreStore(clean).StageAsync(backup.Path);
+        // The host swaps before opening the database; here the test's own connections are let go first.
+        SqliteConnection.ClearAllPools();
+        // Write-ahead log files left by the database being replaced must not be applied to the restored one.
+        await File.WriteAllTextAsync(clean.Location.DatabasePath + "-wal", "left over");
+        await File.WriteAllTextAsync(clean.Location.DatabasePath + "-shm", "left over");
+
+        PendingRestore(clean).Apply();
+
+        await Assert.That(TemporaryDatabase.Query(clean.Location.DatabasePath, "SELECT Key FROM Settings")).IsEquivalentTo(["synthetic.from-backup"]);
+        await Assert.That(TemporaryDatabase.Query(clean.Location.DatabasePath, "PRAGMA integrity_check").Single()).IsEqualTo("ok");
+    }
+
+    [Test]
+    public async Task Removes_an_unfinished_restore_without_swapping_it_in()
+    {
+        using var clean = await BackupStoreTests.MigratedAsync();
+        var staging = Directory.CreateDirectory(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName)).FullName;
+        await File.WriteAllTextAsync(Path.Combine(staging, BackupArchive.DatabaseEntry), "half written");
+        var before = await HashAsync(clean.Location.DatabasePath);
+
+        var applied = PendingRestore(clean).Apply();
+
+        await Assert.That(applied).IsFalse();
+        await Assert.That(Directory.Exists(staging)).IsFalse();
+        await Assert.That(await HashAsync(clean.Location.DatabasePath)).IsEquivalentTo(before);
+    }
+
+    [Test]
+    public async Task Does_nothing_when_no_restore_is_staged()
+    {
+        using var clean = await BackupStoreTests.MigratedAsync();
+
+        await Assert.That(PendingRestore(clean).Apply()).IsFalse();
+    }
+
+    private static RestoreStore RestoreStore(TemporaryDatabase database) =>
+        new(database.Location, database, NullLogger<RestoreStore>.Instance);
+
+    private static PendingRestore PendingRestore(TemporaryDatabase database) =>
+        new(database.Location, NullLogger<PendingRestore>.Instance);
+
+    /// <summary>Areas, tasks with a subtask and activity, captures processed and new, and a setting: one of most things.</summary>
+    private static async Task FillAsync(TemporaryDatabase database)
+    {
+        var areas = new AreaStore(database);
+        var home = new Area { Name = "Home" };
+        await areas.AddAsync(home);
+        await areas.AddAsync(new Area { Name = "Garden", ParentId = home.Id });
+
+        var tasks = new TaskStore(database);
+        var mow = new WorkTask { Title = "Mow the lawn", AreaId = home.Id, DueDate = new DateOnly(2026, 12, 5), Position = 1 };
+        await tasks.AddAsync(mow, []);
+        await tasks.AddAsync(new WorkTask { Title = "Trim the edges", ParentId = mow.Id, Position = 1 }, []);
+
+        var captures = new CaptureStore(database);
+        await captures.AddAsync(new Capture { Text = "Buy a birthday card", Link = "https://example.com/cards" });
+        var processed = new Capture { Text = "Ring the garage about the MOT" };
+        await captures.AddAsync(processed);
+        var task = new WorkTask { Title = "Book the MOT", Position = 2 };
+        processed.State = CaptureState.Processed;
+        processed.ProcessedAt = database.Time.GetUtcNow();
+        await captures.ProcessAsync(processed, task, [new TaskActivity { TaskId = task.Id, Kind = TaskActivityKind.Created }]);
+
+        await new SettingsStore(database).SaveValueAsync("capture.shortcut", "\"Control+Alt+K\"");
+    }
+
+    /// <summary>Every row of every table, as text, table by table in a fixed order.</summary>
+    private static List<string> Dump(string databasePath)
+    {
+        using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
+        connection.Open();
+        var tables = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        var rows = new List<string>();
+        foreach (var table in tables)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT * FROM \"{table}\" ORDER BY 1";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var values = Enumerable.Range(0, reader.FieldCount)
+                    .Select(i => reader.IsDBNull(i) ? "null" : Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture));
+                rows.Add($"{table}: {string.Join(" | ", values)}");
+            }
+        }
+
+        return rows;
+    }
+
+    private static async Task<byte[]> HashAsync(string path)
+    {
+        // SQLite may still hold the file open, which Windows allows only when sharing writes.
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return await SHA256.HashDataAsync(stream);
+    }
+
+    /// <summary>
+    /// A backup of <paramref name="database"/> whose manifest, and optionally database, are changed,
+    /// with checksums that match, so only the later checks can catch it.
+    /// </summary>
+    private static async Task<string> RepackAsync(TemporaryFolder folder, TemporaryDatabase database, Func<BackupManifest, BackupManifest> changeManifest, Action<string>? changeDatabase = null)
+    {
+        var backup = await database.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var unpacked = Path.Combine(folder.Path, "unpacked");
+        var manifest = await BackupArchive.ExtractAsync(backup.Path, unpacked, CancellationToken.None);
+        var databasePath = Path.Combine(unpacked, BackupArchive.DatabaseEntry);
+        changeDatabase?.Invoke(databasePath);
+
+        var changed = changeManifest(manifest) with { Files = [await BackupArchive.DescribeAsync(BackupArchive.DatabaseEntry, databasePath, CancellationToken.None)] };
+        var path = Path.Combine(folder.Path, "repacked.zip");
+        await BackupArchive.WriteAsync(path, changed, new Dictionary<string, string> { [BackupArchive.DatabaseEntry] = databasePath }, CancellationToken.None);
+        File.Delete(backup.Path);
+        return path;
+    }
+}

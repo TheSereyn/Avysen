@@ -425,6 +425,12 @@ kbd {
     color: var(--text-muted);
 }
 
+.restore-confirm {
+    padding: 0.75rem;
+    border-radius: 0.375rem;
+    background: var(--warning-surface);
+}
+
 .backup-size {
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;

@@ -12,6 +12,7 @@ namespace Avysen.Host.ControlChannel;
 [JsonDerivedType(typeof(ReadyMessage), "ready")]
 [JsonDerivedType(typeof(CaptureShortcutMessage), "captureShortcut")]
 [JsonDerivedType(typeof(NotifyMessage), "notify")]
+[JsonDerivedType(typeof(RestartMessage), "restart")]
 public abstract record HostMessage;
 
 /// <summary>Kestrel is listening on <paramref name="Port"/> on the loopback address.</summary>
@@ -28,6 +29,9 @@ public sealed record CaptureShortcutMessage(string Accelerator) : HostMessage;
 /// The text never holds record content or file paths.
 /// </summary>
 public sealed record NotifyMessage(string Title, string Body) : HostMessage;
+
+/// <summary>Stop the host and start it again, to finish a restore (decision 0016).</summary>
+public sealed record RestartMessage : HostMessage;
 
 /// <summary>A message the shell sends to the host.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = ControlMessages.TypeProperty)]
