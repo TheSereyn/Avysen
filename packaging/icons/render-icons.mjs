@@ -1,4 +1,4 @@
-// Draws Avysen's icon, a blue rounded square with a white ring, as PNGs: the tray icon the shell
+// Draws Avysen's icon, a green rounded square with a white ring, as PNGs: the tray icon the shell
 // shows and the app icon the packages install. Supersampled for smooth edges. Run from anywhere:
 //   node packaging/icons/render-icons.mjs
 import { writeFileSync } from 'node:fs';
@@ -33,8 +33,8 @@ function render(size) {
         }
       }
       const n = ss * ss, a = bg / n, w = bg ? fg / bg : 0;
-      const blue = [0x2f, 0x6f, 0xde];
-      row.push(...blue.map((c) => Math.round(c + (255 - c) * w)), Math.round(a * 255));
+      const green = [0x0b, 0x6b, 0x4f];
+      row.push(...green.map((c) => Math.round(c + (255 - c) * w)), Math.round(a * 255));
     }
     rows.push(Buffer.from(row));
   }
