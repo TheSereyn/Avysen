@@ -92,7 +92,15 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByLabel('New subtask').fill('Trim the edges');
     await page.getByRole('button', { name: 'Add' }).click();
     await page.getByRole('checkbox', { name: 'Done: Trim the edges' }).waitFor();
-    // Completing a task with an open subtask asks first.
+    // Completing a task with an open subtask asks first, and keeping it open leaves its ring open.
+    await sidebar.getByRole('link', { name: 'All tasks' }).click();
+    const lawnRing = page.getByRole('checkbox', { name: 'Done: Mow the lawn' });
+    await lawnRing.click();
+    await page.getByRole('button', { name: 'Keep the task open' }).click();
+    await page.getByRole('button', { name: 'Keep the task open' }).waitFor({ state: 'detached' });
+    assert.equal(await lawnRing.isChecked(), false, 'the ring is filled though the task is open');
+    await page.getByRole('link', { name: 'Mow the lawn' }).click();
+    await page.locator('h1', { hasText: 'Mow the lawn' }).waitFor();
     await page.getByLabel('Status').selectOption({ label: 'Done' });
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('button', { name: 'Complete all' }).click();
@@ -116,7 +124,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('group', { name: 'Reschedule Mow the lawn' }).getByRole('button', { name: 'Tomorrow' }).click();
     await page.getByRole('link', { name: 'Mow the lawn' }).waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Undo' }).click();
-    await page.getByRole('checkbox', { name: 'Done: Mow the lawn' }).check();
+    await page.getByRole('checkbox', { name: 'Done: Mow the lawn' }).click();
     await page.getByText('Nothing due today or overdue.').waitFor();
 
     // Inbox: a capture is processed into a task in an area, which shows the capture as its origin.

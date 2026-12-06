@@ -1,0 +1,27 @@
+@* Completes a task: an open ring while there's something to do, filled once it's done.
+
+   It shows what Checked says and nothing else. A click asks to change it, and the browser is stopped from
+   ticking the box itself, so if the change is refused or fails the ring still shows how things are. *@
+<input @attributes="Passed" type="checkbox" class="@Attributes.Classes(Passed, "ring", Small ? "small" : null)" checked="@Checked"
+       aria-label="@Label" @onclick="AskAsync" @onclick:preventDefault />
+
+@code {
+    [Parameter, EditorRequired]
+    public bool Checked { get; set; }
+
+    /// <summary>The user asks for it to be done, or not done.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<bool> OnChange { get; set; }
+
+    /// <summary>The accessible name: "Done: Call the bank".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public bool Small { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    private Task AskAsync() => OnChange.InvokeAsync(!Checked);
+}

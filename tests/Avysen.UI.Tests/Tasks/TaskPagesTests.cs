@@ -208,7 +208,7 @@ public class TaskPagesTests
         await Assert.That(page.Find(".subtask-list a").TextContent).IsEqualTo("Buy paint");
         await Assert.That(page.Find(".subtask-list input").GetAttribute("aria-label")).IsEqualTo("Done: Buy paint");
 
-        page.Find(".subtask-list input").Change(true);
+        page.Find(".subtask-list input").Click();
 
         await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.Done);
         await Assert.That(page.Find(".subtask-list li").ClassName).IsEqualTo("closed");

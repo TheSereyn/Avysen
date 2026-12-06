@@ -1,0 +1,11 @@
+@* One of a list of options. *@
+@typeparam TValue
+@inherits ControlBase<TValue>
+
+<select @attributes="AllAttributes" @bind:get="Value" @bind:set="SetAsync" @ref="Element">@ChildContent</select>
+
+@code {
+    /// <summary>The option elements.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

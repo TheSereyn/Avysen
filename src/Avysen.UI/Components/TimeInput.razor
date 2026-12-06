@@ -1,0 +1,4 @@
+@* A time of day, or none. *@
+@inherits ControlBase<TimeOnly?>
+
+<input @attributes="AllAttributes" type="time" @bind:get="Value" @bind:set="SetAsync" @ref="Element" />

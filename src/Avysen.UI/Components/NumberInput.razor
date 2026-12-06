@@ -1,0 +1,4 @@
+@* A whole number, or none. *@
+@inherits ControlBase<int?>
+
+<input @attributes="AllAttributes" type="number" @bind:get="Value" @bind:set="SetAsync" @ref="Element" />

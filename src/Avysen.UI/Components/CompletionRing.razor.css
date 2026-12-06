@@ -1,0 +1,72 @@
+.ring {
+  --size: var(--ring);
+
+  appearance: none;
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  margin: 0;
+  padding: 0;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--ground);
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+
+.small {
+  --size: var(--ring-small);
+}
+
+/* A larger area to click. */
+.ring::after {
+  content: "";
+  position: absolute;
+  inset: calc(-2.5px - var(--space-4));
+}
+
+.ring:hover {
+  background: var(--accent-soft);
+}
+
+.ring:checked {
+  background: var(--accent);
+}
+
+/* The tick: two edges of a turned box. */
+.ring:checked::before {
+  content: "";
+  width: 28%;
+  height: 58%;
+  border: solid var(--on-accent);
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-12%) rotate(45deg);
+}
+
+.ring:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ring:disabled:hover {
+  background: var(--ground);
+}
+
+/* Forced colours replace the fill, so the tick shows that it's done. */
+@media (forced-colors: active) {
+  .ring {
+    border-color: ButtonText;
+  }
+
+  .ring:checked::before {
+    border-color: ButtonText;
+  }
+
+  .ring:disabled {
+    border-color: GrayText;
+    opacity: 1;
+  }
+}

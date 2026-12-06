@@ -1,0 +1,35 @@
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding-block: var(--space-4);
+  border-bottom: 2px solid var(--control);
+  color: var(--muted);
+}
+
+.quick-add:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+.quick-add ::deep input {
+  flex: 1;
+  min-width: 0;
+  border-color: transparent;
+  background: none;
+}
+
+/* The button shows while the line is in use. It stays in the tab order. */
+.quick-add ::deep button {
+  opacity: 0;
+}
+
+.quick-add:hover ::deep button,
+.quick-add:focus-within ::deep button {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .quick-add ::deep button {
+    opacity: 1;
+  }
+}

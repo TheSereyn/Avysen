@@ -1,0 +1,33 @@
+@* A button. It doesn't submit the form it's in unless its type is "submit". *@
+<button @attributes="Passed" type="@Type" class="@Attributes.Classes(Passed, "button", Variant.ToString().ToLowerInvariant(), Small ? "small" : null)" @ref="_element">
+    @if (Icon is { } icon)
+    {
+        <Icon Name="icon" />
+    }
+    @ChildContent
+</button>
+
+@code {
+    private ElementReference _element;
+
+    [Parameter]
+    public ButtonVariant Variant { get; set; }
+
+    [Parameter]
+    public bool Small { get; set; }
+
+    /// <summary>An icon before the label.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
+
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    public ValueTask FocusAsync() => _element.FocusAsync();
+}
