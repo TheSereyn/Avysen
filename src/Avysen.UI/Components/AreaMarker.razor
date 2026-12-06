@@ -1,5 +1,5 @@
 @* An area's name, after a square of its colour. *@
-<span class="area @($"area-colour-{Colour.ToString().ToLowerInvariant()}")"><span class="marker" aria-hidden="true"></span><span>@Name</span></span>
+<span class="area @($"area-colour-{Colour.ToString().ToLowerInvariant()}")"><span class="marker" aria-hidden="true"></span><span class="name">@Name</span></span>
 
 @code {
     [Parameter, EditorRequired]

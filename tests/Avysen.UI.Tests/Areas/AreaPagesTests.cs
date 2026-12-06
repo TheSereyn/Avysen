@@ -30,10 +30,10 @@ public class AreaPagesTests
     {
         using var context = new AppTestContext();
         var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreasPage>()));
-        await Assert.That(layout.Find(".empty").TextContent).Contains("No areas yet");
+        await Assert.That(layout.Find(".empty-state").TextContent).Contains("No areas yet");
 
         layout.Find("#new-area-name").Change("  Health ");
-        layout.Find("form.inline-form").Submit();
+        layout.Find("#new-area-name-form").Submit();
 
         await Assert.That(layout.Find(".area-list a").TextContent).IsEqualTo("Health");
         await Assert.That(layout.Find("nav .area-tree a").TextContent).IsEqualTo("Health");
@@ -46,9 +46,9 @@ public class AreaPagesTests
         using var context = new AppTestContext();
         var page = context.Render<AreasPage>();
 
-        page.Find("form.inline-form").Submit();
+        page.Find("#new-area-name-form").Submit();
 
-        await Assert.That(page.Find("[role=alert]").TextContent).IsEqualTo("An area needs a name.");
+        await Assert.That(page.Find("[role=alert]").TextContent.Trim()).IsEqualTo("An area needs a name.");
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class AreaPagesTests
 
         var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, garden.Id));
 
-        await Assert.That(page.Find("h1").TextContent).IsEqualTo("Garden");
+        await Assert.That(page.Find("h1").TextContent.Trim()).IsEqualTo("Garden");
         await Assert.That(page.FindAll(".breadcrumbs a").Select(link => link.TextContent)).IsEquivalentTo(["Areas", "Home"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(page.FindAll(".area-list a").Select(link => link.TextContent)).IsEquivalentTo(["Shed"]);
     }
@@ -76,7 +76,7 @@ public class AreaPagesTests
         page.Find("#area-name").Change("Home");
         page.Find("#area-name").Closest("form")!.Submit();
 
-        await Assert.That(page.Find("h1").TextContent).IsEqualTo("Home");
+        await Assert.That(page.Find("h1").TextContent.Trim()).IsEqualTo("Home");
     }
 
     [Test]
@@ -120,7 +120,7 @@ public class AreaPagesTests
         await Assert.That(page.Find("#confirm-delete-text").TextContent.Trim()).IsEqualTo("Move Home and its 1 sub-area to the trash?");
         await Assert.That(await context.Areas.GetTreeAsync()).IsNotEmpty();
 
-        page.Find(".confirm button.danger").Click();
+        page.Find(".message button.danger").Click();
 
         await Assert.That(await context.Areas.GetTreeAsync()).IsEmpty();
         await Assert.That(context.Services.GetRequiredService<NavigationManager>().Uri).EndsWith("/areas");
@@ -133,7 +133,7 @@ public class AreaPagesTests
         var home = await context.Areas.CreateAsync("Home");
         var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
 
-        page.FindAll(".actions button").Single(button => button.TextContent == "Archive").Click();
+        page.FindAll(".buttons button").Single(button => button.TextContent.Trim() == "Archive").Click();
 
         await Assert.That(await context.Areas.GetTreeAsync()).IsEmpty();
         await Assert.That(context.Services.GetRequiredService<NavigationManager>().Uri).EndsWith("/areas");
@@ -147,7 +147,7 @@ public class AreaPagesTests
         await context.Areas.CreateAsync("Garden", home.Id);
         var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
 
-        layout.FindAll(".actions button").Single(button => button.TextContent == "Archive").Click();
+        layout.FindAll(".buttons button").Single(button => button.TextContent.Trim() == "Archive").Click();
 
         await Assert.That(await context.Areas.GetTreeAsync()).IsEmpty();
         await Assert.That(layout.Find(".toast").TextContent).Contains("“Home” archived");
@@ -166,9 +166,9 @@ public class AreaPagesTests
         var home = await context.Areas.CreateAsync("Home");
         var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
 
-        layout.FindAll(".actions button").Single(button => button.TextContent == "Delete…").Click();
+        layout.FindAll(".buttons button").Single(button => button.TextContent.Trim() == "Delete…").Click();
         await Assert.That(layout.FindAll(".toast")).IsEmpty();
-        layout.Find(".confirm button.danger").Click();
+        layout.Find(".message button.danger").Click();
 
         await Assert.That(layout.Find(".toast").TextContent).Contains("“Home” moved to the trash");
         layout.Find(".toast-action").Click();
@@ -182,7 +182,7 @@ public class AreaPagesTests
         using var context = new AppTestContext();
         var home = await context.Areas.CreateAsync("Home");
         var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
-        layout.FindAll(".actions button").Single(button => button.TextContent == "Archive").Click();
+        layout.FindAll(".buttons button").Single(button => button.TextContent.Trim() == "Archive").Click();
         context.AreaStore.ChangeElsewhere(home.Id);
 
         layout.Find(".toast-action").Click();
@@ -205,7 +205,7 @@ public class AreaPagesTests
         await Assert.That(page.Find("[role=alert]").TextContent).Contains("changed somewhere else");
         page.Find("[role=alert] button").Click();
         await Assert.That(page.FindAll("[role=alert]")).IsEmpty();
-        await Assert.That(page.Find("h1").TextContent).IsEqualTo("Home");
+        await Assert.That(page.Find("h1").TextContent.Trim()).IsEqualTo("Home");
     }
 
     [Test]
@@ -215,6 +215,52 @@ public class AreaPagesTests
 
         var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, Guid.CreateVersion7()));
 
-        await Assert.That(page.Find("h1").TextContent).IsEqualTo("Area not found");
+        await Assert.That(page.Find("h1").TextContent.Trim()).IsEqualTo("Area not found");
+    }
+
+    [Test]
+    public async Task Choosing_a_colour_saves_it_and_shows_it_on_the_page_and_in_the_sidebar()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
+        await Assert.That(layout.FindAll("input[type=radio]").Select(radio => radio.Closest("label")!.TextContent.Trim())).IsEquivalentTo(Enum.GetNames<AreaColour>());
+        await Assert.That(layout.FindAll("input[type=radio][checked]").Single().GetAttribute("value")).IsEqualTo("Red");
+
+        // A name being typed isn't lost.
+        layout.Find("#area-name").Change("House");
+        layout.Find("input[type=radio][value=Blue]").Change("Blue");
+
+        await Assert.That((await context.Areas.FindAsync(home.Id))!.Colour).IsEqualTo(AreaColour.Blue);
+        await Assert.That(layout.FindAll("h1 .area-colour-blue")).Count().IsEqualTo(1);
+        await Assert.That(layout.FindAll("nav .area-tree .area-colour-blue")).Count().IsEqualTo(1);
+        await Assert.That(layout.FindAll("input[type=radio][checked]").Single().GetAttribute("value")).IsEqualTo("Blue");
+        await Assert.That(layout.Find("#area-name").GetAttribute("value")).IsEqualTo("House");
+    }
+
+    [Test]
+    public async Task A_colour_that_conflicts_says_so_and_goes_back()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
+        context.AreaStore.ChangeElsewhere(home.Id);
+
+        page.Find("input[type=radio][value=Blue]").Change("Blue");
+
+        await Assert.That(page.Find("[role=alert]").TextContent).Contains("changed somewhere else");
+        await Assert.That(page.FindAll("input[type=radio][checked]").Single().GetAttribute("value")).IsEqualTo("Red");
+    }
+
+    [Test]
+    public async Task Areas_show_their_colours_in_the_areas_list_and_in_task_rows()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var garden = await context.Areas.CreateAsync("Garden", home.Id);
+        await context.Tasks.CreateAsync("Mow the lawn", garden.Id);
+
+        await Assert.That(context.Render<AreasPage>().Find(".area-list ul ul .area-colour-amber").TextContent).IsEqualTo("Garden");
+        await Assert.That(context.Render<Avysen.UI.Tasks.AllTasksPage>().Find(".task-row .area-colour-amber").TextContent).IsEqualTo("Garden");
     }
 }

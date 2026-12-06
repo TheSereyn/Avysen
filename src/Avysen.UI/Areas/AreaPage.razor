@@ -11,118 +11,112 @@
 {
     <PageTitle>Area not found · Avysen</PageTitle>
     <Page>
-    <h1 tabindex="-1">Area not found</h1>
-    <p>This area has been archived, deleted or never existed. <a href="areas">See all areas</a>.</p>
+        <PageHeader Title="Area not found" />
+        <p>This area has been archived, deleted or never existed. <a href="areas">See all areas</a>.</p>
     </Page>
 }
 else
 {
     var area = _node.Area;
     <PageTitle>@area.Name · Avysen</PageTitle>
-
     <Page>
-    <nav class="breadcrumbs" aria-label="Breadcrumbs">
-        <a href="areas">Areas</a>
-        @foreach (var ancestor in AreaTree.AncestorsOf(area.Id))
-        {
-            <span aria-hidden="true">/</span>
-            <a href="@($"areas/{ancestor.Id}")">@ancestor.Name</a>
-        }
-    </nav>
+        <PageHeader Title="@area.Name" Colour="area.Colour">
+            <Breadcrumbs>
+                <a href="areas">Areas</a>
+                @foreach (var ancestor in AreaTree.AncestorsOf(area.Id))
+                {
+                    <span aria-hidden="true">/</span>
+                    <a href="@($"areas/{ancestor.Id}")">@ancestor.Name</a>
+                }
+            </Breadcrumbs>
+        </PageHeader>
 
-    <h1 tabindex="-1">@area.Name</h1>
+        <Section Heading="Tasks" Id="tasks-heading">
+            <QuickAddTask AreaId="area.Id" />
+            <TaskList Tasks="_tasks" ShowArea="false" EmptyText="No tasks in this area." />
+        </Section>
 
-    @if (_error is not null)
-    {
-        <div class="form-error" role="alert">
-            <p>@_error</p>
-            @if (_conflict)
+        <Section Heading="Sub-areas" Id="sub-areas-heading">
+            <AreaList Nodes="_node.Children" />
+            <QuickAdd Id="sub-area-name" Label="New sub-area" Placeholder="Add a sub-area" ButtonText="Create" MaxLength="Area.NameMaxLength"
+                      @bind-Value="_subAreaName" OnAdd="CreateSubAreaAsync" />
+            @if (_subAreaError is not null)
             {
-                <button type="button" @onclick="ReloadAsync">Reload</button>
+                <Message Kind="MessageKind.Error">@_subAreaError</Message>
             }
-        </div>
-    }
+        </Section>
 
-    <section aria-labelledby="tasks-heading">
-        <h2 id="tasks-heading">Tasks</h2>
-        <QuickAddTask AreaId="area.Id" />
-        <TaskList Tasks="_tasks" ShowArea="false" EmptyText="No tasks in this area." />
-    </section>
+        <Section Heading="Manage">
+            @if (_error is not null)
+            {
+                <Message Kind="MessageKind.Error" Actions="@(_conflict ? ReloadButton : null)">@_error</Message>
+            }
 
-    <section aria-labelledby="sub-areas-heading">
-        <h2 id="sub-areas-heading">Sub-areas</h2>
-        @if (_node.Children.Count == 0)
-        {
-            <p class="empty">No sub-areas.</p>
-        }
-        else
-        {
-            <ul class="area-list">
-                @foreach (var child in _node.Children)
-                {
-                    <li @key="child.Area.Id"><a href="@($"areas/{child.Area.Id}")">@child.Area.Name</a></li>
-                }
-            </ul>
-        }
+            <div class="manage">
+                <form class="line" @onsubmit="RenameAsync">
+                    <Field Label="Name" For="area-name">
+                        <TextInput maxlength="@Area.NameMaxLength" @bind-Value="_name" />
+                    </Field>
+                    <Button Type="submit">Rename</Button>
+                </form>
 
-        <form class="inline-form" @onsubmit="CreateSubAreaAsync">
-            <label for="sub-area-name">New sub-area</label>
-            <input id="sub-area-name" @bind="_subAreaName" maxlength="@Area.NameMaxLength" autocomplete="off" />
-            <button type="submit">Create</button>
-        </form>
-    </section>
+                @* Drawn anew after a colour isn't saved, so that it shows the one the area has. *@
+                <ColourPicker @key="_pickerVersion" Value="area.Colour" ValueChanged="SetColourAsync" />
 
-    <section aria-labelledby="manage-heading">
-        <h2 id="manage-heading">Manage</h2>
+                <form class="line" @onsubmit="MoveAsync">
+                    <Field Label="Move into" For="area-parent">
+                        <Select @bind-Value="_parent">
+                            <option value="">Top level</option>
+                            @foreach (var target in _moveTargets)
+                            {
+                                <option value="@target.Area.Id">@(new string(' ', target.Depth * 2))@target.Area.Name</option>
+                            }
+                        </Select>
+                    </Field>
+                    <Button Type="submit">Move</Button>
+                </form>
 
-        <form class="inline-form" @onsubmit="RenameAsync">
-            <label for="area-name">Name</label>
-            <input id="area-name" @bind="_name" maxlength="@Area.NameMaxLength" autocomplete="off" />
-            <button type="submit">Rename</button>
-        </form>
-
-        <form class="inline-form" @onsubmit="MoveAsync">
-            <label for="area-parent">Move into</label>
-            <select id="area-parent" @bind="_parent">
-                <option value="">Top level</option>
-                @foreach (var target in _moveTargets)
-                {
-                    <option value="@target.Area.Id">@(new string(' ', target.Depth * 2))@target.Area.Name</option>
-                }
-            </select>
-            <button type="submit">Move</button>
-        </form>
-
-        <div class="actions">
-            <button type="button" @onclick="ArchiveAsync">Archive</button>
-            <button type="button" class="danger" aria-expanded="@(_confirmingDelete ? "true" : "false")" @onclick="() => _confirmingDelete = true">Delete…</button>
-        </div>
-
-        @if (_confirmingDelete)
-        {
-            var subAreaCount = AreaService.Flatten(_node.Children).Count();
-            <div class="confirm" role="group" aria-labelledby="confirm-delete-text">
-                <p id="confirm-delete-text">
-                    Move @area.Name@(subAreaCount > 0 ? $" and its {subAreaCount} sub-area{(subAreaCount == 1 ? "" : "s")}" : "") to the trash?
-                </p>
-                <button type="button" class="danger" @onclick="DeleteAsync">Delete</button>
-                <button type="button" @onclick="() => _confirmingDelete = false">Cancel</button>
+                <div class="buttons">
+                    <Button @onclick="ArchiveAsync">Archive</Button>
+                    <Button Variant="ButtonVariant.Danger" Icon="IconName.Trash" aria-expanded="@(_confirmingDelete ? "true" : "false")" @onclick="() => _confirmingDelete = true">Delete…</Button>
+                </div>
             </div>
-        }
-    </section>
+
+            @if (_confirmingDelete)
+            {
+                var subAreaCount = AreaService.Flatten(_node.Children).Count();
+                <Message role="group" aria-labelledby="confirm-delete-text">
+                    <ChildContent>
+                        <p id="confirm-delete-text">
+                            Move @area.Name@(subAreaCount > 0 ? $" and its {subAreaCount} sub-area{(subAreaCount == 1 ? "" : "s")}" : "") to the trash?
+                        </p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Danger" Small @onclick="DeleteAsync">Delete</Button>
+                        <Button Small @onclick="() => _confirmingDelete = false">Cancel</Button>
+                    </Actions>
+                </Message>
+            }
+        </Section>
     </Page>
 }
 
 @code {
+    private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
+
     private AreaNode? _node;
     private IReadOnlyList<WorkTask> _tasks = [];
     private IReadOnlyList<AreaNode> _moveTargets = [];
     private string _name = "";
     private string _parent = "";
     private string _subAreaName = "";
+    private string? _subAreaError;
     private string? _error;
     private bool _conflict;
     private bool _confirmingDelete;
+    private AreaColour? _wantedColour;
+    private bool _savingColour;
+    private int _pickerVersion;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -137,18 +131,30 @@ else
     {
         await AreaTree.EnsureLoadedAsync();
         _error = null;
+        _subAreaError = null;
         _conflict = false;
         _confirmingDelete = false;
+        _wantedColour = null;
         await ShowAsync();
     }
 
     private async Task ShowAsync()
     {
+        var previous = _node?.Area.Id == Id ? _node.Area : null;
         _node = AreaTree.Find(Id);
         if (_node is not null)
         {
-            _name = _node.Area.Name;
-            _parent = _node.Area.ParentId?.ToString() ?? "";
+            // What's being typed or chosen stays when something else about the area changes, such as its colour.
+            if (_node.Area.Name != previous?.Name)
+            {
+                _name = _node.Area.Name;
+            }
+
+            if (previous is null || _node.Area.ParentId != previous.ParentId)
+            {
+                _parent = _node.Area.ParentId?.ToString() ?? "";
+            }
+
             _moveTargets = await Areas.GetMoveTargetsAsync(_node.Area);
             _tasks = await Tasks.ListAsync(_node.Area.Id);
         }
@@ -159,11 +165,54 @@ else
     private Task MoveAsync() =>
         RunAsync(area => Areas.MoveAsync(area, Guid.TryParse(_parent, out var parentId) ? parentId : null));
 
-    private Task CreateSubAreaAsync() => RunAsync(async area =>
+    /// <summary>Saves a colour as it's chosen. Holding an arrow key chooses faster than colours save, so only the last is saved next.</summary>
+    private async Task SetColourAsync(AreaColour colour)
     {
-        await Areas.CreateAsync(_subAreaName, area.Id);
-        _subAreaName = "";
-    });
+        _wantedColour = colour;
+        if (_savingColour)
+        {
+            return;
+        }
+
+        _savingColour = true;
+        try
+        {
+            while (_wantedColour is { } wanted)
+            {
+                _wantedColour = null;
+                await RunAsync(area => Areas.SetColourAsync(area, wanted));
+                if (_error is not null)
+                {
+                    _wantedColour = null;
+                    _pickerVersion++;
+                }
+            }
+        }
+        finally
+        {
+            _savingColour = false;
+        }
+    }
+
+    private async Task CreateSubAreaAsync()
+    {
+        if (_node is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Areas.CreateAsync(_subAreaName, _node.Area.Id);
+            _subAreaName = "";
+            _subAreaError = null;
+            await AreaTree.ReloadAsync();
+        }
+        catch (RuleException exception)
+        {
+            _subAreaError = exception.Message;
+        }
+    }
 
     private Task ArchiveAsync() => RunAsync(area => OfferUndoAsync(area, Areas.ArchiveAsync(area), "archived", "unarchived"), leavesPage: true);
 

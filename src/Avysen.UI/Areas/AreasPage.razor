@@ -2,49 +2,30 @@
 @implements IDisposable
 @inject AreaService Areas
 @inject AreaTreeState AreaTree
-@inject NavigationManager Navigation
 
 <PageTitle>Areas · Avysen</PageTitle>
 
-<h1 tabindex="-1">Areas</h1>
+<Page>
+    <PageHeader Title="Areas" />
 
-<form class="inline-form" @onsubmit="CreateAsync">
-    <label for="new-area-name">New area</label>
-    <input id="new-area-name" @bind="_newName" maxlength="@Area.NameMaxLength" autocomplete="off" />
-    <button type="submit">Create</button>
-</form>
+    <QuickAdd Id="new-area-name" Label="New area" Placeholder="Add an area" ButtonText="Create" MaxLength="Area.NameMaxLength" @bind-Value="_newName" OnAdd="CreateAsync" />
 
-@if (_error is not null)
-{
-    <p class="form-error" role="alert">@_error</p>
-}
+    @if (_error is not null)
+    {
+        <Message Kind="MessageKind.Error">@_error</Message>
+    }
 
-@if (AreaTree.Tree.Count == 0)
-{
-    <p class="empty">No areas yet. Areas hold the ongoing parts of your life, such as Home, Work or Health.</p>
-}
-else
-{
-    <div class="area-list">
-        @Branch(AreaTree.Tree)
-    </div>
-}
+    @if (AreaTree.Tree.Count == 0)
+    {
+        <EmptyState>No areas yet. Areas hold the ongoing parts of your life, such as Home, Work or Health.</EmptyState>
+    }
+    else
+    {
+        <AreaList Nodes="AreaTree.Tree" Nested />
+    }
+</Page>
 
 @code {
-    private RenderFragment Branch(IReadOnlyList<AreaNode> nodes) =>
-        @<ul>
-            @foreach (var node in nodes)
-            {
-                <li @key="node.Area.Id">
-                    <a href="@($"areas/{node.Area.Id}")">@node.Area.Name</a>
-                    @if (node.Children.Count > 0)
-                    {
-                        @Branch(node.Children)
-                    }
-                </li>
-            }
-        </ul>;
-
     private string _newName = "";
     private string? _error;
 

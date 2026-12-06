@@ -3,8 +3,14 @@
 }
 
 .sidebar-section .area-tree ::deep .sidebar-item {
-  /* In line with the label of Areas, after its icon. */
-  padding-left: calc(2 * var(--space-12) + 1.15em);
+  /* The marker is in line with the icons above, and the name with their labels. */
+  --around-marker: calc((1.15em - var(--marker)) / 2);
+
+  padding-left: calc(var(--space-12) + var(--around-marker));
+}
+
+.sidebar-section .area-tree ::deep .area {
+  gap: calc(var(--around-marker) + var(--space-12));
 }
 
 .sidebar-section .area-tree .area-tree {

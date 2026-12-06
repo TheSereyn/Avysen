@@ -112,6 +112,7 @@ Every control has rest, hover, focus and disabled states. Focus is always the 2 
 | TextInput, TextArea, Select, DateInput, TimeInput, NumberInput | Entering a value | One style | Set widths in pixels: use a grid, or a maximum in rem |
 | QuickAdd | Adding something by its title alone | One: a plus, a field on a single line, and a button that shows while the field is in use. It can have a second button, for opening a field beneath the line | Use it when more than one value is needed |
 | CompletionRing | Completing a task or subtask | Normal (22 px) and small (18 px); open, done, and disabled for a cancelled task | Use it for settings or selection |
+| ColourPicker | Choosing an area's colour | One: eight swatches with their names, the chosen one ticked | Use it for anything but an area |
 | ShortcutKeys | Showing keys to press | One | |
 
 In code, every control takes extra attributes, such as `id`, `maxlength` and `aria-*`, and event handlers. A control inside a Field takes its id from the field, and is described by the field's hint and error, without being told to. CompletionRing only ever shows the task's real status: a click asks for a change, and the ring fills when the task is done.
@@ -121,7 +122,7 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | Component | Use it for | Notes |
 | --- | --- | --- |
 | Page | Every page | Draws the margin and the line. Wide, for a board or a calendar |
-| PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content. A title that can be edited is a field that reads as a heading, with a ring on the line if it's a task's |
+| PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, margin content, and an area's marker. A title that can be edited is a field that reads as a heading, with a ring on the line if it's a task's |
 | MarginDate | The day a page is about | Goes in PageHeader's margin. A large day number, then the weekday and month |
 | MarginTime | When something happened | Goes in MarginRow's margin. The date above the time |
 | Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |

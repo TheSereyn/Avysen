@@ -1,0 +1,23 @@
+@* Chooses an area's colour. The arrow keys move between the colours, choosing as they go. *@
+<fieldset>
+    <legend>Colour</legend>
+    <div class="colours">
+        @foreach (var colour in Enum.GetValues<AreaColour>())
+        {
+            <label class="@($"area-colour-{colour.ToString().ToLowerInvariant()}")">
+                <input type="radio" name="@_name" value="@colour" checked="@(colour == Value)" @onchange="() => ValueChanged.InvokeAsync(colour)" />
+                <span>@colour</span>
+            </label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    private readonly string _name = $"colour-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired]
+    public AreaColour Value { get; set; }
+
+    [Parameter]
+    public EventCallback<AreaColour> ValueChanged { get; set; }
+}
