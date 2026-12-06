@@ -15,10 +15,7 @@ public enum IconName
     Plus,
     Clock,
     CalendarClock,
-    Check,
     Close,
     Trash,
     Flag,
-    ChevronRight,
-    Zap,
 }

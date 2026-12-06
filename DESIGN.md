@@ -98,7 +98,7 @@ Sentence case everywhere; no all-capitals labels. Figures that line up, such as 
 
 ## Components
 
-Shared components live in `src/Avysen.UI/Components`. A screen is put together from these, and adds styles only to place them. If nothing here fits, add a component or a variant and describe it here, rather than styling one screen.
+Shared components live in `src/Avysen.UI/Components`. A screen is put together from these, and adds styles only to place them. If nothing here fits, add a component or a variant and describe it here, rather than styling one screen. Tests fail when a screen writes its own colour, an inline style or a raw control; the few exceptions are listed with their reasons in `DesignRuleTests`.
 
 ### Controls
 
