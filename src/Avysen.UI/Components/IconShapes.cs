@@ -34,18 +34,12 @@ internal static class IconShapes
         IconName.Clock => """<circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />""",
         // calendar-clock
         IconName.CalendarClock => """<path d="M16 2v3" /><path d="M17 15.5v1.7l1 .625" /><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" /><path d="M3 9h9.873" /><path d="M8 2v3" /><circle cx="17" cy="17" r="5" />""",
-        // check
-        IconName.Check => """<path d="M20 6 9 17l-5-5" />""",
         // x
         IconName.Close => """<path d="M18 6 6 18" /><path d="m6 6 12 12" />""",
         // trash-2
         IconName.Trash => """<path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />""",
         // flag
         IconName.Flag => """<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528" />""",
-        // chevron-right
-        IconName.ChevronRight => """<path d="m9 18 6-6-6-6" />""",
-        // zap
-        IconName.Zap => """<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />""",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "This icon has no shape."),
     });
 }

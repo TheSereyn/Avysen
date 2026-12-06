@@ -1,6 +1,7 @@
 /* Every row is the same height, whatever is in it: VirtualList relies on it to keep its place in a long list. */
 .task {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-height: calc((var(--size-row) + var(--size-small)) * var(--line-height));
 }

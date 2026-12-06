@@ -401,6 +401,98 @@ test('reaches every task in a long list, without it jumping', { timeout: 300_000
   }
 });
 
+test('fits every page in the window, in both themes', { timeout: 300_000 }, async () => {
+  const pagesData = mkdtempSync(path.join(os.tmpdir(), 'avysen-pages-'));
+  const app = await _electron.launch({ executablePath: appExecutable, args: appArgs, cwd: shellFolder, env: { ...env, Avysen__DataDirectory: pagesData }, timeout: 60_000 });
+  const electronProcess = app.process();
+  try {
+    const page = await appPage(app);
+    await page.locator('h1', { hasText: 'Today' }).waitFor({ timeout: 60_000 });
+    await untilInteractive(page);
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+    const origin = new URL(page.url()).origin;
+
+    // Long words, which are the likeliest to push a page wider than the window.
+    const longWord = 'Reallylongwordthatcantbebroken'.repeat(3);
+    await sidebar.getByRole('link', { name: 'Areas', exact: true }).click();
+    await page.getByLabel('New area').fill(longWord);
+    await page.getByRole('button', { name: 'Create' }).click();
+    await sidebar.getByRole('link', { name: longWord }).click();
+    await page.locator('h1', { hasText: longWord }).waitFor();
+    const areaPath = new URL(page.url()).pathname;
+    await sidebar.getByRole('link', { name: 'Inbox' }).click();
+    await page.getByLabel('Capture', { exact: true }).fill(longWord);
+    await page.getByRole('button', { name: 'Add to Inbox' }).click();
+    await page.getByRole('button', { name: `Make a task from ${longWord}` }).waitFor();
+    await page.keyboard.press('Control+KeyN');
+    await page.getByRole('dialog', { name: 'New task' }).getByLabel('Title').fill(longWord);
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/tasks\/.+/);
+    const taskPath = new URL(page.url()).pathname;
+    await page.getByLabel('Area').selectOption({ label: longWord });
+    await page.getByLabel('Due date').fill(localDate(new Date()));
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Saved').waitFor();
+
+    const paths = pageRoutes().map((route) => {
+      const path = route.replace('/areas/{Id:guid}', areaPath).replace('/tasks/{Id:guid}', taskPath);
+      assert.ok(!path.includes('{'), `this test doesn't know what to put in ${route}`);
+      return path;
+    });
+    assert.ok(paths.length > 10, `only ${paths.length} pages found`);
+
+    const window = await app.browserWindow(page);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      for (const [width, height] of [[1200, 800], [640, 480]] as const) {
+        await window.evaluate((w, size) => w.setContentSize(size.width, size.height), { width, height });
+        await until(() => page.evaluate((expected) => innerWidth === expected, width), `the window to be ${width} wide`);
+        for (const path of paths) {
+          await page.goto(origin + path);
+          await page.locator(path === '/capture' ? '#quick-capture' : 'h1').first().waitFor();
+          const where = `${path}, ${theme}, ${width} × ${height}`;
+          assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches), theme === 'dark', where);
+          assert.deepEqual(await tooWide(page), [], where);
+        }
+
+        await page.goto(`${origin}/today`);
+        await untilInteractive(page);
+        await page.keyboard.press('Control+KeyN');
+        await page.getByRole('dialog', { name: 'New task' }).waitFor();
+        assert.deepEqual(await tooWide(page), [], `New task, ${theme}, ${width} × ${height}`);
+      }
+    }
+  } finally {
+    if (electronProcess.exitCode === null) {
+      await app.evaluate(({ app: electronApp }) => electronApp.quit());
+      await new Promise((resolve) => electronProcess.once('exit', resolve));
+    }
+    rmSync(pagesData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  }
+});
+
+/** The routes of the app's pages, read from their source so that a new page is checked too. */
+function pageRoutes(): string[] {
+  const source = path.join(shellFolder, '..', 'src', 'Avysen.UI');
+  return readdirSync(source, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.razor'))
+    .flatMap((file) => [...readFileSync(path.join(source, file), 'utf8').matchAll(/^@page "(.+)"/gm)].map((match) => match[1]!));
+}
+
+/** What makes the page scroll sideways, and any control that reaches past the window's edge. */
+async function tooWide(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const name = (element: Element) => `<${element.localName} class="${element.className}">`;
+    const scrolls = [...document.querySelectorAll('*')].filter(
+      (element) =>
+        element.scrollWidth > element.clientWidth &&
+        (element === document.scrollingElement || (!element.matches('input, textarea') && ['auto', 'scroll'].includes(getComputedStyle(element).overflowX))),
+    );
+    const cutOff = [...document.querySelectorAll('button, input, select, textarea')].filter((element) => element.getBoundingClientRect().right > innerWidth);
+    return [...scrolls.map((element) => `${name(element)} scrolls sideways`), ...cutOff.map((element) => `${name(element)} is cut off`)];
+  });
+}
+
 /** The tasks in view and where they are, and whether the page is scrolled to its end. */
 async function rowsInView(page: Page) {
   return page.evaluate(() => ({
