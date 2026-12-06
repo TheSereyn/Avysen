@@ -163,4 +163,50 @@ public class AreaServiceTests
         await Assert.That(home.DeletedAt).IsNull();
         await Assert.That(_store.All.All(area => area.DeletedAt is null)).IsTrue();
     }
+
+    [Test]
+    public async Task Undoing_an_archive_brings_back_exactly_the_areas_archived_with_it()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var garden = await _areas.CreateAsync("Garden", home.Id);
+        var shed = await _areas.CreateAsync("Shed", garden.Id);
+        var old = await _areas.CreateAsync("Old greenhouse", home.Id);
+        await _areas.ArchiveAsync(old);
+
+        var undo = await _areas.ArchiveAsync(home);
+        await Assert.That(undo.Areas.Select(area => area.Id)).IsEquivalentTo([home.Id, garden.Id, shed.Id]);
+
+        await _areas.UndoAsync(undo);
+
+        await Assert.That(AreaService.Flatten(await _areas.GetTreeAsync()).Select(node => node.Area.Name)).IsEquivalentTo(["Home", "Garden", "Shed"]);
+        await Assert.That(_store.All.Single(area => area.Id == old.Id).IsArchived).IsTrue();
+    }
+
+    [Test]
+    public async Task Undoing_a_delete_restores_exactly_the_areas_deleted_with_it()
+    {
+        var home = await _areas.CreateAsync("Home");
+        await _areas.CreateAsync("Garden", home.Id);
+        var old = await _areas.CreateAsync("Old greenhouse", home.Id);
+        await _areas.DeleteAsync(old);
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        var undo = await _areas.DeleteAsync(home);
+        await _areas.UndoAsync(undo);
+
+        await Assert.That(AreaService.Flatten(await _areas.GetTreeAsync()).Select(node => node.Area.Name)).IsEquivalentTo(["Home", "Garden"]);
+        await Assert.That(_store.All.Single(area => area.Id == old.Id).DeletedAt).IsNotNull();
+    }
+
+    [Test]
+    public async Task An_undo_after_a_change_elsewhere_conflicts_and_changes_nothing()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var garden = await _areas.CreateAsync("Garden", home.Id);
+        var undo = await _areas.ArchiveAsync(home);
+        _store.ChangeElsewhere(garden.Id);
+
+        await Assert.That(() => _areas.UndoAsync(undo)).Throws<RecordConflictException>();
+        await Assert.That(_store.All.All(area => area.IsArchived)).IsTrue();
+    }
 }

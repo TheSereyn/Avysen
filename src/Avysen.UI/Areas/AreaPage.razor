@@ -5,6 +5,7 @@
 @inject NavigationManager Navigation
 @inject TaskService Tasks
 @inject TaskChanges Changes
+@inject ToastService Toasts
 
 @if (_node is null)
 {
@@ -160,9 +161,32 @@ else
         _subAreaName = "";
     });
 
-    private Task ArchiveAsync() => RunAsync(area => Areas.ArchiveAsync(area), leavesPage: true);
+    private Task ArchiveAsync() => RunAsync(area => OfferUndoAsync(area, Areas.ArchiveAsync(area), "archived", "unarchived"), leavesPage: true);
 
-    private Task DeleteAsync() => RunAsync(area => Areas.DeleteAsync(area), leavesPage: true);
+    private Task DeleteAsync() => RunAsync(area => OfferUndoAsync(area, Areas.DeleteAsync(area), "moved to the trash", "restored"), leavesPage: true);
+
+    /// <summary>
+    /// Waits for an archive or delete, then offers to undo it in a toast. The toast outlives this
+    /// page, so it reports its own outcome rather than this page's error area.
+    /// </summary>
+    private async Task OfferUndoAsync(Area area, Task<AreaUndo> action, string done, string undone)
+    {
+        var undo = await action;
+        await Changes.NotifyAsync();
+        Toasts.Show($"“{area.Name}” {done}", "Undo", async () =>
+        {
+            try
+            {
+                await Areas.UndoAsync(undo);
+                await AreaTree.ReloadAsync();
+                await Changes.NotifyAsync();
+            }
+            catch (RecordConflictException)
+            {
+                Toasts.Show($"“{area.Name}” was changed somewhere else, so it wasn't {undone}.");
+            }
+        });
+    }
 
     private async Task RunAsync(Func<Area, Task> action, bool leavesPage = false)
     {

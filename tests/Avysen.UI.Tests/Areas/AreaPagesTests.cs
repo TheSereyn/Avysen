@@ -1,3 +1,4 @@
+using Avysen.Core.Areas;
 using Avysen.UI.Areas;
 using Avysen.UI.Layout;
 using Bunit;
@@ -136,6 +137,58 @@ public class AreaPagesTests
 
         await Assert.That(await context.Areas.GetTreeAsync()).IsEmpty();
         await Assert.That(context.Services.GetRequiredService<NavigationManager>().Uri).EndsWith("/areas");
+    }
+
+    [Test]
+    public async Task Archiving_offers_undo_that_brings_the_area_and_its_sub_areas_back()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        await context.Areas.CreateAsync("Garden", home.Id);
+        var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
+
+        layout.FindAll(".actions button").Single(button => button.TextContent == "Archive").Click();
+
+        await Assert.That(await context.Areas.GetTreeAsync()).IsEmpty();
+        await Assert.That(layout.Find(".toast").TextContent).Contains("“Home” archived");
+
+        layout.Find(".toast-action").Click();
+
+        await Assert.That(AreaService.Flatten(await context.Areas.GetTreeAsync()).Select(node => node.Area.Name)).IsEquivalentTo(["Home", "Garden"]);
+        layout.WaitForState(() => layout.FindAll(".sidebar a").Any(link => link.TextContent.Contains("Garden")));
+        await Assert.That(layout.FindAll(".toast")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Deleting_asks_first_then_offers_undo()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
+
+        layout.FindAll(".actions button").Single(button => button.TextContent == "Delete…").Click();
+        await Assert.That(layout.FindAll(".toast")).IsEmpty();
+        layout.Find(".confirm button.danger").Click();
+
+        await Assert.That(layout.Find(".toast").TextContent).Contains("“Home” moved to the trash");
+        layout.Find(".toast-action").Click();
+
+        await Assert.That((await context.Areas.GetTreeAsync()).Single().Area.Name).IsEqualTo("Home");
+    }
+
+    [Test]
+    public async Task An_undo_that_conflicts_says_so()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<AreaPage>(new Dictionary<string, object?> { ["Id"] = home.Id })));
+        layout.FindAll(".actions button").Single(button => button.TextContent == "Archive").Click();
+        context.AreaStore.ChangeElsewhere(home.Id);
+
+        layout.Find(".toast-action").Click();
+
+        await Assert.That(layout.Find(".toast").TextContent).Contains("“Home” was changed somewhere else, so it wasn't unarchived.");
+        await Assert.That(await context.Areas.GetTreeAsync()).IsEmpty();
     }
 
     [Test]
