@@ -364,7 +364,7 @@ Use these before considering a library.
 | Test runner | `dotnet test` in Microsoft.Testing.Platform mode (set in `global.json`) |
 | SQL logging without personal data | EF Core's default redaction of inlined values |
 
-**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). Anything else needs a decision record.
+**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). The Atkinson Hyperlegible Next font and Lucide icons are copied into the repository ([0017](decisions/0017-font-and-icons.md)). Anything else needs a decision record.
 
 ## Engineering conventions
 

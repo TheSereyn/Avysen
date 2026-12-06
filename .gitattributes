@@ -5,3 +5,6 @@
 
 # SQLite databases, such as the upgrade test fixtures.
 *.db binary
+
+# Fonts.
+*.woff2 binary
