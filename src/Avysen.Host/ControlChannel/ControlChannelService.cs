@@ -10,7 +10,7 @@ namespace Avysen.Host.ControlChannel;
 /// <summary>
 /// Talks to the Electron shell over standard input and output: sends <see cref="ReadyMessage"/>
 /// once Kestrel is listening, then the quick capture shortcut and any change to it, and
-/// notifications. Takes a backup on <see cref="BackUpNowMessage"/>, and stops the host on
+/// notifications, and asks to be restarted to finish a restore. Takes a backup on <see cref="BackUpNowMessage"/>, and stops the host on
 /// <see cref="QuitMessage"/> or when the shell closes the channel.
 /// </summary>
 internal sealed partial class ControlChannelService(
@@ -20,6 +20,7 @@ internal sealed partial class ControlChannelService(
     CaptureShortcutService captureShortcut,
     BackupService backups,
     ShellNotifications notifications,
+    AppRestart restart,
     ILogger<ControlChannelService> logger) : BackgroundService
 {
     /// <summary>Messages come from more than one place, so one line is written at a time.</summary>
@@ -29,6 +30,7 @@ internal sealed partial class ControlChannelService(
     {
         captureShortcut.Changed += SendCaptureShortcutAsync;
         using var notifying = notifications.Connect(SendNotificationAsync);
+        using var restarting = restart.Connect(SendRestartAsync);
         try
         {
             await WaitForStartAsync(stoppingToken);
@@ -70,6 +72,20 @@ internal sealed partial class ControlChannelService(
         }
         catch (IOException exception)
         {
+            LogSendFailed(exception);
+        }
+    }
+
+    private async Task SendRestartAsync()
+    {
+        try
+        {
+            LogRestart();
+            await SendAsync(new RestartMessage());
+        }
+        catch (IOException exception)
+        {
+            // The shell has gone, so the host is stopping anyway; the restore is swapped in at the next start.
             LogSendFailed(exception);
         }
     }
@@ -165,6 +181,9 @@ internal sealed partial class ControlChannelService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not send a message to the shell.")]
     private partial void LogSendFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Asking the shell to restart the host.")]
+    private partial void LogRestart();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The shell asked for a backup.")]
     private partial void LogBackUpNow();

@@ -98,18 +98,18 @@ if (app.requestSingleInstanceLock()) {
         }
       }
     });
-    // The system's folder chooser, for the second backup folder in Settings.
-    ipcMain.handle(channels.chooseFolder, async (event) => {
-      const window = appWindow;
-      if (window === undefined || event.sender !== window.webContents) {
-        return null;
-      }
-      const chosen = await dialog.showOpenDialog(window, {
-        title: 'Choose a folder for backups',
-        properties: ['openDirectory', 'createDirectory'],
-      });
-      return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
-    });
+    // The system's choosers, for the second backup folder and a backup to restore in Settings.
+    ipcMain.handle(channels.chooseFolder, (event) =>
+      choose(event.sender, { title: 'Choose a folder for backups', properties: ['openDirectory', 'createDirectory'] }),
+    );
+    ipcMain.handle(channels.chooseBackup, (event) =>
+      choose(event.sender, {
+        title: 'Choose a backup to restore',
+        defaultPath: path.join(dataDirectory, 'backups'),
+        filters: [{ name: 'Avysen backups', extensions: ['zip'] }],
+        properties: ['openFile'],
+      }),
+    );
     tray = createTray();
     void start();
   });
@@ -188,6 +188,10 @@ async function start(): Promise<void> {
         useCaptureShortcut(message.accelerator);
       } else if (message.type === 'notify') {
         notify(message.title, message.body);
+      } else if (message.type === 'restart') {
+        // To finish a restore: the host swaps the restored data in as it starts.
+        console.log('The host asked to be restarted.');
+        void start();
       }
     },
   });
@@ -409,6 +413,16 @@ function createTray(): Tray {
   );
   icon.on('click', () => showCurrentWindow());
   return icon;
+}
+
+/** Opens a system chooser for the app window, and only for it. Resolves to the chosen path, or null. */
+async function choose(sender: Electron.WebContents, options: Electron.OpenDialogOptions): Promise<string | null> {
+  const window = appWindow;
+  if (window === undefined || sender !== window.webContents) {
+    return null;
+  }
+  const chosen = await dialog.showOpenDialog(window, options);
+  return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
 }
 
 /** Asks the host for a backup; it says how it went in a notification. Without a host, shows why. */

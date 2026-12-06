@@ -1,14 +1,20 @@
+using Avysen.Data.Backups;
 using Avysen.Data.Database;
 
 namespace Avysen.Host.Storage;
 
 /// <summary>
-/// Migrates the database while the host is starting, before Kestrel or any other service starts.
-/// If migrating fails the host does not start, so the UI is never served.
+/// Swaps in a restore staged before the last restart, then migrates the database, while the host is
+/// starting and before Kestrel or any other service starts. If migrating fails the host does not
+/// start, so the UI is never served.
 /// </summary>
-internal sealed class DatabaseStartup(DatabaseMigrator migrator) : IHostedLifecycleService
+internal sealed class DatabaseStartup(PendingRestore pendingRestore, DatabaseMigrator migrator) : IHostedLifecycleService
 {
-    public Task StartingAsync(CancellationToken cancellationToken) => migrator.MigrateAsync(cancellationToken);
+    public Task StartingAsync(CancellationToken cancellationToken)
+    {
+        pendingRestore.Apply();
+        return migrator.MigrateAsync(cancellationToken);
+    }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

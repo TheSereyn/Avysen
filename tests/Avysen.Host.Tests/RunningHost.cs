@@ -16,6 +16,7 @@ internal sealed class RunningHost : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly List<HttpClient> _clients = [];
     private bool _stopped;
+    private bool _ownsDataDirectory = true;
 
     private RunningHost(WebApplication app, Uri address, string launchSecret, string dataDirectory)
     {
@@ -31,10 +32,19 @@ internal sealed class RunningHost : IAsyncDisposable
 
     public string DataDirectory { get; }
 
-    public static async Task<RunningHost> StartAsync(params string[] args)
+    public static Task<RunningHost> StartAsync(params string[] args) => StartAsync(NewDataDirectory(), args);
+
+    /// <summary>Starts the host on a data directory the test owns, which is left in place after disposal.</summary>
+    public static async Task<RunningHost> StartInAsync(string dataDirectory, params string[] args)
+    {
+        var host = await StartAsync(dataDirectory, args);
+        host._ownsDataDirectory = false;
+        return host;
+    }
+
+    private static async Task<RunningHost> StartAsync(string dataDirectory, string[] args)
     {
         var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var dataDirectory = NewDataDirectory();
         var app = AvysenHost.Create(
         [
             .. args,
@@ -114,6 +124,9 @@ internal sealed class RunningHost : IAsyncDisposable
 
         await StopAsync();
         await _app.DisposeAsync();
-        DeleteDataDirectory(DataDirectory);
+        if (_ownsDataDirectory)
+        {
+            DeleteDataDirectory(DataDirectory);
+        }
     }
 }

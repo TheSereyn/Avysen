@@ -8,7 +8,9 @@ export type HostMessage =
   /** The quick capture shortcut as an Electron accelerator, after ready and on every change (decision 0015). */
   | { readonly type: 'captureShortcut'; readonly accelerator: string }
   /** A desktop notification, such as how a backup from the tray went (decision 0016). */
-  | { readonly type: 'notify'; readonly title: string; readonly body: string };
+  | { readonly type: 'notify'; readonly title: string; readonly body: string }
+  /** Stop the host and start it again, to finish a restore (decision 0016). */
+  | { readonly type: 'restart' };
 
 /** Messages the shell sends. */
 export type ShellMessage =
@@ -89,6 +91,11 @@ export function parseHostLine(line: string): HostLine {
       }
       return { kind: 'message', message: { type: 'notify', title, body } };
     }
+    case 'restart':
+      if (!onlyProperties(message, ['type'])) {
+        return invalid('unknown property');
+      }
+      return { kind: 'message', message: { type: 'restart' } };
     default:
       return { kind: 'unknown', type: message['type'] };
   }

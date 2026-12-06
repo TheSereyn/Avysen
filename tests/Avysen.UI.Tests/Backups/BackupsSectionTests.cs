@@ -32,7 +32,7 @@ public class BackupsSectionTests
 
         var rows = section.FindAll(".backup-list li").Select(row => string.Join(" | ", row.Children.Select(child => child.TextContent))).ToList();
         await Assert.That(rows).IsEquivalentTo(
-            ["1 Jul 2026, 09:15 | Before an upgrade | 3.3 MB", "30 Jun 2026, 12:00 | Daily | 821 KB"],
+            ["1 Jul 2026, 09:15 | Before an upgrade | 3.3 MB | Restore…", "30 Jun 2026, 12:00 | Daily | 821 KB | Restore…"],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
@@ -152,6 +152,121 @@ public class BackupsSectionTests
         section.FindAll("button").Single(button => button.TextContent == "Choose folder…").Click();
 
         await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("Choosing a folder needs the Avysen desktop app.");
+    }
+
+    [Test]
+    public async Task Checks_a_listed_backup_and_asks_before_restoring_it()
+    {
+        using var context = new AppTestContext();
+        var backup = AddDaily(context);
+        var section = context.Render<BackupsSection>();
+
+        section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
+
+        await Assert.That(context.RestoreStore.Checked).IsEquivalentTo([backup.Path]);
+        var confirm = section.Find("[role=group]");
+        await Assert.That(confirm.GetAttribute("aria-labelledby")).IsEqualTo("restore-question");
+        await Assert.That(section.Find("#restore-question").TextContent).IsEqualTo("Restore the backup from 30 Jun 2026, 12:00?");
+        await Assert.That(confirm.TextContent).Contains("Daily, 1,234 records, made by Avysen 0.2.0.");
+        await Assert.That(confirm.TextContent).Contains("the restore finishes when you restart Avysen.");
+        await Assert.That(context.RestoreStore.Staged).IsEmpty();
+    }
+
+    [Test]
+    public async Task Restores_and_restarts_through_the_shell()
+    {
+        using var context = new AppTestContext();
+        var restarts = 0;
+        using var connected = context.Restart.Connect(() =>
+        {
+            restarts++;
+            return Task.CompletedTask;
+        });
+        var backup = AddDaily(context);
+        var section = context.Render<BackupsSection>();
+        section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
+        await Assert.That(section.Find("[role=group]").TextContent).Contains("Avysen restarts with the restored data.");
+
+        section.FindAll("[role=group] button").Single(button => button.TextContent == "Restore").Click();
+
+        await Assert.That(context.RestoreStore.Staged).IsEquivalentTo([backup.Path]);
+        await Assert.That(restarts).IsEqualTo(1);
+        await Assert.That(context.BackupStore.List(context.BackupStore.Folder).Select(listed => listed.Kind)).Contains(BackupKind.BeforeRestore);
+        await Assert.That(section.Find("[role=status]").TextContent).IsEqualTo("Restarting Avysen…");
+        await Assert.That(section.FindAll("[role=group]")).IsEmpty();
+        await Assert.That(section.Find("button").HasAttribute("disabled")).IsTrue();
+    }
+
+    [Test]
+    public async Task Says_to_restart_by_hand_without_the_shell()
+    {
+        using var context = new AppTestContext();
+        AddDaily(context);
+        var section = context.Render<BackupsSection>();
+        section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
+
+        section.FindAll("[role=group] button").Single(button => button.TextContent == "Restore").Click();
+
+        await Assert.That(section.Find("[role=status]").TextContent).IsEqualTo("The backup is ready. Restart Avysen to finish restoring.");
+    }
+
+    [Test]
+    public async Task Cancel_restores_nothing()
+    {
+        using var context = new AppTestContext();
+        AddDaily(context);
+        var section = context.Render<BackupsSection>();
+        section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
+
+        section.FindAll("[role=group] button").Single(button => button.TextContent == "Cancel").Click();
+
+        await Assert.That(section.FindAll("[role=group]")).IsEmpty();
+        await Assert.That(context.RestoreStore.Staged).IsEmpty();
+    }
+
+    [Test]
+    public async Task Shows_why_a_backup_cannot_be_restored()
+    {
+        using var context = new AppTestContext();
+        context.RestoreStore.Refusal = "This backup can't be restored. It was made by a newer version of Avysen.";
+        AddDaily(context);
+        var section = context.Render<BackupsSection>();
+
+        section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
+
+        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("This backup can't be restored. It was made by a newer version of Avysen.");
+        await Assert.That(section.FindAll("[role=group]")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Restores_from_a_file_chosen_with_the_system_chooser()
+    {
+        using var context = new AppTestContext();
+        context.JSInterop.Setup<string?>("avysen.chooseBackup").SetResult("/media/usb/avysen-backup-20260630T110000Z-daily.zip");
+        var section = context.Render<BackupsSection>();
+
+        section.FindAll("button").Single(button => button.TextContent == "Restore from a file…").Click();
+
+        await Assert.That(context.RestoreStore.Checked).IsEquivalentTo(["/media/usb/avysen-backup-20260630T110000Z-daily.zip"]);
+        await Assert.That(section.FindAll("[role=group]")).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Says_the_file_chooser_needs_the_desktop_app()
+    {
+        using var context = new AppTestContext();
+        context.JSInterop.Setup<string?>("avysen.chooseBackup").SetException(new Microsoft.JSInterop.JSException("avysen is not defined"));
+        var section = context.Render<BackupsSection>();
+
+        section.FindAll("button").Single(button => button.TextContent == "Restore from a file…").Click();
+
+        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("Choosing a file needs the Avysen desktop app.");
+    }
+
+    private static Backup AddDaily(AppTestContext context)
+    {
+        var folder = context.BackupStore.Folder;
+        return context.BackupStore.Add(folder, new Backup(Path.Combine(folder, "avysen-backup-20260630T110000Z-daily.zip"), new DateTimeOffset(2026, 6, 30, 11, 0, 0, TimeSpan.Zero), BackupKind.Daily, 840_000));
     }
 
     [Test]
