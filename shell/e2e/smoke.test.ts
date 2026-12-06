@@ -62,15 +62,8 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await until(() => window.evaluate((w) => w.isVisible()), 'the app window to show');
     await until(async () => app.windows().every((w) => !w.url().endsWith('splash.html')), 'the splash to close');
 
-    // The app frame: Ctrl+/ lists the keyboard shortcuts and Escape closes them. Keys pressed before
-    // the page is interactive go unhandled, so press until the list shows.
-    const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
-    await until(async () => {
-      await page.keyboard.press('Control+Slash');
-      return shortcuts.isVisible();
-    }, 'Ctrl+/ to show the keyboard shortcuts');
-    await page.keyboard.press('Escape');
-    await shortcuts.waitFor({ state: 'detached' });
+    // The app frame: Ctrl+/ lists the keyboard shortcuts and Escape closes them.
+    await untilInteractive(page);
 
     // Areas: create one, give it a sub-area, and both show in the sidebar as a tree.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Areas', exact: true }).click();
@@ -175,6 +168,8 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     assert.equal(listFiles(backups).filter((name) => name.endsWith('-manual.zip')).length, 1);
     assert.equal(listFiles(secondFolder).filter((name) => name.endsWith('-manual.zip')).length, 1);
     await page.locator('.backup-list li').filter({ hasText: 'Backed up by you' }).waitFor();
+    await page.getByRole('button', { name: 'Stop copying' }).click();
+    await page.locator('#second-folder', { hasText: 'No second folder' }).waitFor();
     rmSync(secondFolder, { recursive: true, force: true });
 
     await sidebar.getByRole('link', { name: 'Home' }).first().click();
@@ -250,10 +245,12 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
   try {
     const page = await appPage(app);
     await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    await untilInteractive(page);
     const sidebar = page.getByRole('navigation', { name: 'Main' });
 
     // Back up, then add a capture the backup doesn't have.
     await sidebar.getByRole('link', { name: 'Settings' }).click();
+    await page.locator('#backup-folder').waitFor();
     await page.getByRole('button', { name: 'Back up now' }).click();
     await page.getByRole('status').filter({ hasText: 'Backed up' }).waitFor();
     await sidebar.getByRole('link', { name: 'Inbox' }).click();
@@ -276,6 +273,8 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
     await restoredSidebar.getByRole('link', { name: 'Inbox' }).click();
     await restored.locator('h1', { hasText: 'Inbox' }).waitFor();
     await restored.getByLabel('Capture', { exact: true }).waitFor();
+    // Captured by the previous test, before the backup.
+    await restored.getByText('Started from a desktop shortcut').waitFor();
     assert.equal(await restored.getByText('Added after the backup').count(), 0);
     await restoredSidebar.getByRole('link', { name: 'Settings' }).click();
     await restored.locator('.backup-list li').filter({ hasText: 'Before a restore' }).waitFor();
@@ -287,6 +286,20 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
     }
   }
 });
+
+/**
+ * Waits until the page is interactive, using Ctrl+/, which lists the keyboard shortcuts, and Escape,
+ * which closes them. Keys and clicks before then go unhandled, so press until the list shows.
+ */
+async function untilInteractive(page: Page): Promise<void> {
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await until(async () => {
+    await page.keyboard.press('Control+Slash');
+    return shortcuts.isVisible();
+  }, 'Ctrl+/ to show the keyboard shortcuts');
+  await page.keyboard.press('Escape');
+  await shortcuts.waitFor({ state: 'detached' });
+}
 
 /** The window showing the host's page, once the launch redirect has landed on it. */
 async function appPage(app: ElectronApplication): Promise<Page> {
