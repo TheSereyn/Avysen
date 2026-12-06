@@ -1,0 +1,29 @@
+.link {
+  margin-block: var(--space-12) var(--space-24);
+}
+
+.capture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  justify-items: start;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.process {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: var(--space-12);
+  justify-self: stretch;
+  max-width: 32rem;
+}
+
+.wide,
+.process ::deep .wide {
+  grid-column: 1 / -1;
+}

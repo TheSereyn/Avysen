@@ -19,7 +19,7 @@ public class InboxPageTests
         var page = context.Render<InboxPage>();
 
         await Assert.That(page.Find("h1").TextContent).IsEqualTo("Inbox");
-        await Assert.That(page.Find(".empty").TextContent).IsEqualTo("Nothing to process. New captures land here.");
+        await Assert.That(page.Find(".empty-state p").TextContent).IsEqualTo("Nothing to process. New captures land here.");
     }
 
     [Test]
@@ -33,12 +33,12 @@ public class InboxPageTests
 
         var page = context.Render<InboxPage>();
 
-        await Assert.That(page.FindAll(".capture-text").Select(text => text.TextContent)).IsEquivalentTo(["Ring the garage\nabout the MOT", "Read this"], CollectionOrdering.Matching);
-        var link = page.Find(".capture-link a");
+        await Assert.That(page.FindAll(".capture .text").Select(text => text.TextContent)).IsEquivalentTo(["Ring the garage\nabout the MOT", "Read this"], CollectionOrdering.Matching);
+        var link = page.Find(".capture .link a");
         await Assert.That(link.GetAttribute("href")).IsEqualTo("https://example.com/article");
         await Assert.That(link.GetAttribute("target")).IsEqualTo("_blank");
         await Assert.That(link.GetAttribute("rel")).IsEqualTo("noopener noreferrer");
-        await Assert.That(page.Find(".capture-list time").TextContent).IsEqualTo("Captured 1 Jul 2026, 10:00");
+        await Assert.That(page.FindAll(".capture-list time")[0].Children.Select(part => part.TextContent)).IsEquivalentTo(["1 Jul", "10:00"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -48,14 +48,34 @@ public class InboxPageTests
         var page = context.Render<InboxPage>();
 
         page.Find("#capture-text").Change("Buy a birthday card");
+        page.FindAll("#capture-text-form button").Single(button => button.TextContent.Trim() == "Add a link").Click();
         page.Find("#capture-link").Change("https://example.com/cards");
-        page.Find(".capture-form").Submit();
+        page.Find("#capture-text-form").Submit();
 
         var capture = (await context.Captures.ListInboxAsync()).Single();
         await Assert.That(capture.Text).IsEqualTo("Buy a birthday card");
         await Assert.That(capture.Link).IsEqualTo("https://example.com/cards");
-        await Assert.That(page.Find(".capture-text").TextContent).IsEqualTo("Buy a birthday card");
+        await Assert.That(page.Find(".capture .text").TextContent).IsEqualTo("Buy a birthday card");
         await Assert.That(page.Find("#capture-text").GetAttribute("value")).IsEqualTo("");
+        await Assert.That(page.FindAll("#capture-link")).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_link_shows_when_asked_for_and_is_forgotten_when_put_away()
+    {
+        using var context = new AppTestContext();
+        var page = context.Render<InboxPage>();
+        await Assert.That(page.FindAll("#capture-link")).IsEmpty();
+
+        page.Find("#capture-text-form button[aria-expanded=false]").Click();
+        page.Find("#capture-link").Change("https://example.com/cards");
+        await Assert.That(page.Find("#capture-link").GetAttribute("form")).IsEqualTo("capture-text-form");
+
+        page.Find("#capture-text-form button[aria-expanded=true]").Click();
+        page.Find("#capture-text").Change("Buy a birthday card");
+        page.Find("#capture-text-form").Submit();
+
+        await Assert.That((await context.Captures.ListInboxAsync()).Single().Link).IsNull();
     }
 
     [Test]
@@ -65,10 +85,11 @@ public class InboxPageTests
         var page = context.Render<InboxPage>();
 
         page.Find("#capture-text").Change("Read this");
+        page.FindAll("#capture-text-form button").Single(button => button.TextContent.Trim() == "Add a link").Click();
         page.Find("#capture-link").Change("example.com");
-        page.Find(".capture-form").Submit();
+        page.Find("#capture-text-form").Submit();
 
-        await Assert.That(page.Find("[role=alert]").TextContent).IsEqualTo("A link must be a web address starting with http:// or https://.");
+        await Assert.That(page.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A link must be a web address starting with http:// or https://.");
         await Assert.That(await context.Captures.ListInboxAsync()).IsEmpty();
     }
 
@@ -109,7 +130,7 @@ public class InboxPageTests
         var page = context.Render<InboxPage>();
 
         page.Find("button[aria-label='Make a task from Ring the garage']").Click();
-        page.FindAll("form[role=group] button").Single(button => button.TextContent == "Cancel").Click();
+        page.FindAll("form[role=group] button").Single(button => button.TextContent.Trim() == "Cancel").Click();
 
         await Assert.That(page.FindAll("form[role=group]")).IsEmpty();
         await Assert.That(await context.Tasks.ListAsync()).IsEmpty();
@@ -127,7 +148,7 @@ public class InboxPageTests
         page.Find("#process-title").Change(" ");
         page.Find("form[role=group]").Submit();
 
-        await Assert.That(page.Find("[role=alert]").TextContent).IsEqualTo("A task needs a title.");
+        await Assert.That(page.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A task needs a title.");
         await Assert.That(page.FindAll("form[role=group]").Count).IsEqualTo(1);
         await Assert.That(await context.Tasks.ListAsync()).IsEmpty();
     }
@@ -148,7 +169,7 @@ public class InboxPageTests
         layout.Find(".toast-action").Click();
 
         await Assert.That((await context.Captures.FindAsync(capture.Id))!.State).IsEqualTo(CaptureState.New);
-        layout.WaitForAssertion(() => layout.Find(".capture-text").MarkupMatches("<p class=\"capture-text\">Maybe learn the ukulele</p>"));
+        layout.WaitForAssertion(() => layout.Find(".capture .text").MarkupMatches("<p class=\"text\">Maybe learn the ukulele</p>"));
     }
 
     [Test]
@@ -161,7 +182,7 @@ public class InboxPageTests
 
         page.Find("button[aria-label='Discard Ring the garage']").Click();
 
-        await Assert.That(page.Find("[role=alert]").TextContent).IsEqualTo("This capture was changed somewhere else, so it wasn't discarded. The Inbox now shows the latest.");
+        await Assert.That(page.Find("[role=alert]").TextContent.Trim()).IsEqualTo("This capture was changed somewhere else, so it wasn't discarded. The Inbox now shows the latest.");
         await Assert.That((await context.Captures.FindAsync(capture.Id))!.State).IsEqualTo(CaptureState.New);
     }
 

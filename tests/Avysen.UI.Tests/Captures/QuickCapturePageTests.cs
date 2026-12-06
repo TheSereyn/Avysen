@@ -79,7 +79,7 @@ public class QuickCapturePageTests
         page.Find("#quick-capture").Input(new string('a', Core.Captures.Capture.TextMaxLength + 1));
         page.Find("form").Submit();
 
-        await Assert.That(page.Find("[role=alert]").TextContent).IsEqualTo("A capture can be at most 10,000 characters.");
+        await Assert.That(page.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A capture can be at most 10,000 characters.");
         await Assert.That(page.Find("#quick-capture").GetAttribute("value")!.Length).IsEqualTo(Core.Captures.Capture.TextMaxLength + 1);
         await Assert.That(context.JSInterop.Invocations.Any(invocation => invocation.Identifier == CloseCapture)).IsFalse();
     }
@@ -108,7 +108,7 @@ public class QuickCapturePageTests
         capture.Find("#quick-capture").Input("Buy a birthday card");
         capture.Find("form").Submit();
 
-        inbox.WaitForAssertion(() => inbox.Find(".capture-text").MarkupMatches("<p class=\"capture-text\">Buy a birthday card</p>"));
+        inbox.WaitForAssertion(() => inbox.Find(".capture .text").MarkupMatches("<p class=\"text\">Buy a birthday card</p>"));
         await Assert.That(inbox.FindAll(".capture-list li").Count).IsEqualTo(1);
     }
 

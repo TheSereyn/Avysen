@@ -9,14 +9,14 @@
 <PageTitle>Quick capture · Avysen</PageTitle>
 
 <form class="quick-capture-form" @onsubmit="SaveAsync">
+    <span class="ring" aria-hidden="true"></span>
     <input id="quick-capture" @ref="_input" @bind="_text" @bind:event="oninput" @onkeydown="OnKeyDown"
            aria-label="Capture" placeholder="Capture a thought, then press Enter" maxlength="@Capture.TextMaxLength" autocomplete="off" autofocus />
+    @if (_message is not null)
+    {
+        <p class="error" role="alert">@_message</p>
+    }
 </form>
-
-@if (_message is not null)
-{
-    <p class="form-error" role="alert">@_message</p>
-}
 
 @code {
     private ElementReference _input;

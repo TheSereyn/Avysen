@@ -1,8 +1,9 @@
 @* One line for adding something by its title. Enter or the button adds it. *@
-<form @attributes="Passed" class="@Attributes.Classes(Passed, "quick-add")" @onsubmit="OnAdd">
+<form @attributes="Passed" id="@FormId" class="@Attributes.Classes(Passed, "quick-add")" @onsubmit="OnAdd">
     <Icon Name="IconName.Plus" />
     <label class="visually-hidden" for="@InputId">@Label</label>
     <TextInput id="@InputId" placeholder="@(Placeholder ?? Label)" maxlength="@MaxLength" Value="@Value" ValueChanged="ValueChanged" @ref="_input" />
+    @Extra
     <Button Type="submit" Small>@ButtonText</Button>
 </form>
 
@@ -36,10 +37,17 @@
     [Parameter]
     public EventCallback OnAdd { get; set; }
 
+    /// <summary>Another button on the line, such as one for adding a link.</summary>
+    [Parameter]
+    public RenderFragment? Extra { get; set; }
+
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Passed { get; set; }
 
     private string InputId => Id ?? _generatedId;
+
+    /// <summary>The form's id, for a field elsewhere that belongs to it.</summary>
+    private string FormId => InputId + "-form";
 
     public ValueTask FocusAsync() => _input?.FocusAsync() ?? ValueTask.CompletedTask;
 }
