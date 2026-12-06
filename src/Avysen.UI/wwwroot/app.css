@@ -14,7 +14,7 @@
     --focus: light-dark(#3a5fcd, #8aa4f0);
     --danger: light-dark(#b3261e, #f2b8b5);
 
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, sans-serif;
+    font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, sans-serif;
     font-size: 100%;
     line-height: 1.5;
 }

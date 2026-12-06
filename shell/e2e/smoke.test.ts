@@ -65,6 +65,14 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     // The app frame: Ctrl+/ lists the keyboard shortcuts and Escape closes them.
     await untilInteractive(page);
 
+    // The app's own font loads, and the licences of the font and icons come with it.
+    assert.ok(await page.evaluate(async () => (await document.fonts.load('1rem "Atkinson Hyperlegible Next"')).length > 0), 'the font did not load');
+
+    for (const [licence, text] of [['atkinson-hyperlegible-next', 'SIL OPEN FONT LICENSE'], ['lucide', 'ISC License']] as const) {
+      const served = await page.evaluate(async (name) => (await fetch(`/_content/Avysen.UI/licences/${name}.txt`)).text(), licence);
+      assert.ok(served.includes(text), `the ${licence} licence is missing`);
+    }
+
     // Areas: create one, give it a sub-area, and both show in the sidebar as a tree.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Areas', exact: true }).click();
     await page.getByLabel('New area').fill('Home');

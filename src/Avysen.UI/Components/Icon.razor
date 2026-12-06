@@ -1,0 +1,12 @@
+@* An icon in the colour and size of the text around it. It's decoration unless it has a label. *@
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+     focusable="false" role="@(Label is null ? null : "img")" aria-label="@Label" aria-hidden="@(Label is null ? "true" : null)">@IconShapes.Of(Name)</svg>
+
+@code {
+    [Parameter, EditorRequired]
+    public IconName Name { get; set; }
+
+    /// <summary>What the icon means, when nothing beside it says so.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+}
