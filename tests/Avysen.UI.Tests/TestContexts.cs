@@ -44,6 +44,9 @@ internal sealed class AppTestContext : BunitContext
         BackupStore = new MemoryBackupStore(Time);
         Services.AddSingleton<IBackupStore>(BackupStore);
         Services.AddSingleton<BackupService>();
+        Services.AddSingleton<IRestoreStore>(RestoreStore);
+        Services.AddSingleton(Restart);
+        Services.AddSingleton<RestoreService>();
         Services.AddScoped<AreaTreeState>();
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
@@ -63,6 +66,10 @@ internal sealed class AppTestContext : BunitContext
     public MemoryBackupStore BackupStore { get; }
 
     public BackupService Backups => Services.GetRequiredService<BackupService>();
+
+    public ScriptedRestoreStore RestoreStore { get; } = new();
+
+    public AppRestart Restart { get; } = new();
 
     public AreaService Areas => Services.GetRequiredService<AreaService>();
 

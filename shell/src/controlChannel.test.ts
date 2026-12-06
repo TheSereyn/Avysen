@@ -23,6 +23,10 @@ test('reads a notification', () => {
   });
 });
 
+test('reads restart', () => {
+  assert.deepEqual(parseHostLine('{"type":"restart"}'), { kind: 'message', message: { type: 'restart' } });
+});
+
 test('reports an unknown type without treating it as invalid', () => {
   assert.deepEqual(parseHostLine('{"type":"show-window"}'), { kind: 'unknown', type: 'show-window' });
 });
@@ -42,6 +46,7 @@ for (const [line, reason] of [
   ['{"type":"captureShortcut","accelerator":"Control+Alt+ "}', 'captureShortcut needs an accelerator such as Control+Alt+Space'],
   ['{"type":"captureShortcut","accelerator":7}', 'captureShortcut needs an accelerator such as Control+Alt+Space'],
   ['{"type":"notify","title":"Backup","body":"Done","extra":1}', 'unknown property'],
+  ['{"type":"restart","now":true}', 'unknown property'],
   ['{"type":"notify","title":" ","body":"Done"}', 'notify needs a title of up to 100 characters and a body of up to 500'],
   ['{"type":"notify","title":"Backup"}', 'notify needs a title of up to 100 characters and a body of up to 500'],
   [`{"type":"notify","title":"Backup","body":"${'x'.repeat(501)}"}`, 'notify needs a title of up to 100 characters and a body of up to 500'],

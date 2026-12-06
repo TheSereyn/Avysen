@@ -244,6 +244,50 @@ test('avysen --capture starts with quick capture open and the app in the tray', 
   }
 });
 
+test('restores a backup: the host restarts with the data as it was', { timeout: 180_000 }, async () => {
+  const app = await _electron.launch({ executablePath: appExecutable, args: appArgs, cwd: shellFolder, env, timeout: 60_000 });
+  const electronProcess = app.process();
+  try {
+    const page = await appPage(app);
+    await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+
+    // Back up, then add a capture the backup doesn't have.
+    await sidebar.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Back up now' }).click();
+    await page.getByRole('status').filter({ hasText: 'Backed up' }).waitFor();
+    await sidebar.getByRole('link', { name: 'Inbox' }).click();
+    await page.locator('h1', { hasText: 'Inbox' }).waitFor();
+    await page.getByLabel('Capture', { exact: true }).fill('Added after the backup');
+    await page.getByRole('button', { name: 'Add to Inbox' }).click();
+    await page.getByText('Added after the backup').waitFor();
+
+    // Restore the newest manual backup. The shell restarts the host, and a new app window loads.
+    await sidebar.getByRole('link', { name: 'Settings' }).click();
+    await page.locator('.backup-list li').filter({ hasText: 'Backed up by you' }).first().getByRole('button', { name: /^Restore the backup from/ }).click();
+    const confirm = page.getByRole('group', { name: /^Restore the backup from/ });
+    await confirm.getByText('Avysen restarts with the restored data.').waitFor();
+    await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
+    await until(async () => page.isClosed(), 'the old app window to close');
+    const restored = await appPage(app);
+    await restored.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    const restoredSidebar = restored.getByRole('navigation', { name: 'Main' });
+
+    await restoredSidebar.getByRole('link', { name: 'Inbox' }).click();
+    await restored.locator('h1', { hasText: 'Inbox' }).waitFor();
+    await restored.getByLabel('Capture', { exact: true }).waitFor();
+    assert.equal(await restored.getByText('Added after the backup').count(), 0);
+    await restoredSidebar.getByRole('link', { name: 'Settings' }).click();
+    await restored.locator('.backup-list li').filter({ hasText: 'Before a restore' }).waitFor();
+    assert.match(hostLog(), /Restored the database from the backup chosen before restarting\./);
+  } finally {
+    if (electronProcess.exitCode === null) {
+      await app.evaluate(({ app: electronApp }) => electronApp.quit());
+      await new Promise((resolve) => electronProcess.once('exit', resolve));
+    }
+  }
+});
+
 /** The window showing the host's page, once the launch redirect has landed on it. */
 async function appPage(app: ElectronApplication): Promise<Page> {
   let found: Page | undefined;

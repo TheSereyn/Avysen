@@ -5,4 +5,5 @@ export const channels = {
   closeCapture: 'avysen:close-capture',
   captureReady: 'avysen:capture-ready',
   chooseFolder: 'avysen:choose-folder',
+  chooseBackup: 'avysen:choose-backup',
 } as const;

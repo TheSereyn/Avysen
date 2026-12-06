@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject BackupService Backups
+@inject RestoreService Restore
 @inject UserClock Clock
 @inject IJSRuntime JS
 
@@ -55,6 +56,20 @@
     }
 
     <h3 id="backup-list-heading">Your backups</h3>
+    @if (_restoring is { } restoring)
+    {
+        <div class="confirm restore-confirm" role="group" aria-labelledby="restore-question">
+            <p id="restore-question"><strong>Restore the backup from @TaskFormat.When(restoring.Details.CreatedAt, Clock)?</strong></p>
+            <p>@Describe(restoring.Details) Your data as it is now is backed up first, then @(Restore.CanRestart ? "Avysen restarts with the restored data." : "the restore finishes when you restart Avysen.")</p>
+            <button type="button" class="primary" @onclick="RestoreAsync" disabled="@_working">Restore</button>
+            <button type="button" @onclick="CancelRestore" disabled="@_working">Cancel</button>
+        </div>
+    }
+
+    <div class="actions">
+        <button type="button" @onclick="ChooseBackupAsync" disabled="@_working">Restore from a file…</button>
+    </div>
+
     @if (_list.Count == 0)
     {
         <p class="empty">No backups yet.</p>
@@ -68,6 +83,8 @@
                     <time datetime="@backup.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@TaskFormat.When(backup.CreatedAt, Clock)</time>
                     <span class="backup-kind">@BackupFormat.Kind(backup.Kind)</span>
                     <span class="backup-size">@BackupFormat.Size(backup.Size)</span>
+                    <button type="button" aria-label="Restore the backup from @TaskFormat.When(backup.CreatedAt, Clock)"
+                            @onclick="() => CheckAsync(backup.Path)" disabled="@_working">Restore…</button>
                 </li>
             }
         </ul>
@@ -76,6 +93,7 @@
 
 @code {
     private BackupSettings? _settings;
+    private (string Path, BackupDetails Details)? _restoring;
     private IReadOnlyList<Backup> _list = [];
     private bool _working;
     private string? _status;
@@ -157,6 +175,71 @@
         if (folder is not null)
         {
             await SaveAsync(() => Backups.SetSecondFolderAsync(folder));
+        }
+    }
+
+    private async Task ChooseBackupAsync()
+    {
+        string? path;
+        try
+        {
+            path = await JS.InvokeAsync<string?>("avysen.chooseBackup");
+        }
+        catch (JSException)
+        {
+            _error = "Choosing a file needs the Avysen desktop app.";
+            return;
+        }
+
+        if (path is not null)
+        {
+            await CheckAsync(path);
+        }
+    }
+
+    /// <summary>Checks the backup before asking to restore it, so a damaged or newer one is refused up front.</summary>
+    private async Task CheckAsync(string path)
+    {
+        (_working, _status, _error, _restoring) = (true, null, null, null);
+        try
+        {
+            _restoring = (path, await Restore.CheckAsync(path));
+        }
+        catch (BackupException exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    private void CancelRestore() => _restoring = null;
+
+    /// <summary>"Daily, 1,234 records, made by Avysen 0.2.0."</summary>
+    private static string Describe(BackupDetails details) =>
+        $"{BackupFormat.Kind(details.Kind)}, {details.Records.ToString("N0", CultureInfo.CurrentCulture)} {(details.Records == 1 ? "record" : "records")}, made by Avysen {details.AppVersion}.";
+
+    private async Task RestoreAsync()
+    {
+        if (_restoring is not { } restoring)
+        {
+            return;
+        }
+
+        (_working, _status, _error) = (true, "Restoring…", null);
+        try
+        {
+            var restarting = await Restore.RestoreAsync(restoring.Path);
+            _restoring = null;
+            _status = restarting ? "Restarting Avysen…" : "The backup is ready. Restart Avysen to finish restoring.";
+            // Nothing more happens here: the host stops, and the app reloads once it is back.
+            _working = restarting;
+        }
+        catch (BackupException exception)
+        {
+            (_status, _error, _working) = (null, exception.Message, false);
         }
     }
 
