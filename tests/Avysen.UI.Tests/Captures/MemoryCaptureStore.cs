@@ -33,15 +33,22 @@ internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? ti
             .Select(Copy)
             .ToList());
 
-    public Task AddAsync(Capture capture, CancellationToken cancellationToken = default)
+    /// <summary>While set, adding waits for it, as a slow save would.</summary>
+    public TaskCompletionSource? HoldAdds { get; set; }
+
+    public async Task AddAsync(Capture capture, CancellationToken cancellationToken = default)
     {
+        if (HoldAdds is { } hold)
+        {
+            await hold.Task;
+        }
+
         Fail();
         capture.Id = Guid.CreateVersion7();
         capture.Revision = 1;
         capture.CreatedAt = capture.UpdatedAt = time?.GetUtcNow() ?? default;
         _captures[capture.Id] = Copy(capture);
         _added.Add(capture.Id);
-        return Task.CompletedTask;
     }
 
     public Task UpdateAsync(Capture capture, CancellationToken cancellationToken = default)

@@ -4,7 +4,8 @@
 @inject InboxChanges Inbox
 @inject IJSRuntime JS
 
-@* The page in the shell's quick capture window. Enter saves to the Inbox and closes; Escape closes. *@
+@* The page in the shell's quick capture window. Enter saves to the Inbox and closes; Escape closes.
+   The shell also hides the window when it loses focus, which leaves this page and its text as they are. *@
 <PageTitle>Quick capture · Avysen</PageTitle>
 
 <form class="quick-capture-form" @onsubmit="SaveAsync">
@@ -21,6 +22,7 @@
     private ElementReference _input;
     private string _text = "";
     private string? _message;
+    private bool _saving;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -34,24 +36,43 @@
 
     private async Task SaveAsync()
     {
+        // A second Enter while a save is under way would save the text twice.
+        if (_saving)
+        {
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(_text))
         {
             await CloseAsync();
             return;
         }
 
+        var text = _text;
+        _saving = true;
         try
         {
             // The text is saved first; anything after it can fail without losing it.
-            await Captures.CaptureAsync(_text);
+            await Captures.CaptureAsync(text);
         }
         catch (RuleException exception)
         {
             _message = exception.Message;
             return;
         }
+        finally
+        {
+            _saving = false;
+        }
 
         await Inbox.NotifyAsync();
+        if (_text != text)
+        {
+            // Reopened and changed while saving, as the window can be once it hides: keep the new text.
+            _message = null;
+            return;
+        }
+
         await CloseAsync();
     }
 

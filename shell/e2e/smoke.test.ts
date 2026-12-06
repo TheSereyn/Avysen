@@ -152,6 +152,20 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to close without saving');
     assert.equal(await page.getByText('Never mind').count(), 0);
 
+    // Losing focus, as after a click elsewhere, hides it without saving and keeps what was typed.
+    await pressCaptureShortcut(window);
+    await until(() => captureWindow.evaluate((w) => w.isVisible()), 'quick capture to open for a third time', 5_000);
+    await until(() => captureWindow.evaluate((w) => w.isFocused()), 'quick capture to have focus', 5_000);
+    await capture.keyboard.type('Half a thought');
+    await window.evaluate((w) => w.focus());
+    await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to hide when it loses focus');
+    assert.equal(await page.getByText('Half a thought').count(), 0);
+    await pressCaptureShortcut(window);
+    await until(() => captureWindow.evaluate((w) => w.isVisible()), 'quick capture to open with the text kept', 5_000);
+    assert.equal(await capture.locator('#quick-capture').inputValue(), 'Half a thought');
+    await capture.keyboard.press('Escape');
+    await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to close after losing focus');
+
     // Backups: the first daily backup is taken at start. Back up now in Settings writes another, and
     // copies it to a second folder chosen through the system's chooser, stood in for here.
     const backups = path.join(dataDirectory, 'backups');
