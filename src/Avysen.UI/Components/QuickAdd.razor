@@ -1,0 +1,45 @@
+@* One line for adding something by its title. Enter or the button adds it. *@
+<form @attributes="Passed" class="@Attributes.Classes(Passed, "quick-add")" @onsubmit="OnAdd">
+    <Icon Name="IconName.Plus" />
+    <label class="visually-hidden" for="@InputId">@Label</label>
+    <TextInput id="@InputId" placeholder="@(Placeholder ?? Label)" maxlength="@MaxLength" Value="@Value" ValueChanged="ValueChanged" @ref="_input" />
+    <Button Type="submit" Small>@ButtonText</Button>
+</form>
+
+@code {
+    private readonly string _generatedId = $"quick-add-{Guid.NewGuid():N}";
+    private TextInput? _input;
+
+    /// <summary>What's being added: "New task".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>Shown in the empty field. The label, unless this says otherwise.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public string ButtonText { get; set; } = "Add";
+
+    [Parameter]
+    public string? Id { get; set; }
+
+    [Parameter]
+    public int? MaxLength { get; set; }
+
+    [Parameter]
+    public string Value { get; set; } = "";
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnAdd { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    private string InputId => Id ?? _generatedId;
+
+    public ValueTask FocusAsync() => _input?.FocusAsync() ?? ValueTask.CompletedTask;
+}

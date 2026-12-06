@@ -76,7 +76,7 @@ public class TaskViewTests
         await AddAsync(context, "Call the bank", _today);
         var layout = RenderInLayout<TodayPage>(context);
 
-        layout.Find("input[aria-label='Done: Call the bank']").Change(true);
+        layout.Find("input[aria-label='Done: Call the bank']").Click();
 
         await Assert.That(Titles(layout)).IsEmpty();
         await Assert.That(layout.Find(".toast").TextContent).Contains("Completed: “Call the bank”");
@@ -158,7 +158,7 @@ public class TaskViewTests
         await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
         var page = context.Render<TodayPage>();
 
-        page.Find("input[aria-label='Done: Paint the shed']").Change(true);
+        page.Find("input[aria-label='Done: Paint the shed']").Click();
 
         await Assert.That(page.Find(".task-panel span").TextContent).IsEqualTo("1 open subtask. Complete it too?");
         await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
@@ -167,6 +167,23 @@ public class TaskViewTests
 
         await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.Done);
         await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.Done);
+    }
+
+    [Test]
+    public async Task A_refused_completion_leaves_the_ring_open()
+    {
+        using var context = new AppTestContext();
+        var parent = await AddAsync(context, "Paint the shed", _today);
+        await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+        var page = context.Render<TodayPage>();
+
+        page.Find("input[aria-label='Done: Paint the shed']").Click();
+        page.FindAll(".task-panel button").Single(button => button.TextContent == "Keep the task open").Click();
+
+        var ring = page.Find("input[aria-label='Done: Paint the shed']");
+        await Assert.That(ring.HasAttribute("checked")).IsFalse();
+        // The browser doesn't tick the box itself, so it can't be left ticked.
+        await Assert.That(ring.HasAttribute("blazor:onclick:preventdefault")).IsTrue();
     }
 
     [Test]

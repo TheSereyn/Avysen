@@ -1,0 +1,4 @@
+@* A date, or none. *@
+@inherits ControlBase<DateOnly?>
+
+<input @attributes="AllAttributes" type="date" @bind:get="Value" @bind:set="SetAsync" @ref="Element" />

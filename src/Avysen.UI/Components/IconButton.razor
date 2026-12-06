@@ -1,0 +1,24 @@
+@* A button with only an icon. Its label is its accessible name and its tooltip. *@
+<button @attributes="Passed" type="button" class="@Attributes.Classes(Passed, "icon-button")" aria-label="@Label" title="@(Tooltip ?? Label)" @ref="_element">
+    <Icon Name="Icon" />
+</button>
+
+@code {
+    private ElementReference _element;
+
+    [Parameter, EditorRequired]
+    public IconName Icon { get; set; }
+
+    /// <summary>What the button does, and to what: "Snooze Call the bank".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>A shorter tooltip, such as "Snooze", where what it acts on is plain to see.</summary>
+    [Parameter]
+    public string? Tooltip { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    public ValueTask FocusAsync() => _element.FocusAsync();
+}

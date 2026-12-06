@@ -1,0 +1,4 @@
+@* Several lines of text. *@
+@inherits ControlBase<string>
+
+<textarea @attributes="AllAttributes" @bind:get="Value" @bind:set="value => SetAsync(value ?? string.Empty)" @ref="Element"></textarea>

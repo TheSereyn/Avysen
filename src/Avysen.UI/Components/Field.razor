@@ -1,0 +1,51 @@
+@* A label above a control, with an optional hint and error beneath. The control inside takes its id, and is
+   described by the hint and the error. *@
+<div @attributes="Passed" class="@Attributes.Classes(Passed, "field")">
+    <label for="@ControlId">@Label</label>
+    <CascadingValue Value="_context">@ChildContent</CascadingValue>
+    @if (Hint is not null)
+    {
+        <p class="hint" id="@HintId">@Hint</p>
+    }
+    @if (Error is not null)
+    {
+        <p class="error" id="@ErrorId" role="alert">@Error</p>
+    }
+</div>
+
+@code {
+    private readonly string _generatedId = $"field-{Guid.NewGuid():N}";
+    private FieldContext _context = new("", null, false);
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>The control's id. One is made up if it isn't given.</summary>
+    [Parameter]
+    public string? For { get; set; }
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>What's wrong with the value, and how to fix it.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    private string ControlId => For ?? _generatedId;
+
+    private string HintId => ControlId + "-hint";
+
+    private string ErrorId => ControlId + "-error";
+
+    protected override void OnParametersSet()
+    {
+        var describedBy = string.Join(' ', new[] { Hint is null ? null : HintId, Error is null ? null : ErrorId }.OfType<string>());
+        _context = new FieldContext(ControlId, describedBy.Length == 0 ? null : describedBy, Error is not null);
+    }
+}

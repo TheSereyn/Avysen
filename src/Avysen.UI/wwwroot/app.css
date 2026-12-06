@@ -71,6 +71,38 @@ kbd {
   text-align: center;
 }
 
+/* Fields, drawn by the controls in Components. */
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-4) var(--space-12);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  display: block;
+  padding-block: var(--space-8);
+  resize: vertical;
+}
+
+:is(input, select, textarea):not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+:is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+:is(input, select, textarea):disabled {
+  opacity: 0.5;
+}
+
 ::placeholder {
   color: var(--muted);
   opacity: 1;

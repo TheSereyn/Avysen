@@ -109,10 +109,12 @@ Every control has rest, hover, focus and disabled states. Focus is always the 2 
 | Button | Doing something | **Primary:** the one main action of a form, dialog or page. **Standard:** everything else. **Quiet:** minor actions beside others, such as Discard. **Danger:** deleting or replacing data. Each in normal and small, with an optional icon before its label | Use two primary buttons together, or a button to go to another page: that's a link |
 | IconButton | A repeated action in a row, where a label would be noise | One | Use it for a page's main action |
 | Field | A label above a control, with an optional hint, and an error that says how to fix it | With a hint, with an error | Use a placeholder as the only label |
-| Text input, text area, select, date, time, number | Entering a value | One style | Set widths in pixels: use a grid, or a maximum in rem |
+| TextInput, TextArea, Select, DateInput, TimeInput, NumberInput | Entering a value | One style | Set widths in pixels: use a grid, or a maximum in rem |
 | QuickAdd | Adding something by its title alone | One: a plus, a field on a single line, and a button that shows while the field is in use | Use it when more than one value is needed |
 | CompletionRing | Completing a task or subtask | Normal (22 px) and small (18 px); open, done, and disabled for a cancelled task | Use it for settings or selection |
 | ShortcutKeys | Showing keys to press | One | |
+
+In code, every control takes extra attributes, such as `id`, `maxlength` and `aria-*`, and event handlers. A control inside a Field takes its id from the field, and is described by the field's hint and error, without being told to. CompletionRing only ever shows the task's real status: a click asks for a change, and the ring fills when the task is done.
 
 ### Page
 

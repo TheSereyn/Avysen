@@ -9,8 +9,8 @@
     <div class="task-line">
         @if (Actions)
         {
-            <input type="checkbox" checked="@(Task.Status == WorkTaskStatus.Done)" aria-label="@($"Done: {Task.Title}")"
-                   disabled="@(Task.Status == WorkTaskStatus.Cancelled)" @onchange="e => ToggleDoneAsync(e.Value is true)" />
+            <CompletionRing Checked="Task.Status == WorkTaskStatus.Done" Label="@($"Done: {Task.Title}")"
+                            disabled="@(Task.Status == WorkTaskStatus.Cancelled)" OnChange="ToggleDoneAsync" />
         }
         <a href="@($"tasks/{Task.Id}")">@Task.Title</a>
         <span class="task-meta">

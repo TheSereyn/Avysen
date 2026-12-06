@@ -1,0 +1,4 @@
+@* One line of text, or another type of text given as type="url" and so on. *@
+@inherits ControlBase<string>
+
+<input @attributes="AllAttributes" @bind:get="Value" @bind:set="value => SetAsync(value ?? string.Empty)" @ref="Element" />

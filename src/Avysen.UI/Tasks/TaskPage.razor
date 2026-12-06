@@ -113,8 +113,8 @@ else if (_task is not null)
                     @foreach (var subtask in _subtasks)
                     {
                         <li @key="subtask.Id" class="@(subtask.IsOpen ? null : "closed")">
-                            <input type="checkbox" id="@($"subtask-{subtask.Id}")" checked="@(subtask.Status == WorkTaskStatus.Done)"
-                                   aria-label="@($"Done: {subtask.Title}")" @onchange="e => ToggleSubtaskAsync(subtask, e.Value is true)" />
+                            <CompletionRing Small Checked="subtask.Status == WorkTaskStatus.Done" Label="@($"Done: {subtask.Title}")"
+                                            id="@($"subtask-{subtask.Id}")" OnChange="done => ToggleSubtaskAsync(subtask, done)" />
                             <a href="@($"tasks/{subtask.Id}")">@subtask.Title</a>
                             @if (subtask.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
                             {

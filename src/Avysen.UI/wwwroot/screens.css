@@ -14,16 +14,6 @@ button:hover {
     border-color: var(--accent);
 }
 
-input,
-select {
-    font: inherit;
-    padding: 0.375rem 0.5rem;
-    border: 1px solid var(--control);
-    border-radius: 0.375rem;
-    background: var(--ground);
-    color: var(--text);
-}
-
 button.danger {
     color: var(--danger);
 }
@@ -111,20 +101,6 @@ main h3 {
 
 .area-list li {
     padding: 0.25rem 0;
-}
-
-textarea {
-    font: inherit;
-    padding: 0.375rem 0.5rem;
-    border: 1px solid var(--control);
-    border-radius: 0.375rem;
-    background: var(--ground);
-    color: var(--text);
-    resize: vertical;
-}
-
-input:disabled {
-    opacity: 0.5;
 }
 
 button.primary {
@@ -251,13 +227,6 @@ button.primary:hover {
 .subtask-list li.closed a {
     color: var(--muted);
     text-decoration: line-through;
-}
-
-input[type="checkbox"] {
-    width: 1.125rem;
-    height: 1.125rem;
-    margin: 0;
-    accent-color: var(--accent);
 }
 
 .task-line {
