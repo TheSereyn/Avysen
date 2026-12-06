@@ -3,61 +3,67 @@
 @inject AppInfo AppInfo
 
 <PageTitle>Settings · Avysen</PageTitle>
-<h1 tabindex="-1">Settings</h1>
 
-<section aria-labelledby="quick-capture-heading">
-    <h2 id="quick-capture-heading">Quick capture</h2>
-    <p>A small window for getting a thought into the Inbox without leaving what you're doing. Open it with the shortcut, or Quick capture in the tray menu.</p>
+<Page>
+    <PageHeader Title="Settings" />
 
-    @if (_shortcut is not null)
-    {
-        <p class="shortcut" id="capture-shortcut">Shortcut: <ShortcutKeys Keys="_shortcut.DisplayKeys" /></p>
-    }
-
-    @if (_recording)
-    {
-        <div class="inline-form">
-            <label for="shortcut-recorder">New shortcut</label>
-            <input id="shortcut-recorder" @ref="_recorder" readonly value="Press the keys" aria-describedby="shortcut-recorder-hint"
-                   @onkeydown="RecordAsync" @onkeydown:preventDefault @onkeydown:stopPropagation />
-            <button type="button" @onclick="StopRecording">Cancel</button>
-        </div>
-        <p id="shortcut-recorder-hint" class="hint">Hold Ctrl, Alt or Super and press a letter, digit, function key or Space. Escape cancels.</p>
-    }
-    else
-    {
-        <div class="actions">
-            <button type="button" @onclick="StartRecording">Change shortcut</button>
-            @if (_shortcut is not null && _shortcut != Shortcut.DefaultCapture)
+    <Section Heading="Quick capture" Id="quick-capture-heading" HeadingInMargin>
+        <div class="part">
+            @if (_recording)
             {
-                <button type="button" @onclick="ResetAsync">Use <ShortcutKeys Keys="Shortcut.DefaultCapture.DisplayKeys" /></button>
+                <div class="line">
+                    <Field class="recorder" Label="New shortcut" For="shortcut-recorder" Hint="Hold Ctrl, Alt or Super and press a letter, digit, function key or Space. Escape cancels.">
+                        <input id="shortcut-recorder" @ref="_recorder" readonly value="Press the keys" aria-describedby="shortcut-recorder-hint"
+                               @onkeydown="RecordAsync" @onkeydown:preventDefault @onkeydown:stopPropagation />
+                    </Field>
+                </div>
+                <div class="line">
+                    <Button @onclick="StopRecording">Cancel</Button>
+                </div>
             }
-            <span role="status">@_status</span>
+            else
+            {
+                <div class="line">
+                    @if (_shortcut is not null)
+                    {
+                        <span id="capture-shortcut">Shortcut: <ShortcutKeys Keys="_shortcut.DisplayKeys" /></span>
+                    }
+                    <Button @onclick="StartRecording">Change shortcut</Button>
+                    @if (_shortcut is not null && _shortcut != Shortcut.DefaultCapture)
+                    {
+                        <Button Variant="ButtonVariant.Quiet" @onclick="ResetAsync">Use <ShortcutKeys Keys="Shortcut.DefaultCapture.DisplayKeys" /></Button>
+                    }
+                    <span role="status">@_status</span>
+                </div>
+            }
+
+            @if (_error is not null)
+            {
+                <Message Kind="MessageKind.Error">@_error</Message>
+            }
+
+            <p class="hint">
+                Opens a small window for getting a thought into the Inbox without leaving what you're doing. Quick capture in the
+                tray menu opens it too.
+            </p>
+            <p class="hint">
+                If another app already uses the shortcut, Avysen tells you when it starts. Where shortcuts can't work across
+                the whole desktop, set one up in your desktop's settings that runs <code>avysen --capture</code>.
+            </p>
         </div>
-    }
+    </Section>
 
-    @if (_error is not null)
-    {
-        <p class="form-error" role="alert">@_error</p>
-    }
+    <BackupsSection />
 
-    <p class="hint">
-        If another app already uses the shortcut, Avysen tells you when it starts. Where shortcuts can't work across
-        the whole desktop, set one up in your desktop's settings that runs <code>avysen --capture</code>.
-    </p>
-</section>
-
-<BackupsSection />
-
-<section aria-labelledby="about-heading">
-    <h2 id="about-heading">About</h2>
-    <dl class="about">
-        <dt>Version</dt>
-        <dd>@AppInfo.Version</dd>
-        <dt>Runtime</dt>
-        <dd>@AppInfo.Runtime</dd>
-    </dl>
-</section>
+    <Section Heading="About" Id="about-heading" HeadingInMargin>
+        <dl>
+            <dt>Version</dt>
+            <dd>@AppInfo.Version</dd>
+            <dt>Runtime</dt>
+            <dd>@AppInfo.Runtime</dd>
+        </dl>
+    </Section>
+</Page>
 
 @code {
     private Shortcut? _shortcut;

@@ -4,98 +4,124 @@
 @inject UserClock Clock
 @inject IJSRuntime JS
 
-<section aria-labelledby="backups-heading">
-    <h2 id="backups-heading">Backups</h2>
-    <p>
-        Avysen backs up your data every day, before it upgrades your data and before a restore. Backups are kept in
-        <code id="backup-folder">@Backups.Folder</code>.
-    </p>
+<Section Heading="Backups" Id="backups-heading" HeadingInMargin>
+    <div class="part">
+        @if (_settings is not null)
+        {
+            <div class="line">
+                <Button @onclick="BackUpNowAsync" disabled="@_working">Back up now</Button>
+                <span role="status">@_status</span>
+            </div>
+        }
+        <p class="hint">
+            Avysen backs up your data every day, before it upgrades your data and before a restore. Backups are kept in
+            <code id="backup-folder">@Backups.Folder</code>.
+        </p>
 
-    @if (_settings is not null)
-    {
-        <div class="actions">
-            <button type="button" @onclick="BackUpNowAsync" disabled="@_working">Back up now</button>
-            <span role="status">@_status</span>
-        </div>
+        @if (_settings is not null)
+        {
+            <div class="fields">
+                <Field Label="Daily backup at" For="backup-time">
+                    <TimeInput Value="_settings.Time" ValueChanged="SetTimeAsync" />
+                </Field>
+                <Field Label="Daily backups to keep" For="backup-keep" Hint="Older daily backups are deleted once a new one is safely written. Other backups are kept until you delete them.">
+                    <NumberInput min="@BackupService.MinimumKept" max="@BackupService.MaximumKept" Value="_settings.Keep" ValueChanged="SetKeepAsync" />
+                </Field>
+            </div>
 
-        <div class="inline-form">
-            <label for="backup-time">Daily backup at</label>
-            <input id="backup-time" type="time" value="@_settings.Time.ToString("HH:mm", CultureInfo.InvariantCulture)" @onchange="SetTimeAsync" />
-        </div>
+            <div class="second">
+                <span class="hint" id="second-folder-label">Also copy to</span>
+                <span id="second-folder" aria-labelledby="second-folder-label">
+                    @if (_settings.SecondFolder is { } folder)
+                    {
+                        <code>@folder</code>
+                    }
+                    else
+                    {
+                        <span>No second folder</span>
+                    }
+                </span>
+                <div class="line">
+                    <Button Small @onclick="ChooseSecondFolderAsync">Choose folder…</Button>
+                    @if (_settings.SecondFolder is not null)
+                    {
+                        <Button Variant="ButtonVariant.Quiet" Small @onclick="StopCopyingAsync">Stop copying</Button>
+                    }
+                </div>
+                <p class="hint">A folder on another drive, or one your cloud storage syncs, keeps a copy safe if this computer fails.</p>
+            </div>
+        }
 
-        <div class="inline-form">
-            <label for="backup-keep">Daily backups to keep</label>
-            <input id="backup-keep" type="number" min="@BackupService.MinimumKept" max="@BackupService.MaximumKept" value="@_settings.Keep" @onchange="SetKeepAsync" aria-describedby="backup-keep-hint" />
-        </div>
-        <p id="backup-keep-hint" class="hint">Older daily backups are deleted once a new one is safely written. Other backups are kept until you delete them.</p>
+        @if (_error is not null)
+        {
+            <Message Kind="MessageKind.Error">@_error</Message>
+        }
 
-        <div class="inline-form">
-            <span class="label" id="second-folder-label">Also copy to</span>
-            <span id="second-folder" aria-labelledby="second-folder-label">
-                @if (_settings.SecondFolder is { } folder)
+        <h3 id="backup-list-heading">Your backups</h3>
+        @if (_listError is not null)
+        {
+            <Message Kind="MessageKind.Error">@_listError</Message>
+        }
+        else if (_list.Count == 0)
+        {
+            <EmptyState>No backups yet.</EmptyState>
+        }
+        else
+        {
+            <ul class="backup-list" aria-labelledby="backup-list-heading">
+                @foreach (var backup in _list)
                 {
-                    <code>@folder</code>
+                    <li @key="backup.Path">
+                        <time datetime="@backup.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@TaskFormat.When(backup.CreatedAt, Clock)</time>
+                        <span class="kind">@BackupFormat.Kind(backup.Kind)</span>
+                        <span class="size">@BackupFormat.Size(backup.Size)</span>
+                        <Button Small aria-label="@($"Restore the backup from {TaskFormat.When(backup.CreatedAt, Clock)}")"
+                                @onclick="() => CheckAsync(backup.Path)" disabled="@_working">Restore…</Button>
+                        @if (_chosen == backup.Path)
+                        {
+                            <div class="answer">@RestoreQuestion</div>
+                        }
+                    </li>
                 }
-                else
-                {
-                    <span class="empty">No second folder</span>
-                }
-            </span>
-            <button type="button" @onclick="ChooseSecondFolderAsync">Choose folder…</button>
-            @if (_settings.SecondFolder is not null)
-            {
-                <button type="button" @onclick="StopCopyingAsync">Stop copying</button>
-            }
+            </ul>
+        }
+
+        <div class="line">
+            <Button Small @onclick="ChooseBackupAsync" disabled="@_working">Restore from a file…</Button>
         </div>
-        <p class="hint">A folder on another drive, or one your cloud storage syncs, keeps a copy safe if this computer fails.</p>
-    }
-
-    @if (_error is not null)
-    {
-        <p class="form-error" role="alert">@_error</p>
-    }
-
-    <h3 id="backup-list-heading">Your backups</h3>
-    @if (_restoring is { } restoring)
-    {
-        <div class="confirm restore-confirm" role="group" aria-labelledby="restore-question">
-            <p id="restore-question"><strong>Restore the backup from @TaskFormat.When(restoring.Details.CreatedAt, Clock)?</strong></p>
-            <p>@Describe(restoring.Details) Your data as it is now is backed up first, then @(Restore.CanRestart ? "Avysen restarts with the restored data." : "the restore finishes when you restart Avysen.")</p>
-            <button type="button" class="primary" @onclick="RestoreAsync" disabled="@_working">Restore</button>
-            <button type="button" @onclick="CancelRestore" disabled="@_working">Cancel</button>
-        </div>
-    }
-
-    <div class="actions">
-        <button type="button" @onclick="ChooseBackupAsync" disabled="@_working">Restore from a file…</button>
+        @if (_chosen is not null && (_listError is not null || _list.All(backup => backup.Path != _chosen)))
+        {
+            @RestoreQuestion
+        }
     </div>
-
-    @if (_listError is not null)
-    {
-        <p class="form-error" role="alert">@_listError</p>
-    }
-    else if (_list.Count == 0)
-    {
-        <p class="empty">No backups yet.</p>
-    }
-    else
-    {
-        <ul class="backup-list" aria-labelledby="backup-list-heading">
-            @foreach (var backup in _list)
-            {
-                <li>
-                    <time datetime="@backup.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@TaskFormat.When(backup.CreatedAt, Clock)</time>
-                    <span class="backup-kind">@BackupFormat.Kind(backup.Kind)</span>
-                    <span class="backup-size">@BackupFormat.Size(backup.Size)</span>
-                    <button type="button" aria-label="Restore the backup from @TaskFormat.When(backup.CreatedAt, Clock)"
-                            @onclick="() => CheckAsync(backup.Path)" disabled="@_working">Restore…</button>
-                </li>
-            }
-        </ul>
-    }
-</section>
+</Section>
 
 @code {
+    /// <summary>What was found out about the backup chosen to restore: a question, or why it can't be.</summary>
+    private RenderFragment RestoreQuestion =>
+        @<text>
+            @if (_restoring is { } restoring)
+            {
+                <Message role="group" aria-labelledby="restore-question">
+                    <ChildContent>
+                        <p id="restore-question"><strong>Restore the backup from @TaskFormat.When(restoring.Details.CreatedAt, Clock)?</strong></p>
+                        <p>@Describe(restoring.Details) Your data as it is now is backed up first, then @(Restore.CanRestart ? "Avysen restarts with the restored data." : "the restore finishes when you restart Avysen.")</p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Primary" Small @onclick="RestoreAsync" disabled="@_working">Restore</Button>
+                        <Button Small @onclick="CancelRestore" disabled="@_working">Cancel</Button>
+                    </Actions>
+                </Message>
+            }
+            @if (_restoreError is not null)
+            {
+                <Message Kind="MessageKind.Error">@_restoreError</Message>
+            }
+        </text>;
+
+    // The path of the backup chosen to restore. The question, or what's wrong with it, shows beside it.
+    private string? _chosen;
+    private string? _restoreError;
     private BackupSettings? _settings;
     private (string Path, BackupDetails Details)? _restoring;
     private IReadOnlyList<Backup> _list = [];
@@ -151,23 +177,23 @@
         }
     }
 
-    private async Task SetTimeAsync(ChangeEventArgs e)
+    private async Task SetTimeAsync(TimeOnly? time)
     {
-        if (TimeOnly.TryParseExact(e.Value as string, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        if (time is { } chosen)
         {
-            await SaveAsync(() => Backups.SetTimeAsync(new TimeOnly(time.Hour, time.Minute)));
+            await SaveAsync(() => Backups.SetTimeAsync(new TimeOnly(chosen.Hour, chosen.Minute)));
         }
     }
 
-    private async Task SetKeepAsync(ChangeEventArgs e)
+    private async Task SetKeepAsync(int? keep)
     {
-        if (!int.TryParse(e.Value as string, NumberStyles.None, CultureInfo.InvariantCulture, out var keep))
+        if (keep is not { } number)
         {
             _error = $"Keep from {BackupService.MinimumKept} to {BackupService.MaximumKept} daily backups.";
             return;
         }
 
-        await SaveAsync(() => Backups.SetKeepAsync(keep));
+        await SaveAsync(() => Backups.SetKeepAsync(number));
     }
 
     private async Task ChooseSecondFolderAsync()
@@ -212,14 +238,14 @@
     /// <summary>Checks the backup before asking to restore it, so a damaged or newer one is refused up front.</summary>
     private async Task CheckAsync(string path)
     {
-        (_working, _status, _error, _restoring) = (true, null, null, null);
+        (_working, _status, _error, _chosen, _restoring, _restoreError) = (true, null, null, path, null, null);
         try
         {
             _restoring = (path, await Restore.CheckAsync(path));
         }
         catch (BackupException exception)
         {
-            _error = exception.Message;
+            _restoreError = exception.Message;
         }
         finally
         {
@@ -227,7 +253,7 @@
         }
     }
 
-    private void CancelRestore() => _restoring = null;
+    private void CancelRestore() => (_chosen, _restoring, _restoreError) = (null, null, null);
 
     /// <summary>"Daily, 1,234 records, made by Avysen 0.2.0."</summary>
     private static string Describe(BackupDetails details) =>
@@ -240,18 +266,18 @@
             return;
         }
 
-        (_working, _status, _error) = (true, "Restoring…", null);
+        (_working, _status, _error, _restoreError) = (true, "Restoring…", null, null);
         try
         {
             var restarting = await Restore.RestoreAsync(restoring.Path);
-            _restoring = null;
+            CancelRestore();
             _status = restarting ? "Restarting Avysen…" : "The backup is ready. Restart Avysen to finish restoring.";
             // Nothing more happens here: the host stops, and the app reloads once it is back.
             _working = restarting;
         }
         catch (BackupException exception)
         {
-            (_status, _error, _working) = (null, exception.Message, false);
+            (_status, _restoreError, _working) = (null, exception.Message, false);
         }
     }
 
