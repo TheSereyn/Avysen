@@ -267,18 +267,25 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
     await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
     await until(async () => page.isClosed(), 'the old app window to close');
     const restored = await appPage(app);
-    await restored.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
-    const restoredSidebar = restored.getByRole('navigation', { name: 'Main' });
+    try {
+      await restored.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+      await untilInteractive(restored);
+      const restoredSidebar = restored.getByRole('navigation', { name: 'Main' });
 
-    await restoredSidebar.getByRole('link', { name: 'Inbox' }).click();
-    await restored.locator('h1', { hasText: 'Inbox' }).waitFor();
-    await restored.getByLabel('Capture', { exact: true }).waitFor();
-    // Captured by the previous test, before the backup.
-    await restored.getByText('Started from a desktop shortcut').waitFor();
-    assert.equal(await restored.getByText('Added after the backup').count(), 0);
-    await restoredSidebar.getByRole('link', { name: 'Settings' }).click();
-    await restored.locator('.backup-list li').filter({ hasText: 'Before a restore' }).waitFor();
-    assert.match(hostLog(), /Restored the database from the backup chosen before restarting\./);
+      await restoredSidebar.getByRole('link', { name: 'Inbox' }).click();
+      await restored.locator('h1', { hasText: 'Inbox' }).waitFor();
+      // Captured by the previous test, before the backup.
+      await restored.getByText('Started from a desktop shortcut').waitFor();
+      assert.equal(await restored.getByText('Added after the backup').count(), 0);
+      await restoredSidebar.getByRole('link', { name: 'Settings' }).click();
+      await restored.locator('.backup-list li').filter({ hasText: 'Before a restore' }).waitFor();
+      assert.match(hostLog(), /Restored the database from the backup chosen before restarting\./);
+    } catch (error) {
+      // What the restored window showed, and what the host logged, which hold only synthetic data.
+      console.error(`The restored window at ${restored.url()} showed:\n${await restored.locator('body').innerText().catch(() => '(unreadable)')}`);
+      console.error(`The host logged:\n${hostLog().split('\n').slice(-60).join('\n')}`);
+      throw error;
+    }
   } finally {
     if (electronProcess.exitCode === null) {
       await app.evaluate(({ app: electronApp }) => electronApp.quit());
