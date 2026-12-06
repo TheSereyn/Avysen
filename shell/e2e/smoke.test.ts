@@ -84,6 +84,14 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('button', { name: 'Create' }).click();
     await sidebar.locator('.area-tree .area-tree').getByRole('link', { name: 'Garden' }).waitFor();
 
+    // Reloading on a page more than one level deep keeps its styles, and its links work.
+    await page.reload();
+    await page.locator('h1', { hasText: 'Home' }).waitFor();
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ground')), '', 'the styles did not load');
+    await untilInteractive(page);
+    await sidebar.getByRole('link', { name: 'Inbox' }).click();
+    await page.locator('h1', { hasText: 'Inbox' }).waitFor();
+
     // Tasks: Ctrl+N creates one and opens it; saving logs the change; deleting offers undo.
     await page.keyboard.press('Control+KeyN');
     await page.getByRole('dialog', { name: 'New task' }).getByLabel('Title').fill('Mow the lawn');

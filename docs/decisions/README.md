@@ -25,3 +25,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0015](0015-quick-capture-window.md) | The quick capture window and its shortcut | Accepted |
 | [0016](0016-backups-and-restore.md) | Backups, restore and the messages they add | Accepted |
 | [0017](0017-font-and-icons.md) | Atkinson Hyperlegible Next and Lucide icons, copied into the repository | Accepted |
+| [0018](0018-base-address-in-the-content-security-policy.md) | The Content Security Policy allows the app's own base address | Accepted |
