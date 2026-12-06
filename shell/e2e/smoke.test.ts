@@ -326,14 +326,16 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
 
 /**
  * Waits until the page is interactive, using Ctrl+/, which lists the keyboard shortcuts, and Escape,
- * which closes them. Keys and clicks before then go unhandled, so press until the list shows.
+ * which closes them. Keys and clicks before then go unhandled, so press until the list shows. Pressing again
+ * would hide it, so each press is given time to work. Escape reaches the list once it has focus.
  */
 async function untilInteractive(page: Page): Promise<void> {
   const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await until(async () => {
     await page.keyboard.press('Control+Slash');
-    return shortcuts.isVisible();
+    return shortcuts.waitFor({ timeout: 2_000 }).then(() => true, () => false);
   }, 'Ctrl+/ to show the keyboard shortcuts');
+  await until(() => shortcuts.evaluate((dialog) => dialog === document.activeElement), 'the keyboard shortcuts to have focus');
   await page.keyboard.press('Escape');
   await shortcuts.waitFor({ state: 'detached' });
 }

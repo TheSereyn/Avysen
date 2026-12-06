@@ -143,7 +143,7 @@ public class RestoreStoreTests
         using var clean = await BackupStoreTests.MigratedAsync();
         await RestoreStore(clean).StageAsync(backup.Path);
         // The host swaps before opening the database; here the test's own connections are let go first.
-        SqliteConnection.ClearAllPools();
+        LetGo(clean);
         // Write-ahead log files left by the database being replaced must not be applied to the restored one.
         await File.WriteAllTextAsync(clean.Location.DatabasePath + "-wal", "left over");
         await File.WriteAllTextAsync(clean.Location.DatabasePath + "-shm", "left over");
@@ -160,6 +160,8 @@ public class RestoreStoreTests
         using var clean = await BackupStoreTests.MigratedAsync();
         var staging = Directory.CreateDirectory(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName)).FullName;
         await File.WriteAllTextAsync(Path.Combine(staging, BackupArchive.DatabaseEntry), "half written");
+        // Closing the last connection moves the write-ahead log into the database, so do it before comparing.
+        LetGo(clean);
         var before = await HashAsync(clean.Location.DatabasePath);
 
         var applied = PendingRestore(clean).Apply();
@@ -179,6 +181,13 @@ public class RestoreStoreTests
 
     private static RestoreStore RestoreStore(TemporaryDatabase database) =>
         new(database.Location, database, NullLogger<RestoreStore>.Instance);
+
+    /// <summary>Closes the pooled connections to one database, leaving those of tests running alongside.</summary>
+    private static void LetGo(TemporaryDatabase database)
+    {
+        using var connection = new SqliteConnection(database.Location.ConnectionString);
+        SqliteConnection.ClearPool(connection);
+    }
 
     private static PendingRestore PendingRestore(TemporaryDatabase database) =>
         new(database.Location, NullLogger<PendingRestore>.Instance);
