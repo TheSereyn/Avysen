@@ -13,6 +13,12 @@ internal sealed class MemoryBackupStore(TimeProvider time) : IBackupStore
 
     public bool FailCopies { get; set; }
 
+    /// <summary>Makes listing any folder fail, as if it couldn't be read.</summary>
+    public bool FailLists { get; set; }
+
+    /// <summary>Paths of backups that can't be deleted, as if another program had them open.</summary>
+    public HashSet<string> Locked { get; } = [];
+
     public Task<Backup> CreateAsync(BackupKind kind, CancellationToken cancellationToken = default)
     {
         if (FailCreates)
@@ -34,10 +40,19 @@ internal sealed class MemoryBackupStore(TimeProvider time) : IBackupStore
         return Task.FromResult(Add(folder, backup with { Path = Path.Combine(folder, Path.GetFileName(backup.Path)) }));
     }
 
-    public IReadOnlyList<Backup> List(string folder) =>
-        [.. Entries(folder).OrderByDescending(backup => backup.CreatedAt).ThenByDescending(backup => backup.Path, StringComparer.Ordinal)];
+    public IReadOnlyList<Backup> List(string folder) => FailLists
+        ? throw new BackupException("The folder of backups couldn't be read.")
+        : [.. Entries(folder).OrderByDescending(backup => backup.CreatedAt).ThenByDescending(backup => backup.Path, StringComparer.Ordinal)];
 
-    public void Delete(Backup backup) => Entries(Path.GetDirectoryName(backup.Path)!).Remove(backup);
+    public void Delete(Backup backup)
+    {
+        if (Locked.Contains(backup.Path))
+        {
+            throw new BackupException("An old backup couldn't be deleted.");
+        }
+
+        Entries(Path.GetDirectoryName(backup.Path)!).Remove(backup);
+    }
 
     /// <summary>Puts a backup in a folder as if an earlier run had taken it.</summary>
     public Backup Add(string folder, Backup backup)

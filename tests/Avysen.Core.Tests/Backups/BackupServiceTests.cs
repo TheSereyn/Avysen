@@ -165,7 +165,7 @@ public sealed class BackupServiceTests : IDisposable
         {
             _time.Advance(TimeSpan.FromDays(1));
             var result = await _backups.BackUpAsync(BackupKind.Daily);
-            await Assert.That(result.SecondCopyProblem).IsNull();
+            await Assert.That(result.Problem).IsNull();
         }
 
         await Assert.That(_store.List(_secondFolder).Select(backup => backup.CreatedAt))
@@ -181,7 +181,7 @@ public sealed class BackupServiceTests : IDisposable
 
         var result = await _backups.BackUpAsync(BackupKind.Manual);
 
-        await Assert.That(result.SecondCopyProblem).IsEqualTo("The backup couldn't be copied to the second folder.");
+        await Assert.That(result.Problem).IsEqualTo("The backup couldn't be copied to the second folder.");
         await Assert.That(_backups.List()).Contains(result.Backup);
     }
 
@@ -194,7 +194,64 @@ public sealed class BackupServiceTests : IDisposable
 
         var result = await _backups.BackUpAsync(BackupKind.Manual);
 
-        await Assert.That(result.SecondCopyProblem).IsEqualTo("The second backup folder isn't available.");
+        await Assert.That(result.Problem).IsEqualTo("The second backup folder isn't available.");
+    }
+
+    [Test]
+    public async Task Reports_an_old_backup_it_cannot_remove_without_failing_the_backup()
+    {
+        await _backups.SetKeepAsync(1);
+        var locked = _store.Add(_store.Folder, new Backup(Path.Combine(_store.Folder, "locked"), _time.GetUtcNow().AddDays(-3), BackupKind.Daily, 1));
+        var other = _store.Add(_store.Folder, new Backup(Path.Combine(_store.Folder, "other"), _time.GetUtcNow().AddDays(-2), BackupKind.Daily, 1));
+        _store.Locked.Add(locked.Path);
+
+        var result = await _backups.BackUpAsync(BackupKind.Daily);
+
+        await Assert.That(result.Problem).IsEqualTo("Some old backups couldn't be removed. The logs have the details.");
+        // The rest are still pruned.
+        await Assert.That(_backups.List()).IsEquivalentTo([result.Backup, locked]);
+        await Assert.That(_backups.List()).DoesNotContain(other);
+    }
+
+    [Test]
+    public async Task Reports_an_old_backup_it_cannot_remove_from_the_second_folder()
+    {
+        await _backups.SetKeepAsync(1);
+        await _backups.SetSecondFolderAsync(_secondFolder);
+        var locked = _store.Add(_secondFolder, new Backup(Path.Combine(_secondFolder, "locked"), _time.GetUtcNow().AddDays(-3), BackupKind.Daily, 1));
+        _store.Locked.Add(locked.Path);
+
+        var result = await _backups.BackUpAsync(BackupKind.Daily);
+
+        await Assert.That(result.Problem).IsEqualTo("Some old backups couldn't be removed from the second folder. The logs have the details.");
+        await Assert.That(_store.List(_secondFolder)).Count().IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Reports_a_folder_it_cannot_read_when_pruning()
+    {
+        _store.FailLists = true;
+
+        var result = await _backups.BackUpAsync(BackupKind.Daily);
+
+        await Assert.That(result.Problem).IsEqualTo("Some old backups couldn't be removed. The logs have the details.");
+    }
+
+    [Test]
+    public async Task A_failing_listener_does_not_fail_the_backup_or_stop_the_others()
+    {
+        var told = 0;
+        _backups.Changed += () => throw new InvalidOperationException("A listener failed.");
+        _backups.Changed += () =>
+        {
+            told++;
+            return Task.CompletedTask;
+        };
+
+        var result = await _backups.BackUpAsync(BackupKind.Manual);
+
+        await Assert.That(result.Problem).IsNull();
+        await Assert.That(told).IsEqualTo(1);
     }
 
     [Test]

@@ -70,7 +70,11 @@
         <button type="button" @onclick="ChooseBackupAsync" disabled="@_working">Restore from a file…</button>
     </div>
 
-    @if (_list.Count == 0)
+    @if (_listError is not null)
+    {
+        <p class="form-error" role="alert">@_listError</p>
+    }
+    else if (_list.Count == 0)
     {
         <p class="empty">No backups yet.</p>
     }
@@ -95,6 +99,7 @@
     private BackupSettings? _settings;
     private (string Path, BackupDetails Details)? _restoring;
     private IReadOnlyList<Backup> _list = [];
+    private string? _listError;
     private bool _working;
     private string? _status;
     private string? _error;
@@ -110,7 +115,14 @@
     private async Task LoadAsync()
     {
         _settings = await Backups.GetSettingsAsync();
-        _list = Backups.List();
+        try
+        {
+            (_list, _listError) = (Backups.List(), null);
+        }
+        catch (BackupException exception)
+        {
+            (_list, _listError) = ([], exception.Message);
+        }
     }
 
     /// <summary>A backup taken elsewhere, such as from the tray or on schedule, shows up here.</summary>
@@ -127,7 +139,7 @@
         {
             var result = await Backups.BackUpAsync(BackupKind.Manual);
             _status = "Backed up";
-            _error = result.SecondCopyProblem;
+            _error = result.Problem;
         }
         catch (BackupException exception)
         {

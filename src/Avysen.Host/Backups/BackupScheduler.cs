@@ -32,20 +32,16 @@ public sealed partial class BackupScheduler(
             while (!stoppingToken.IsCancellationRequested)
             {
                 var changes = Volatile.Read(ref _changes);
-                var due = await backups.NextDailyAsync(stoppingToken);
-                if (due < _retryAt)
+                try
                 {
-                    due = _retryAt;
+                    await RunOnceAsync(changes, stoppingToken);
                 }
-
-                var wait = due - time.GetUtcNow();
-                if (wait > TimeSpan.Zero)
+                catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
-                    await WaitAsync(wait < LongestWait ? wait : LongestWait, changes, stoppingToken);
-                    continue;
+                    // Any failure, such as a backups folder that can't be read, is retried later
+                    // rather than stopping the host.
+                    await FailedAsync(exception);
                 }
-
-                await BackUpAsync(stoppingToken);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -57,28 +53,55 @@ public sealed partial class BackupScheduler(
         }
     }
 
-    private async Task BackUpAsync(CancellationToken stoppingToken)
+    /// <summary>Waits for the next backup, up to the longest wait, or takes it if it's due.</summary>
+    private async Task RunOnceAsync(int changes, CancellationToken stoppingToken)
+    {
+        var now = time.GetUtcNow();
+        var due = now < _retryAt ? _retryAt : await backups.NextDailyAsync(stoppingToken);
+        if (due < _retryAt)
+        {
+            due = _retryAt;
+        }
+
+        var wait = due - now;
+        if (wait > TimeSpan.Zero)
+        {
+            await WaitAsync(wait < LongestWait ? wait : LongestWait, changes, stoppingToken);
+            return;
+        }
+
+        var result = await backups.BackUpAsync(BackupKind.Daily, stoppingToken);
+        _failing = false;
+        _retryAt = DateTimeOffset.MinValue;
+        if (result.Problem is { } problem)
+        {
+            await NotifyAsync("Backup needs attention", $"Today's backup was taken. {problem}");
+        }
+    }
+
+    private async Task FailedAsync(Exception exception)
+    {
+        LogFailed(exception);
+        _retryAt = time.GetUtcNow() + RetryAfter;
+        if (!_failing)
+        {
+            // Once per run of failures, not on every retry.
+            _failing = true;
+            var reason = exception is BackupException ? $" {exception.Message}" : " The logs have the details.";
+            await NotifyAsync("Backup failed", $"Today's backup couldn't be taken. Avysen will try again in an hour.{reason}");
+        }
+    }
+
+    /// <summary>A notification that can't be shown, such as when the shell has gone, is logged and doesn't count as a failed backup.</summary>
+    private async Task NotifyAsync(string title, string body)
     {
         try
         {
-            var result = await backups.BackUpAsync(BackupKind.Daily, stoppingToken);
-            _failing = false;
-            _retryAt = DateTimeOffset.MinValue;
-            if (result.SecondCopyProblem is { } problem)
-            {
-                await notifications.NotifyAsync("Backup not copied", $"Today's backup was taken, but not copied to your second folder. {problem}");
-            }
+            await notifications.NotifyAsync(title, body);
         }
-        catch (BackupException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            LogFailed(exception);
-            _retryAt = time.GetUtcNow() + RetryAfter;
-            if (!_failing)
-            {
-                // Once per run of failures, not on every retry.
-                _failing = true;
-                await notifications.NotifyAsync("Backup failed", $"Today's backup couldn't be taken. Avysen will try again in an hour. {exception.Message}");
-            }
+            LogNotifyFailed(exception);
         }
     }
 
@@ -122,4 +145,7 @@ public sealed partial class BackupScheduler(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The daily backup failed.")]
     private partial void LogFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not show a backup notification.")]
+    private partial void LogNotifyFailed(Exception exception);
 }

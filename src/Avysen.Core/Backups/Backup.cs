@@ -16,8 +16,11 @@ public enum BackupKind
 /// <param name="Size">The archive's size in bytes.</param>
 public sealed record Backup(string Path, DateTimeOffset CreatedAt, BackupKind Kind, long Size);
 
-/// <summary>A finished backup, and what went wrong copying it to the second folder, if anything did.</summary>
-public sealed record BackupResult(Backup Backup, string? SecondCopyProblem);
+/// <summary>
+/// A finished backup, and what went wrong after it was taken, if anything did: copying it to the
+/// second folder, or removing old daily backups. The words can be shown as they are.
+/// </summary>
+public sealed record BackupResult(Backup Backup, string? Problem);
 
 /// <summary>A backup could not be taken, copied or read. The message says why, in words the UI can show.</summary>
 public sealed class BackupException : Exception

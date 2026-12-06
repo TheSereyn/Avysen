@@ -64,6 +64,18 @@ public class BackupsSectionTests
     }
 
     [Test]
+    public async Task Says_when_the_backups_folder_cannot_be_read()
+    {
+        using var context = new AppTestContext();
+        context.BackupStore.FailLists = true;
+
+        var section = context.Render<BackupsSection>();
+
+        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("The folder of backups couldn't be read.");
+        await Assert.That(section.FindAll(".backup-list li")).IsEmpty();
+    }
+
+    [Test]
     public async Task Shows_a_backup_taken_elsewhere()
     {
         using var context = new AppTestContext();
