@@ -1,0 +1,5 @@
+.detail {
+  margin-top: var(--space-12);
+  color: var(--muted);
+  font-size: var(--size-small);
+}

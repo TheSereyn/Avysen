@@ -139,6 +139,10 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | Dialog | A short task that must be finished or dismissed first | Escape closes it, and the rest of the app can't be reached until then. Not for confirmations: use Message where the question arises |
 | Toast | What just happened, with Undo | One at a time, for 8 seconds |
 
+### Starting up and going wrong
+
+The splash and "Avysen stopped" pages are in `shell/static`. They load before the app can, so they use the system font and their own copy of the colours, in `shell.css`. Everything else that can go wrong uses the components above, or looks like them: the bar for an error the app can't recover from, the dialog for a lost connection, and the Error and Not found pages.
+
 ## Motion
 
 Only in answer to an action, 150 ms or less, and none when the system asks for reduced motion.

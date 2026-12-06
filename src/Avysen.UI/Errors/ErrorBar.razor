@@ -1,0 +1,15 @@
+@* Shown by Blazor's script when something goes wrong that the app can't recover from by itself. The script finds it
+   by its id, and makes Reload and Dismiss work by their classes. *@
+<div id="blazor-error-ui" data-nosnippet role="alert">
+    <div class="bar">
+        <Icon Name="IconName.TriangleAlert" />
+        <span class="text">Something went wrong. Reload to carry on. <a href="@ReloadHref" class="reload">Reload</a></span>
+        <IconButton class="dismiss" Icon="IconName.Close" Label="Dismiss" />
+    </div>
+</div>
+
+@code {
+    /// <summary>The page to load if the script can't reload this one.</summary>
+    [Parameter, EditorRequired]
+    public string ReloadHref { get; set; } = "";
+}
