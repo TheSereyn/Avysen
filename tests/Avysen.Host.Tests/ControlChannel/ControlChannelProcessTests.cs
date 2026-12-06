@@ -30,6 +30,22 @@ public class ControlChannelProcessTests
     }
 
     [Test]
+    public async Task Backs_up_when_asked_and_says_so()
+    {
+        await using var host = HostProcess.Start(ControlChannelOn);
+        ReadyPort(await host.ReadLineAsync());
+        await host.ReadLineAsync();
+
+        await host.SendAsync("""{"type":"backUpNow"}""");
+
+        await Assert.That(await host.ReadLineAsync()).IsEqualTo("""{"type":"notify","title":"Backup complete","body":"Your data is backed up."}""");
+        await Assert.That(Directory.GetFiles(Path.Combine(host.DataDirectory, "backups"), "avysen-backup-*-manual.zip")).Count().IsEqualTo(1);
+
+        await host.SendAsync("""{"type":"quit"}""");
+        await Assert.That(await host.WaitForExitAsync()).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Quits_cleanly_and_writes_nothing_else_to_standard_output()
     {
         await using var host = HostProcess.Start(ControlChannelOn);

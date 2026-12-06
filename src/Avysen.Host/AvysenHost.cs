@@ -2,15 +2,18 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avysen.Core.Areas;
+using Avysen.Core.Backups;
 using Avysen.Core.Captures;
 using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.Data.Areas;
+using Avysen.Data.Backups;
 using Avysen.Data.Captures;
 using Avysen.Data.Database;
 using Avysen.Data.Settings;
 using Avysen.Data.Tasks;
+using Avysen.Host.Backups;
 using Avysen.Host.ControlChannel;
 using Avysen.Host.Logging;
 using Avysen.Host.Security;
@@ -112,6 +115,12 @@ public static class AvysenHost
         var database = DatabaseLocation.InDirectory(dataDirectory);
         builder.Services.AddSingleton(database);
         builder.Services.AddDbContextFactory<AvysenDbContext>(options => options.UseSqlite(database.ConnectionString));
+        var appInfo = CreateAppInfo();
+        builder.Services.AddSingleton(new BackupStoreOptions(appInfo.Version));
+        builder.Services.AddSingleton<BackupStore>();
+        builder.Services.AddSingleton<IBackupStore>(services => services.GetRequiredService<BackupStore>());
+        builder.Services.AddSingleton<BackupService>();
+        builder.Services.AddSingleton<ShellNotifications>();
         builder.Services.AddSingleton<DatabaseMigrator>();
         builder.Services.AddSingleton<ISettingsStore, SettingsStore>();
         builder.Services.AddSingleton<SettingsService>();
@@ -128,7 +137,8 @@ public static class AvysenHost
         builder.Services.AddScoped<DayChanges>();
         builder.Services.AddScoped<ToastService>();
         builder.Services.AddHostedService<DatabaseStartup>();
-        builder.Services.AddSingleton(CreateAppInfo());
+        builder.Services.AddHostedService<BackupScheduler>();
+        builder.Services.AddSingleton(appInfo);
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 

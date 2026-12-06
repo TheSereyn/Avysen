@@ -18,7 +18,7 @@ public class SettingsPageTests
 
         await Assert.That(page.Find("h1").TextContent).IsEqualTo("Settings");
         await Assert.That(Keys(page)).IsEquivalentTo(["Ctrl", "Alt", "Space"], CollectionOrdering.Matching);
-        await Assert.That(page.FindAll("button").Select(button => button.TextContent)).IsEquivalentTo(["Change shortcut"]);
+        await Assert.That(page.FindAll("section[aria-labelledby=quick-capture-heading] button").Select(button => button.TextContent)).IsEquivalentTo(["Change shortcut"]);
     }
 
     [Test]
@@ -33,7 +33,7 @@ public class SettingsPageTests
         };
         var page = context.Render<SettingsPage>();
 
-        page.FindAll("button").Single(button => button.TextContent == "Change shortcut").Click();
+        page.FindAll("section[aria-labelledby=quick-capture-heading] button").Single(button => button.TextContent == "Change shortcut").Click();
         context.JSInterop.VerifyFocusAsyncInvoke();
         var recorder = page.Find("#shortcut-recorder");
         recorder.KeyDown(new KeyboardEventArgs { Key = "Control", Code = "ControlLeft", CtrlKey = true });
@@ -44,7 +44,7 @@ public class SettingsPageTests
         await Assert.That(await context.Services.GetRequiredService<CaptureShortcutService>().GetAsync()).IsEqualTo(expected);
         await Assert.That(announced).IsEqualTo(expected);
         await Assert.That(Keys(page)).IsEquivalentTo(["Ctrl", "Shift", "K"], CollectionOrdering.Matching);
-        await Assert.That(page.Find("[role=status]").TextContent).IsEqualTo("Saved");
+        await Assert.That(page.Find("section[aria-labelledby=quick-capture-heading] [role=status]").TextContent).IsEqualTo("Saved");
         await Assert.That(page.FindAll("#shortcut-recorder")).IsEmpty();
     }
 
@@ -54,10 +54,10 @@ public class SettingsPageTests
         using var context = new AppTestContext();
         var page = context.Render<SettingsPage>();
 
-        page.FindAll("button").Single(button => button.TextContent == "Change shortcut").Click();
+        page.FindAll("section[aria-labelledby=quick-capture-heading] button").Single(button => button.TextContent == "Change shortcut").Click();
         page.Find("#shortcut-recorder").KeyDown(new KeyboardEventArgs { Key = "K", Code = "KeyK", ShiftKey = true });
 
-        await Assert.That(page.Find("[role=alert]").TextContent).Contains("can't be a shortcut");
+        await Assert.That(page.Find("section[aria-labelledby=quick-capture-heading] [role=alert]").TextContent).Contains("can't be a shortcut");
         await Assert.That(page.FindAll("#shortcut-recorder")).Count().IsEqualTo(1);
         await Assert.That(await context.Services.GetRequiredService<CaptureShortcutService>().GetAsync()).IsEqualTo(Shortcut.DefaultCapture);
     }
@@ -68,7 +68,7 @@ public class SettingsPageTests
         using var context = new AppTestContext();
         var page = context.Render<SettingsPage>();
 
-        page.FindAll("button").Single(button => button.TextContent == "Change shortcut").Click();
+        page.FindAll("section[aria-labelledby=quick-capture-heading] button").Single(button => button.TextContent == "Change shortcut").Click();
         page.Find("#shortcut-recorder").KeyDown(new KeyboardEventArgs { Key = "Escape", Code = "Escape" });
 
         await Assert.That(page.FindAll("#shortcut-recorder")).IsEmpty();
@@ -83,10 +83,10 @@ public class SettingsPageTests
         var page = context.Render<SettingsPage>();
         await Assert.That(Keys(page)).IsEquivalentTo(["Super", "K"], CollectionOrdering.Matching);
 
-        page.FindAll("button").Single(button => button.TextContent.StartsWith("Use", StringComparison.Ordinal)).Click();
+        page.FindAll("section[aria-labelledby=quick-capture-heading] button").Single(button => button.TextContent.StartsWith("Use", StringComparison.Ordinal)).Click();
 
         await Assert.That(Keys(page)).IsEquivalentTo(["Ctrl", "Alt", "Space"], CollectionOrdering.Matching);
-        await Assert.That(page.FindAll("button").Select(button => button.TextContent)).IsEquivalentTo(["Change shortcut"]);
+        await Assert.That(page.FindAll("section[aria-labelledby=quick-capture-heading] button").Select(button => button.TextContent)).IsEquivalentTo(["Change shortcut"]);
     }
 
     [Test]

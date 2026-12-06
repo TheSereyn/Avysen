@@ -85,7 +85,8 @@ h2 {
     margin: 0.75rem 0;
 }
 
-.inline-form label {
+.inline-form label,
+.inline-form .label {
     min-width: 7rem;
     color: var(--text-muted);
 }
@@ -395,6 +396,38 @@ kbd {
 
 #shortcut-recorder {
     width: 18rem;
+}
+
+#backup-keep {
+    width: 5rem;
+}
+
+.backup-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.backup-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.backup-list time {
+    min-width: 11rem;
+}
+
+.backup-kind {
+    flex: 1;
+    color: var(--text-muted);
+}
+
+.backup-size {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
 /* The quick capture window: one field filling a small window. */

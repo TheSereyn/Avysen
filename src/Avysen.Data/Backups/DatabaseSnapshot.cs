@@ -1,0 +1,108 @@
+using Microsoft.Data.Sqlite;
+
+namespace Avysen.Data.Backups;
+
+/// <summary>A consistent copy of the database in a file of its own, checked and described for a manifest.</summary>
+internal static class DatabaseSnapshot
+{
+    private const string MigrationsTable = "__EFMigrationsHistory";
+
+    /// <summary>
+    /// Copies the database with SQLite's online backup API, which includes anything still in the
+    /// write-ahead log, then checks the copy's integrity.
+    /// </summary>
+    public static async Task TakeAsync(string connectionString, string destinationPath, CancellationToken cancellationToken)
+    {
+        await using (var source = new SqliteConnection(connectionString))
+        await using (var destination = Open(destinationPath))
+        {
+            await source.OpenAsync(cancellationToken);
+            await destination.OpenAsync(cancellationToken);
+            source.BackupDatabase(destination);
+        }
+
+        await CheckIntegrityAsync(destinationPath, cancellationToken);
+    }
+
+    /// <exception cref="InvalidDataException">The file isn't a sound SQLite database.</exception>
+    public static async Task CheckIntegrityAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = Open(databasePath, readOnly: true);
+        await connection.OpenAsync(cancellationToken);
+        var result = await ScalarAsync(connection, "PRAGMA integrity_check", cancellationToken);
+        if (!string.Equals(result, "ok", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("The database copy failed its integrity check.");
+        }
+    }
+
+    /// <summary>Rows that refer to a missing row, which a restored database must not have.</summary>
+    /// <exception cref="InvalidDataException">Some row refers to a row that isn't there.</exception>
+    public static async Task CheckReferencesAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = Open(databasePath, readOnly: true);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA foreign_key_check";
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (await reader.ReadAsync(cancellationToken))
+        {
+            throw new InvalidDataException("The database has rows that refer to missing rows.");
+        }
+    }
+
+    /// <summary>The number of rows in each table, by table name, leaving out SQLite's and EF Core's own tables.</summary>
+    public static async Task<SortedDictionary<string, long>> CountRecordsAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = Open(databasePath, readOnly: true);
+        await connection.OpenAsync(cancellationToken);
+
+        var tables = new List<string>();
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> $migrations ORDER BY name";
+            command.Parameters.AddWithValue("$migrations", MigrationsTable);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        foreach (var table in tables)
+        {
+            var count = await ScalarAsync(connection, $"SELECT COUNT(*) FROM \"{table.Replace("\"", "\"\"", StringComparison.Ordinal)}\"", cancellationToken);
+            counts[table] = long.Parse(count!, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return counts;
+    }
+
+    /// <summary>The last migration applied to the database, or null if EF Core never migrated it.</summary>
+    public static async Task<string?> SchemaVersionAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = Open(databasePath, readOnly: true);
+        await connection.OpenAsync(cancellationToken);
+        var exists = await ScalarAsync(connection, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{MigrationsTable}'", cancellationToken);
+        return exists == "0"
+            ? null
+            : await ScalarAsync(connection, $"SELECT MigrationId FROM \"{MigrationsTable}\" ORDER BY MigrationId DESC LIMIT 1", cancellationToken);
+    }
+
+    private static SqliteConnection Open(string path, bool readOnly = false) =>
+        new(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+            Pooling = false,
+        }.ToString());
+
+    private static async Task<string?> ScalarAsync(SqliteConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        var value = await command.ExecuteScalarAsync(cancellationToken);
+        return value is null or DBNull ? null : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

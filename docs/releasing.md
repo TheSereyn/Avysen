@@ -30,7 +30,9 @@ Use the files attached to the draft release. Use synthetic data only.
 
 - [ ] `flatpak install --user Avysen-X.Y.Z-x86_64.flatpak` installs, and Avysen appears in the launcher with its icon.
 - [ ] Launching shows the splash at once, then the page. The window has the Avysen icon, not a generic one.
-- [ ] The tray icon appears, with Open Avysen, Quick capture and Quit.
+- [ ] The tray icon appears, with Open Avysen, Quick capture, Back up now and Quit.
+- [ ] Back up now in the tray shows a "Backup complete" notification, and the backup is listed in Settings.
+- [ ] In Settings, Choose folder… opens the desktop's folder chooser. Choose a folder in the home folder, then Back up now: a copy appears in that folder. Quit and start Avysen again, then Back up now: the copy still reaches that folder.
 - [ ] With another app focused, Ctrl+Alt+Space opens quick capture on top, ready for typing; KDE may first ask to allow the shortcut. Enter saves to the Inbox and closes it; Escape closes it. If the shortcut can't be registered, a notification says so.
 - [ ] A custom shortcut in System Settings that runs `flatpak run com.thesereyn.Avysen --capture` opens quick capture.
 - [ ] Closing the window hides it, and the first time a notification explains that Avysen is still in the tray. Open Avysen shows it again.
@@ -41,7 +43,8 @@ Use the files attached to the draft release. Use synthetic data only.
 **Windows x64 and Windows arm64**, each on its own architecture:
 
 - [ ] The installer runs without asking for administrator rights and starts Avysen.
-- [ ] The splash, then the page. The tray icon with Open Avysen, Quick capture and Quit.
+- [ ] The splash, then the page. The tray icon with Open Avysen, Quick capture, Back up now and Quit.
+- [ ] Back up now in the tray shows a "Backup complete" balloon. In Settings, Choose folder… opens the folder chooser, and the next backup is copied to the chosen folder.
 - [ ] With another app focused, Ctrl+Alt+Space opens quick capture on top, ready for typing. Enter saves to the Inbox and closes it; Escape closes it.
 - [ ] Closing hides the window, with a tray balloon the first time. Starting Avysen from the Start menu shows the window.
 - [ ] Quit ends both `Avysen.exe` and `Avysen.Host.exe` (Task Manager).

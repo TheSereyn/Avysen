@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avysen.Core.Areas;
+using Avysen.Core.Backups;
 using Avysen.Core.Captures;
 using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
@@ -8,6 +9,7 @@ using Avysen.UI.Areas;
 using Avysen.UI.Captures;
 using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
+using Avysen.UI.Tests.Backups;
 using Avysen.UI.Tests.Captures;
 using Avysen.UI.Tests.Tasks;
 using Avysen.UI.Toasts;
@@ -39,6 +41,9 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<SettingsService>();
         Services.AddSingleton<CaptureShortcutService>();
         Services.AddSingleton<InboxChanges>();
+        BackupStore = new MemoryBackupStore(Time);
+        Services.AddSingleton<IBackupStore>(BackupStore);
+        Services.AddSingleton<BackupService>();
         Services.AddScoped<AreaTreeState>();
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
@@ -54,6 +59,10 @@ internal sealed class AppTestContext : BunitContext
     public MemoryCaptureStore CaptureStore { get; }
 
     public MemorySettingsStore SettingsStore { get; } = new();
+
+    public MemoryBackupStore BackupStore { get; }
+
+    public BackupService Backups => Services.GetRequiredService<BackupService>();
 
     public AreaService Areas => Services.GetRequiredService<AreaService>();
 

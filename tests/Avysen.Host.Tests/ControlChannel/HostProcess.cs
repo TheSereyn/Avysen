@@ -33,6 +33,8 @@ internal sealed class HostProcess : IAsyncDisposable
     /// <summary>The launch secret passed in the environment, as the shell does.</summary>
     public string LaunchSecret { get; }
 
+    public string DataDirectory => _dataDirectory;
+
     public string StandardError
     {
         get

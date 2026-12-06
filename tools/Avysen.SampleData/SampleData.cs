@@ -4,6 +4,7 @@ using Avysen.Core.Captures;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.Data.Areas;
+using Avysen.Data.Backups;
 using Avysen.Data.Captures;
 using Avysen.Data.Database;
 using Avysen.Data.Tasks;
@@ -23,7 +24,8 @@ internal static class SampleData
         var location = DatabaseLocation.InDirectory(options.DataDirectory);
         var contexts = new ContextFactory(location, clock);
 
-        await new DatabaseMigrator(location, contexts, clock, NullLogger<DatabaseMigrator>.Instance).MigrateAsync(cancellationToken);
+        var backups = new BackupStore(location, clock, new BackupStoreOptions("sample-data"), NullLogger<BackupStore>.Instance);
+        await new DatabaseMigrator(location, contexts, backups, NullLogger<DatabaseMigrator>.Instance).MigrateAsync(cancellationToken);
 
         await using (var context = contexts.CreateDbContext())
         {

@@ -1,3 +1,4 @@
+using Avysen.Data.Backups;
 using Avysen.Data.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -21,10 +22,15 @@ internal sealed class TemporaryDatabase : IDisposable, IDbContextFactory<AvysenD
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 3, 9, 30, 0, TimeSpan.Zero));
 
-    public string BackupDirectory => Path.Combine(DataDirectory, DatabaseMigrator.BackupFolderName);
+    public string BackupDirectory => Path.Combine(DataDirectory, BackupStore.FolderName);
+
+    public const string AppVersion = "0.0.0-test";
+
+    public BackupStore CreateBackupStore() =>
+        new(Location, Time, new BackupStoreOptions(AppVersion), NullLogger<BackupStore>.Instance);
 
     public DatabaseMigrator CreateMigrator() =>
-        new(Location, this, Time, NullLogger<DatabaseMigrator>.Instance);
+        new(Location, this, CreateBackupStore(), NullLogger<DatabaseMigrator>.Instance);
 
     public AvysenDbContext CreateDbContext() =>
         new(new DbContextOptionsBuilder<AvysenDbContext>().UseSqlite(Location.ConnectionString).Options, Time);

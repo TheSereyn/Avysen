@@ -1,3 +1,4 @@
+using Avysen.Data.Backups;
 using Avysen.Data.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,17 +48,26 @@ public class DatabaseMigratorTests
     }
 
     [Test]
-    public async Task Copies_an_existing_database_before_migrating_it()
+    public async Task Backs_up_an_existing_database_before_migrating_it()
     {
         using var database = new TemporaryDatabase();
         Directory.CreateDirectory(database.DataDirectory);
         TemporaryDatabase.Execute(database.Location.DatabasePath, "CREATE TABLE Keep (Value TEXT); INSERT INTO Keep VALUES ('synthetic');");
 
-        var copy = await database.CreateMigrator().MigrateAsync();
+        var backup = await database.CreateMigrator().MigrateAsync();
 
-        await Assert.That(copy).IsNotNull();
-        await Assert.That(Path.GetFileName(copy!)).IsEqualTo("avysen-before-migration-20261203T093000Z.db");
-        await Assert.That(Path.GetDirectoryName(copy)).IsEqualTo(database.BackupDirectory);
+        await Assert.That(backup).IsNotNull();
+        await Assert.That(Path.GetFileName(backup!)).IsEqualTo("avysen-backup-20261203T093000Z-before-migration.zip");
+        await Assert.That(Path.GetDirectoryName(backup)).IsEqualTo(database.BackupDirectory);
+
+        var manifest = await BackupArchive.VerifyAsync(backup, CancellationToken.None);
+        await Assert.That(manifest.Kind).IsEqualTo("before-migration");
+        await Assert.That(manifest.SchemaVersion).IsNull();
+        await Assert.That(manifest.Records).IsEquivalentTo(new Dictionary<string, long> { ["Keep"] = 1 });
+
+        var unpacked = Path.Combine(database.DataDirectory, "unpacked");
+        await BackupArchive.ExtractAsync(backup, unpacked, CancellationToken.None);
+        var copy = Path.Combine(unpacked, BackupArchive.DatabaseEntry);
         await Assert.That(TemporaryDatabase.Query(copy, "SELECT Value FROM Keep")).IsEquivalentTo(["synthetic"]);
         await Assert.That(TemporaryDatabase.Query(copy, "SELECT name FROM sqlite_master WHERE name = 'Settings'")).IsEmpty();
         await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT Value FROM Keep")).IsEquivalentTo(["synthetic"]);
@@ -65,7 +75,22 @@ public class DatabaseMigratorTests
     }
 
     [Test]
-    public async Task Restores_the_copy_when_a_migration_fails()
+    public async Task Leaves_the_database_alone_when_the_backup_fails()
+    {
+        using var database = new TemporaryDatabase();
+        Directory.CreateDirectory(database.DataDirectory);
+        TemporaryDatabase.Execute(database.Location.DatabasePath, "CREATE TABLE Keep (Value TEXT); INSERT INTO Keep VALUES ('synthetic');");
+        // A file where the backup folder should be stops the backup.
+        await File.WriteAllTextAsync(database.BackupDirectory, "");
+
+        await Assert.That(() => database.CreateMigrator().MigrateAsync()).Throws<DatabaseMigrationException>();
+
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT name FROM sqlite_master WHERE name = 'Settings'")).IsEmpty();
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT Value FROM Keep")).IsEquivalentTo(["synthetic"]);
+    }
+
+    [Test]
+    public async Task Restores_the_backup_when_a_migration_fails()
     {
         using var database = new TemporaryDatabase();
         Directory.CreateDirectory(database.DataDirectory);

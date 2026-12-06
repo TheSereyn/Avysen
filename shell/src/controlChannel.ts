@@ -6,10 +6,18 @@
 export type HostMessage =
   | { readonly type: 'ready'; readonly port: number }
   /** The quick capture shortcut as an Electron accelerator, after ready and on every change (decision 0015). */
-  | { readonly type: 'captureShortcut'; readonly accelerator: string };
+  | { readonly type: 'captureShortcut'; readonly accelerator: string }
+  /** A desktop notification, such as how a backup from the tray went (decision 0016). */
+  | { readonly type: 'notify'; readonly title: string; readonly body: string };
 
 /** Messages the shell sends. */
-export type ShellMessage = { readonly type: 'quit' };
+export type ShellMessage =
+  | { readonly type: 'quit' }
+  /** Back up now, from the tray (decision 0016). */
+  | { readonly type: 'backUpNow' };
+
+/** The longest notification title and body the shell accepts. */
+export const notifyLimits = { title: 100, body: 500 } as const;
 
 /** What a line from the host turned out to be. */
 export type HostLine =
@@ -64,6 +72,22 @@ export function parseHostLine(line: string): HostLine {
         return invalid('captureShortcut needs an accelerator such as Control+Alt+Space');
       }
       return { kind: 'message', message: { type: 'captureShortcut', accelerator } };
+    }
+    case 'notify': {
+      const { title, body } = message;
+      if (!onlyProperties(message, ['type', 'title', 'body'])) {
+        return invalid('unknown property');
+      }
+      if (
+        typeof title !== 'string' ||
+        typeof body !== 'string' ||
+        title.trim() === '' ||
+        title.length > notifyLimits.title ||
+        body.length > notifyLimits.body
+      ) {
+        return invalid(`notify needs a title of up to ${notifyLimits.title} characters and a body of up to ${notifyLimits.body}`);
+      }
+      return { kind: 'message', message: { type: 'notify', title, body } };
     }
     default:
       return { kind: 'unknown', type: message['type'] };

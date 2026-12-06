@@ -11,6 +11,7 @@ namespace Avysen.Host.ControlChannel;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = ControlMessages.TypeProperty)]
 [JsonDerivedType(typeof(ReadyMessage), "ready")]
 [JsonDerivedType(typeof(CaptureShortcutMessage), "captureShortcut")]
+[JsonDerivedType(typeof(NotifyMessage), "notify")]
 public abstract record HostMessage;
 
 /// <summary>Kestrel is listening on <paramref name="Port"/> on the loopback address.</summary>
@@ -22,13 +23,23 @@ public sealed record ReadyMessage(int Port) : HostMessage;
 /// </summary>
 public sealed record CaptureShortcutMessage(string Accelerator) : HostMessage;
 
+/// <summary>
+/// Show a desktop notification, such as the outcome of a backup started from the tray (decision 0016).
+/// The text never holds record content or file paths.
+/// </summary>
+public sealed record NotifyMessage(string Title, string Body) : HostMessage;
+
 /// <summary>A message the shell sends to the host.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = ControlMessages.TypeProperty)]
 [JsonDerivedType(typeof(QuitMessage), "quit")]
+[JsonDerivedType(typeof(BackUpNowMessage), "backUpNow")]
 public abstract record ShellMessage;
 
 /// <summary>Shut down cleanly.</summary>
 public sealed record QuitMessage : ShellMessage;
+
+/// <summary>Take a manual backup: Back up now in the tray menu (decision 0016).</summary>
+public sealed record BackUpNowMessage : ShellMessage;
 
 /// <summary>The outcome of reading one line from the shell.</summary>
 public abstract record ShellLine;
