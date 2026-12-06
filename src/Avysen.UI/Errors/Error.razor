@@ -5,13 +5,15 @@
 
 <PageTitle>Error · Avysen</PageTitle>
 
-<h1>Something went wrong</h1>
-<p>Avysen couldn't complete that request. Reload the page to try again.</p>
+<Page>
+    <PageHeader Title="Something went wrong" />
+    <p>Avysen couldn't show this page. Reload it to try again, or <a href="/">go to Today</a>.</p>
 
-@if (!string.IsNullOrEmpty(_requestId))
-{
-    <p>Request ID: <code>@_requestId</code></p>
-}
+    @if (!string.IsNullOrEmpty(_requestId))
+    {
+        <p class="detail">Request ID: <code>@_requestId</code></p>
+    }
+</Page>
 
 @code {
     [CascadingParameter]

@@ -50,6 +50,21 @@ public partial class DesignTokenTests
     }
 
     [Test]
+    public async Task The_shells_pages_and_windows_use_the_same_colours()
+    {
+        var shell = Path.Combine(Repository.Root.FullName, "shell");
+        var copies = ShellColourPattern().Matches(await File.ReadAllTextAsync(Path.Combine(shell, "static", "shell.css")));
+        await Assert.That(copies.Count).IsGreaterThan(0);
+        foreach (Match copy in copies)
+        {
+            await Assert.That((copy.Groups["light"].Value, copy.Groups["dark"].Value)).IsEqualTo(_colours.Value[copy.Groups["name"].Value]).Because(copy.Value);
+        }
+
+        var (light, dark) = _colours.Value["ground"];
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(shell, "src", "main.ts"))).Contains($"nativeTheme.shouldUseDarkColors ? '{dark}' : '{light}'");
+    }
+
+    [Test]
     public async Task Every_colour_is_the_one_in_the_design()
     {
         var design = await File.ReadAllTextAsync(Path.Combine(Repository.Root.FullName, "DESIGN.md"));
@@ -105,4 +120,7 @@ public partial class DesignTokenTests
 
     [GeneratedRegex(@"--(?<name>[a-z-]+): light-dark\((?<light>#[0-9a-f]{6}), (?<dark>#[0-9a-f]{6})\);")]
     private static partial Regex ColourPattern();
+
+    [GeneratedRegex(@"--(?<name>[a-z-]+): light-dark\((?<light>#[0-9a-f]{6}), (?<dark>#[0-9a-f]{6})\)")]
+    private static partial Regex ShellColourPattern();
 }

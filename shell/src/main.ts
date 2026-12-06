@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, Menu, Notification, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, session, shell, type WebPreferences } from 'electron';
+import { BrowserWindow, Menu, Notification, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, session, shell, type WebPreferences } from 'electron';
 import { channels } from './channels.ts';
 import { logsDirectory, resolveDataDirectory } from './dataDirectory.ts';
 import { hostExecutable } from './hostExecutable.ts';
@@ -110,6 +110,7 @@ if (app.requestSingleInstanceLock()) {
         properties: ['openFile'],
       }),
     );
+    nativeTheme.on('updated', () => BrowserWindow.getAllWindows().forEach((window) => window.setBackgroundColor(ground())));
     tray = createTray();
     void start();
   });
@@ -250,6 +251,11 @@ async function start(): Promise<void> {
   }
 }
 
+/** The background every page has, DESIGN.md's --ground, for a window to show until its page is drawn. */
+function ground(): string {
+  return nativeTheme.shouldUseDarkColors ? '#111a17' : '#ffffff';
+}
+
 function createSplashWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 360,
@@ -258,6 +264,7 @@ function createSplashWindow(): BrowserWindow {
     resizable: false,
     center: true,
     title: 'Avysen',
+    backgroundColor: ground(),
     webPreferences: locked,
   });
   currentWindow = window;
@@ -273,6 +280,7 @@ function createAppWindow(): BrowserWindow {
     minHeight: 480,
     show: false,
     title: 'Avysen',
+    backgroundColor: ground(),
     webPreferences: { ...locked, preload: path.join(__dirname, 'appPreload.cjs') },
   });
   hideOnClose(window);
@@ -310,6 +318,7 @@ function createCaptureWindow(): void {
     skipTaskbar: true,
     center: true,
     title: 'Quick capture',
+    backgroundColor: ground(),
     webPreferences: { ...locked, preload: path.join(__dirname, 'capturePreload.cjs') },
   });
   captureWindow = window;
@@ -390,6 +399,7 @@ function showError(): void {
       resizable: false,
       center: true,
       title: 'Avysen stopped',
+      backgroundColor: ground(),
       webPreferences: { ...locked, preload: path.join(__dirname, 'preload.cjs') },
     });
     hideOnClose(errorWindow);
