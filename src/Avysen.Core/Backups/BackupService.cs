@@ -82,8 +82,10 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
     public IReadOnlyList<Backup> List() => store.List(store.Folder);
 
     /// <summary>
-    /// Takes a backup, then copies it to the second folder if one is set, then prunes daily backups
-    /// beyond the number to keep in each folder. A failed copy is reported in the result, not thrown.
+    /// Takes a backup, then copies it to the second folder if one is set. A new daily backup then
+    /// prunes daily backups beyond the number to keep in each folder; other kinds prune nothing, so
+    /// a backup being restored can't be pruned by the backup taken first. A failed copy is reported
+    /// in the result, not thrown.
     /// </summary>
     /// <exception cref="BackupException">The backup could not be taken; nothing was pruned.</exception>
     public async Task<BackupResult> BackUpAsync(BackupKind kind, CancellationToken cancellationToken = default)
@@ -94,7 +96,11 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
         {
             var current = await GetSettingsAsync(cancellationToken);
             var backup = await store.CreateAsync(kind, cancellationToken);
-            Prune(store.Folder, current.Keep);
+            var prune = kind == BackupKind.Daily;
+            if (prune)
+            {
+                Prune(store.Folder, current.Keep);
+            }
 
             string? problem = null;
             if (current.SecondFolder is { } secondFolder)
@@ -107,7 +113,10 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
                     }
 
                     await store.CopyAsync(backup, secondFolder, cancellationToken);
-                    Prune(secondFolder, current.Keep);
+                    if (prune)
+                    {
+                        Prune(secondFolder, current.Keep);
+                    }
                 }
                 catch (BackupException exception)
                 {

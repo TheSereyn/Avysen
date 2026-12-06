@@ -123,6 +123,25 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Test]
+    public async Task Only_a_new_daily_backup_prunes()
+    {
+        for (var day = 0; day < 3; day++)
+        {
+            _time.Advance(TimeSpan.FromDays(1));
+            await _backups.BackUpAsync(BackupKind.Daily);
+        }
+
+        // Lowering the number kept doesn't prune until the next daily backup.
+        await _backups.SetKeepAsync(1);
+        await _backups.BackUpAsync(BackupKind.BeforeRestore);
+        await Assert.That(_backups.List().Count(backup => backup.Kind == BackupKind.Daily)).IsEqualTo(3);
+
+        _time.Advance(TimeSpan.FromDays(1));
+        await _backups.BackUpAsync(BackupKind.Daily);
+        await Assert.That(_backups.List().Count(backup => backup.Kind == BackupKind.Daily)).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Prunes_nothing_when_the_backup_fails()
     {
         await _backups.SetKeepAsync(1);

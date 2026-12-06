@@ -15,7 +15,7 @@ From 0.2 Avysen holds real data. It needs backups that run without being asked, 
   - `manifest.json`, with the format version, kind, time, app version, schema version (the last applied migration), a record count per table, and the size and SHA-256 of every file in the archive.
 
   Attachments will join the files list when they exist; nothing else in the format changes for them.
-- **Kinds.** `daily`, `manual`, `before-migration` and `before-restore`. Only `daily` backups are pruned: the newest 10 are kept by default, and the number can be set from 1 to 100. The others are kept until the user deletes them.
+- **Kinds.** `daily`, `manual`, `before-migration` and `before-restore`. Only `daily` backups are pruned, and only when a new daily backup is taken, so the backup taken before a restore can't prune the one being restored. The newest 10 are kept by default, and the number can be set from 1 to 100. The others are kept until the user deletes them.
 - **Writing safely.** An archive is written under a `.partial` name, read back and checked against its manifest, and only then renamed into place. Pruning happens only after that. A failed backup removes its partial file and prunes nothing.
 - **Where.** In `backups/` in the data directory. If a second folder is set, the verified archive is copied there, the copy is checked against the manifest again, and the same pruning applies there. A failed copy is reported but doesn't fail the backup.
 - **When.**

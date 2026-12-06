@@ -277,7 +277,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
   - The database is a consistent copy made with SQLite's online backup API, which includes anything still in the write-ahead log. It must pass `PRAGMA integrity_check` before it is packed.
   - The manifest records the format version, kind, time, app version, schema version (the last applied migration), a record count per table, and the size and SHA-256 of every file in the archive. Attachments will join its files list when they exist.
 - **Checked before it counts.** An archive is written as `.partial`, read back and checked against its manifest, then renamed. Reading an archive trusts nothing in it: only plain relative file names, sizes enforced while reading, and no file missing from either the archive or the manifest.
-- **Kinds and retention.** `daily`, `manual`, `before-migration` and `before-restore`. Only daily backups are pruned, keeping the newest 10 by default (1 to 100, in Settings), and only after a new one has been checked.
+- **Kinds and retention.** `daily`, `manual`, `before-migration` and `before-restore`. Only daily backups are pruned, keeping the newest 10 by default (1 to 100, in Settings). Pruning happens only when a new daily backup has been checked.
 - **When.**
   - Daily at a chosen local time, 12:00 by default, due at the first occurrence of that time after the newest daily backup, so one missed while Avysen was closed runs when it starts.
   - Before every migration and every restore.
