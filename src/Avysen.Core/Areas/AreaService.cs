@@ -14,6 +14,10 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
     public async Task<IReadOnlyList<AreaNode>> GetTreeAsync(CancellationToken cancellationToken = default) =>
         BuildTree(await store.ListAsync(cancellationToken));
 
+    /// <summary>The area with this ID, even if it is archived or deleted, such as to name a task's hidden area.</summary>
+    public Task<Area?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
+        store.FindAsync(id, cancellationToken);
+
     public async Task<Area> CreateAsync(string name, Guid? parentId = null, CancellationToken cancellationToken = default)
     {
         var areas = await store.ListAsync(cancellationToken);

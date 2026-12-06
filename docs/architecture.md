@@ -131,6 +131,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Moving a task moves its subtasks, and a subtask always stays in its parent's area. Deleting a task moves its subtasks to the trash with it, and restoring it brings back those that went with it. Moving a container moves everything beneath it; a move that would create more than two container levels is refused. Deleting a container asks whether to move its contents up a level or delete them. A task moved into a project takes the project's Area.
 - Archive is a reversible visibility flag, separate from status. Delete moves to trash; trash empties after 30 days or on request.
 - Archiving or deleting an Area does the same to its sub-areas, in one transaction. Sibling Areas sort by name in natural order.
+- Tasks in an archived or deleted Area are hidden from every view built on the task filter, but the tasks themselves aren't changed: the filter checks the area's state when it queries. Restoring the area brings its tasks back exactly as they were. A task opened by its link names its archived or deleted area.
 - Removing an embed or a link never deletes the target record.
 
 **Common fields on every record:** ID (UUID v7, generated locally), created and updated times, revision number, archived flag, deleted time.

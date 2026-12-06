@@ -3,7 +3,7 @@ namespace Avysen.Core.Tasks;
 /// <summary>
 /// The typed task filter every list, board, embed and widget uses. Conditions on different fields
 /// combine with AND; several values in one field mean any of them. An empty field doesn't filter.
-/// Deleted tasks are never included.
+/// Deleted tasks, and tasks in an archived or deleted area, are never included.
 /// </summary>
 public sealed record TaskFilter
 {
