@@ -142,6 +142,8 @@ public class RestoreStoreTests
         var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
         using var clean = await BackupStoreTests.MigratedAsync();
         await RestoreStore(clean).StageAsync(backup.Path);
+        // The host swaps before opening the database; here the test's own connections are let go first.
+        SqliteConnection.ClearAllPools();
         // Write-ahead log files left by the database being replaced must not be applied to the restored one.
         await File.WriteAllTextAsync(clean.Location.DatabasePath + "-wal", "left over");
         await File.WriteAllTextAsync(clean.Location.DatabasePath + "-shm", "left over");
@@ -241,7 +243,8 @@ public class RestoreStoreTests
 
     private static async Task<byte[]> HashAsync(string path)
     {
-        await using var stream = File.OpenRead(path);
+        // SQLite may still hold the file open, which Windows allows only when sharing writes.
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return await SHA256.HashDataAsync(stream);
     }
 
