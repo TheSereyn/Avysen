@@ -1,0 +1,36 @@
+/* The form is the window, and the window has no frame: its edge is the field's, and shows its focus. */
+.quick-capture-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-12);
+  height: 100%;
+  padding-inline: var(--space-24);
+  border: 2px solid var(--accent);
+}
+
+/* The app icon's ring. */
+.ring {
+  width: var(--ring);
+  height: var(--ring);
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+}
+
+.quick-capture-form input,
+.quick-capture-form input:hover {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: var(--size-section);
+}
+
+.error {
+  grid-column: 2;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--size-small);
+}
