@@ -113,6 +113,47 @@ public class QuickCapturePageTests
     }
 
     /// <summary>A context where the shell's readiness call succeeds, as in the capture window.</summary>
+    [Test]
+    public async Task A_second_enter_while_saving_saves_once()
+    {
+        using var context = NewContext();
+        var close = context.JSInterop.SetupVoid(CloseCapture);
+        close.SetVoidResult();
+        var hold = new TaskCompletionSource();
+        context.CaptureStore.HoldAdds = hold;
+        var page = context.Render<QuickCapturePage>();
+
+        page.Find("#quick-capture").Input("Buy stamps");
+        page.Find("form").Submit();
+        page.Find("form").Submit();
+        await page.InvokeAsync(hold.SetResult);
+
+        page.WaitForAssertion(() => close.VerifyInvoke(CloseCapture));
+        await Assert.That((await context.Captures.ListInboxAsync()).Select(capture => capture.Text)).IsEquivalentTo(["Buy stamps"]);
+        await Assert.That(page.Find("#quick-capture").GetAttribute("value")).IsEqualTo("");
+    }
+
+    [Test]
+    public async Task Text_typed_after_reopening_during_a_save_is_kept()
+    {
+        using var context = NewContext();
+        var close = context.JSInterop.SetupVoid(CloseCapture);
+        close.SetVoidResult();
+        var hold = new TaskCompletionSource();
+        context.CaptureStore.HoldAdds = hold;
+        var page = context.Render<QuickCapturePage>();
+
+        page.Find("#quick-capture").Input("Buy stamps");
+        page.Find("form").Submit();
+        page.Find("#quick-capture").Input("Post the parcel");
+        await page.InvokeAsync(hold.SetResult);
+
+        page.WaitForState(() => context.Captures.ListInboxAsync().GetAwaiter().GetResult().Count == 1);
+        await Assert.That((await context.Captures.ListInboxAsync()).Select(capture => capture.Text)).IsEquivalentTo(["Buy stamps"]);
+        await Assert.That(page.Find("#quick-capture").GetAttribute("value")).IsEqualTo("Post the parcel");
+        await Assert.That(close.Invocations).IsEmpty();
+    }
+
     private static AppTestContext NewContext()
     {
         var context = new AppTestContext();

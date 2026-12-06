@@ -289,7 +289,8 @@ function createAppWindow(): BrowserWindow {
 /**
  * A small window on top of everything with one field, kept loaded and hidden so it opens at once.
  * Its page says when it's ready, saves to the Inbox and asks to be hidden again; closing it also
- * only hides it.
+ * only hides it. It hides when it loses focus too, such as after a click elsewhere, keeping what
+ * was typed for next time.
  */
 function createCaptureWindow(): void {
   if (currentOrigin === undefined) {
@@ -316,6 +317,12 @@ function createCaptureWindow(): void {
   window.on('close', (event) => {
     if (!quitting) {
       event.preventDefault();
+      window.hide();
+    }
+  });
+  // Hiding leaves the page as it is: the text stays, and a save already under way finishes.
+  window.on('blur', () => {
+    if (!quitting && window.isVisible()) {
       window.hide();
     }
   });
