@@ -1,0 +1,11 @@
+@* What was captured, with the line breaks it was typed with, and its link. *@
+<p class="text">@Capture.Text</p>
+@if (Capture.Link is { } link)
+{
+    <p class="link"><a href="@link" target="_blank" rel="noopener noreferrer">@link</a></p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Capture Capture { get; set; } = default!;
+}

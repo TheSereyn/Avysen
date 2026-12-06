@@ -93,10 +93,10 @@ public class TaskPagesTests
 
         page.Find("#task-status").Change(WorkTaskStatus.Done.ToString());
         page.Find("#task-due-date").Change("2026-07-04");
-        page.Find("form.task-form").Submit();
+        page.Find("#task-form").Submit();
 
-        await Assert.That(page.Find(".actions [role=status]").TextContent).IsEqualTo("Saved");
-        var activity = page.FindAll(".activity li span").Select(entry => entry.TextContent).ToList();
+        await Assert.That(page.Find(".buttons [role=status]").TextContent).IsEqualTo("Saved");
+        var activity = page.FindAll(".activity .content").Select(entry => entry.TextContent.Trim()).ToList();
         await Assert.That(activity).IsEquivalentTo(["Created", "Status: To do → Done", "Due: none → Sat 4 Jul"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That((await context.Tasks.FindAsync(task.Id))!.Status).IsEqualTo(WorkTaskStatus.Done);
     }
@@ -122,9 +122,9 @@ public class TaskPagesTests
         var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, task.Id));
 
         page.Find("#task-area").Change(home.Id.ToString());
-        page.Find("form.task-form").Submit();
+        page.Find("#task-form").Submit();
 
-        await Assert.That(page.FindAll(".activity li span").Last().TextContent).IsEqualTo("Area: none → Home");
+        await Assert.That(page.FindAll(".activity .content").Last().TextContent.Trim()).IsEqualTo("Area: none → Home");
     }
 
     [Test]
@@ -134,7 +134,7 @@ public class TaskPagesTests
         var task = await context.Tasks.CreateAsync("Mow the lawn");
         var layout = context.Render<MainLayout>(parameters => parameters.Add(p => p.Body, AppTestContext.Page<TaskPage>(new Dictionary<string, object?> { ["Id"] = task.Id })));
 
-        layout.Find("form.task-form button.danger").Click();
+        layout.Find("#task-form button.danger").Click();
 
         await Assert.That(await context.Tasks.ListAsync()).IsEmpty();
         await Assert.That(context.CurrentUri).EndsWith("/tasks");
@@ -171,7 +171,7 @@ public class TaskPagesTests
         context.TaskStore.ChangeElsewhere(task.Id);
 
         page.Find("#task-title").Change("Mow the back lawn");
-        page.Find("form.task-form").Submit();
+        page.Find("#task-form").Submit();
 
         await Assert.That(page.Find("[role=alert]").TextContent).Contains("changed somewhere else");
         page.Find("[role=alert] button").Click();
@@ -211,7 +211,7 @@ public class TaskPagesTests
         page.Find(".subtask-list input").Click();
 
         await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.Done);
-        await Assert.That(page.Find(".subtask-list li").ClassName).IsEqualTo("closed");
+        await Assert.That(page.FindAll(".subtask-list .closed")).Count().IsEqualTo(1);
     }
 
     [Test]
@@ -224,16 +224,16 @@ public class TaskPagesTests
         var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, parent.Id));
 
         page.Find("#task-status").Change(WorkTaskStatus.Done.ToString());
-        page.Find("form.task-form").Submit();
+        page.Find("#task-form").Submit();
 
         await Assert.That(page.Find("#confirm-complete-text").TextContent.Trim()).IsEqualTo("This task has 2 open subtasks. Complete them all too?");
         await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
 
-        page.FindAll(".confirm button").Single(button => button.TextContent == "Complete all").Click();
+        page.FindAll(".message button").Single(button => button.TextContent.Trim() == "Complete all").Click();
 
         await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.Done);
         await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).All(task => task.Status == WorkTaskStatus.Done)).IsTrue();
-        await Assert.That(page.FindAll(".confirm")).IsEmpty();
+        await Assert.That(page.FindAll(".message")).IsEmpty();
     }
 
     [Test]
@@ -245,13 +245,13 @@ public class TaskPagesTests
         var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, parent.Id));
 
         page.Find("#task-status").Change(WorkTaskStatus.Done.ToString());
-        page.Find("form.task-form").Submit();
-        page.FindAll(".confirm button").Single(button => button.TextContent == "Keep the task open").Click();
+        page.Find("#task-form").Submit();
+        page.FindAll(".message button").Single(button => button.TextContent.Trim() == "Keep the task open").Click();
 
         await Assert.That((await context.Tasks.FindAsync(parent.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
         await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(WorkTaskStatus.ToDo);
         await Assert.That(page.Find("#task-status").GetAttribute("value")).IsEqualTo(WorkTaskStatus.ToDo.ToString());
-        await Assert.That(page.FindAll(".confirm")).IsEmpty();
+        await Assert.That(page.FindAll(".message")).IsEmpty();
     }
 
     [Test]
@@ -283,15 +283,78 @@ public class TaskPagesTests
         var selected = page.Find("#task-area").GetAttribute("value");
         await Assert.That(selected).IsEqualTo(home.Id.ToString());
         await Assert.That(page.Find($"#task-area option[value='{home.Id}']").TextContent).IsEqualTo(option);
-        await Assert.That(page.Find("#task-hidden-area-hint").TextContent).IsEqualTo(hint);
-        await Assert.That(page.Find("#task-area").GetAttribute("aria-describedby")).IsEqualTo("task-hidden-area-hint");
+        await Assert.That(page.Find("#task-area-hint").TextContent).IsEqualTo(hint);
+        await Assert.That(page.Find("#task-area").GetAttribute("aria-describedby")).IsEqualTo("task-area-hint");
 
         // Other changes still save, leaving the task in its area.
         page.Find("#task-title").Change("Mow the back lawn");
-        page.Find("form.task-form").Submit();
+        page.Find("#task-form").Submit();
 
         var saved = (await context.Tasks.FindAsync(task.Id))!;
         await Assert.That(saved.Title).IsEqualTo("Mow the back lawn");
         await Assert.That(saved.AreaId).IsEqualTo(home.Id);
+    }
+
+    [Test]
+    public async Task The_ring_completes_the_task_at_once_and_keeps_unsaved_changes()
+    {
+        using var context = new AppTestContext();
+        var task = await context.Tasks.CreateAsync("Mow the lawn");
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, task.Id));
+
+        page.Find("#task-title").Change("Mow the back lawn");
+        page.Find("#task-notes").Change("Not when it's wet.");
+        page.Find("input.ring").Click();
+
+        var saved = (await context.Tasks.FindAsync(task.Id))!;
+        await Assert.That(saved.Status).IsEqualTo(WorkTaskStatus.Done);
+        await Assert.That(saved.Title).IsEqualTo("Mow the lawn");
+        await Assert.That(page.Find("input.ring").HasAttribute("checked")).IsTrue();
+        await Assert.That(page.Find("#task-status").GetAttribute("value")).IsEqualTo(WorkTaskStatus.Done.ToString());
+        await Assert.That(page.Find("#task-title").GetAttribute("value")).IsEqualTo("Mow the back lawn");
+
+        // The changes can then be saved, without a conflict.
+        page.Find("#task-form").Submit();
+
+        saved = (await context.Tasks.FindAsync(task.Id))!;
+        await Assert.That(saved.Title).IsEqualTo("Mow the back lawn");
+        await Assert.That(saved.Notes).IsEqualTo("Not when it's wet.");
+        await Assert.That(saved.Status).IsEqualTo(WorkTaskStatus.Done);
+
+        page.Find("input.ring").Click();
+        await Assert.That((await context.Tasks.FindAsync(task.Id))!.Status).IsEqualTo(WorkTaskStatus.ToDo);
+    }
+
+    [Test]
+    [Arguments("Complete all", WorkTaskStatus.Done)]
+    [Arguments("Keep the task open", WorkTaskStatus.ToDo)]
+    public async Task The_ring_asks_about_open_subtasks_and_keeps_unsaved_changes(string answer, WorkTaskStatus expected)
+    {
+        using var context = new AppTestContext();
+        var parent = await context.Tasks.CreateAsync("Paint the shed");
+        await context.Tasks.CreateSubtaskAsync(parent, "Buy paint");
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, parent.Id));
+
+        page.Find("#task-notes").Change("Green.");
+        page.Find("input.ring").Click();
+        page.FindAll(".message button").Single(button => button.TextContent.Trim() == answer).Click();
+
+        var saved = (await context.Tasks.FindAsync(parent.Id))!;
+        await Assert.That(saved.Status).IsEqualTo(expected);
+        await Assert.That(saved.Notes).IsEqualTo("");
+        await Assert.That((await context.Tasks.GetSubtasksAsync(parent)).Single().Status).IsEqualTo(expected);
+        await Assert.That(page.Find("#task-notes").GetAttribute("value")).IsEqualTo("Green.");
+        await Assert.That(page.FindAll(".message")).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_task_page_has_one_heading_and_its_title_field_saves_with_the_form()
+    {
+        using var context = new AppTestContext();
+        var task = await context.Tasks.CreateAsync("Mow the lawn");
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, task.Id));
+
+        await Assert.That(page.FindAll("h1").Single().TextContent).IsEqualTo("Mow the lawn");
+        await Assert.That(page.Find("#task-title").GetAttribute("form")).IsEqualTo(page.Find("#task-form").Id);
     }
 }

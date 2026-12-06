@@ -121,10 +121,11 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | Component | Use it for | Notes |
 | --- | --- | --- |
 | Page | Every page | Draws the margin and the line. Wide, for a board or a calendar |
-| PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content |
+| PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content. A title that can be edited is a field that reads as a heading, with a ring on the line if it's a task's |
 | MarginDate | The day a page is about | Goes in PageHeader's margin. A large day number, then the weekday and month |
+| MarginTime | When something happened | Goes in MarginRow's margin. The date above the time |
 | Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |
-| MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch |
+| MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch. Compact, for a list that isn't the page's main one |
 | VirtualList | A list that can be long | Draws only the rows in view. Rows must be much the same height, or the list can lose its place |
 | AreaMarker | Naming an area | A 9 px square with 3 px corners, always with the area's name |
 

@@ -1,0 +1,52 @@
+.form {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  gap: var(--space-16);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+/* Delete is kept apart from Save. */
+.buttons ::deep .danger {
+  margin-left: auto;
+}
+
+.subtask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-12);
+}
+
+.subtask a {
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.subtask a:hover {
+  text-decoration: underline;
+}
+
+.subtask.closed a {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.status {
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+blockquote {
+  margin: 0;
+}

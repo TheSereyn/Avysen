@@ -1,0 +1,14 @@
+@inject UserClock Clock
+
+@* When something happened, for a row's margin: "4 Dec" above "13:30", with the year if it isn't this year. *@
+<time datetime="@Instant.UtcDateTime.ToString("O")">
+    <span>@Local.ToString(Local.Year == Clock.Today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.CurrentCulture)</span>
+    <span>@Local.ToString("t", CultureInfo.CurrentCulture)</span>
+</time>
+
+@code {
+    [Parameter, EditorRequired]
+    public DateTimeOffset Instant { get; set; }
+
+    private DateTimeOffset Local => TimeZoneRules.ToLocal(Instant, Clock.Zone);
+}

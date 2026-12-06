@@ -152,11 +152,6 @@ button.primary:hover {
     color: var(--muted);
 }
 
-.task-form label[for="task-notes"] {
-    align-self: start;
-    padding-top: 0.375rem;
-}
-
 .task-form .hint,
 .task-form .actions {
     grid-column: 2;
@@ -172,42 +167,6 @@ button.primary:hover {
     gap: 0.75rem;
     color: var(--muted);
     font-size: 0.875rem;
-}
-
-.activity {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.activity li {
-    display: flex;
-    gap: 1rem;
-    padding: 0.25rem 0;
-}
-
-.activity time {
-    min-width: 11rem;
-    color: var(--muted);
-    font-size: 0.875rem;
-}
-
-.subtask-list {
-    margin: 0.5rem 0;
-    padding: 0;
-    list-style: none;
-}
-
-.subtask-list li {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0;
-}
-
-.subtask-list li.closed a {
-    color: var(--muted);
-    text-decoration: line-through;
 }
 
 .task-line {
@@ -255,12 +214,6 @@ button.primary:hover {
     margin: 0 0 0.25rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-}
-
-blockquote.capture-text {
-    margin: 0.5rem 0;
-    padding-left: 0.75rem;
-    border-left: 3px solid var(--line);
 }
 
 .capture-link {

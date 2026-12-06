@@ -175,9 +175,9 @@ public class InboxPageTests
 
         var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, task.Id));
 
-        await Assert.That(page.Find("#origin-heading").TextContent).IsEqualTo("Origin");
-        await Assert.That(page.Find("blockquote.capture-text").TextContent).IsEqualTo("Ring the garage\nabout the MOT");
-        await Assert.That(page.Find(".capture-link a").GetAttribute("href")).IsEqualTo("https://example.com/mot");
+        await Assert.That(page.Find("#origin-heading").TextContent.Trim()).IsEqualTo("Origin");
+        await Assert.That(page.Find("blockquote .text").TextContent).IsEqualTo("Ring the garage\nabout the MOT");
+        await Assert.That(page.Find("blockquote a").GetAttribute("href")).IsEqualTo("https://example.com/mot");
     }
 
     [Test]

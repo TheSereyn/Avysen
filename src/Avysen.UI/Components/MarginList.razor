@@ -1,17 +1,21 @@
 @* A list of MarginRows. *@
 @if (Ordered)
 {
-    <ol @attributes="Passed" class="@Attributes.Classes(Passed, "margin-list")">@ChildContent</ol>
+    <ol @attributes="Passed" class="@Attributes.Classes(Passed, "margin-list", Compact ? "compact" : null)">@ChildContent</ol>
 }
 else
 {
-    <ul @attributes="Passed" class="@Attributes.Classes(Passed, "margin-list")">@ChildContent</ul>
+    <ul @attributes="Passed" class="@Attributes.Classes(Passed, "margin-list", Compact ? "compact" : null)">@ChildContent</ul>
 }
 
 @code {
     /// <summary>The order means something, as in a history.</summary>
     [Parameter]
     public bool Ordered { get; set; }
+
+    /// <summary>Shorter rows, for a list that isn't the page's main one.</summary>
+    [Parameter]
+    public bool Compact { get; set; }
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
