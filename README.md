@@ -24,6 +24,7 @@ C# on .NET 10, Blazor, SQLite, Electron, Tiptap and llama.cpp. See [docs/archite
 
 - [Product scope](docs/product.md): goals, MVP scope and the core workflows
 - [Architecture](docs/architecture.md): technical design and conventions
+- [Design](DESIGN.md): how the app looks, and why
 - [Decision records](docs/decisions/)
 - [AGENTS.md](AGENTS.md): working rules for contributors and AI coding agents
 

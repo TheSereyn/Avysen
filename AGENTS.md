@@ -1,6 +1,6 @@
 # Instructions for agents
 
-Avysen is a personal, local-first desktop app for Linux and Windows that brings tasks, projects, documents and a calendar together. Read [docs/product.md](docs/product.md) for scope and [docs/architecture.md](docs/architecture.md) for the technical design before making non-trivial changes. They, the decision records in [docs/decisions/](docs/decisions/) and the GitHub issues are the source of truth.
+Avysen is a personal, local-first desktop app for Linux and Windows that brings tasks, projects, documents and a calendar together. Read [docs/product.md](docs/product.md) for scope and [docs/architecture.md](docs/architecture.md) for the technical design before making non-trivial changes, and [DESIGN.md](DESIGN.md) before changing anything the user sees. They, the decision records in [docs/decisions/](docs/decisions/) and the GitHub issues are the source of truth.
 
 ## Public repository rules
 
@@ -31,6 +31,15 @@ Avysen is a personal, local-first desktop app for Linux and Windows that brings 
 - **AI.** AI returns typed proposals and never writes data. Accepted proposals go through the normal application services.
 - **Security.** Kestrel binds to 127.0.0.1 only. Keep the launch secret, session cookie, Host and Origin checks and strict CSP intact. Electron: sandboxed renderer, context isolation on, Node integration off, minimal preload.
 - **Prefer .NET built-ins** listed in the architecture document over libraries.
+
+## Visual design
+
+[DESIGN.md](DESIGN.md) says how the app looks.
+
+- Build screens from the shared components in `src/Avysen.UI/Components`. If none fits, add one and describe it in DESIGN.md.
+- Use the design tokens. Never write a colour, font size or radius of your own.
+- No inline styles: the Content Security Policy blocks them.
+- Check light and dark, 640 × 480, and the keyboard.
 
 ## JavaScript islands
 
