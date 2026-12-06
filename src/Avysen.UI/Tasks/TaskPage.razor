@@ -11,162 +11,173 @@
 @if (_loaded && _task is null)
 {
     <PageTitle>Task not found · Avysen</PageTitle>
-    <h1 tabindex="-1">Task not found</h1>
-    <p>This task has been deleted or never existed. <a href="tasks">See all tasks</a>.</p>
+    <Page>
+        <PageHeader Title="Task not found" />
+        <p>This task has been deleted or never existed. <a href="tasks">See all tasks</a>.</p>
+    </Page>
 }
 else if (_task is not null)
 {
     <PageTitle>@_task.Title · Avysen</PageTitle>
-    @if (_parent is not null)
-    {
-        <p class="breadcrumbs">Subtask of&nbsp;<a href="@($"tasks/{_parent.Id}")">@_parent.Title</a></p>
-    }
-    <h1 tabindex="-1">@_task.Title</h1>
+    <Page>
+        <PageHeader Title="@_task.Title" Breadcrumbs="@(_parent is null ? null : ParentLink)">
+            <Ring>
+                <CompletionRing Checked="_task.Status == WorkTaskStatus.Done" Label="@($"Done: {_task.Title}")"
+                                disabled="@(_task.Status == WorkTaskStatus.Cancelled)" OnChange="ToggleDoneAsync" />
+            </Ring>
+            <TitleField>
+                <TextInput id="task-title" form="task-form" aria-label="Title" maxlength="@WorkTask.TitleMaxLength" @bind-Value="_title" />
+            </TitleField>
+        </PageHeader>
 
-    @if (_error is not null)
-    {
-        <div class="form-error" role="alert">
-            <p>@_error</p>
-            @if (_conflict)
-            {
-                <button type="button" @onclick="ReloadAsync">Reload</button>
-            }
-        </div>
-    }
-
-    <form class="task-form" @onsubmit="SaveAsync">
-        <label for="task-title">Title</label>
-        <input id="task-title" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
-
-        <label for="task-status">Status</label>
-        <select id="task-status" @bind="_status">
-            @foreach (var status in Enum.GetValues<WorkTaskStatus>())
-            {
-                <option value="@status">@TaskLabels.Of(status)</option>
-            }
-        </select>
-
-        <label for="task-priority">Priority</label>
-        <select id="task-priority" @bind="_priority">
-            @foreach (var priority in Enum.GetValues<Priority>())
-            {
-                <option value="@priority">@TaskLabels.Of(priority)</option>
-            }
-        </select>
-
-        <label for="task-due-date">Due date</label>
-        <input id="task-due-date" type="date" @bind="_dueDate" />
-
-        <label for="task-due-time">Due time</label>
-        <input id="task-due-time" type="time" @bind="_dueTime" disabled="@(_dueDate is null)" aria-describedby="task-due-time-hint" />
-        <span id="task-due-time-hint" class="hint">Optional. Needs a due date.</span>
-
-        <label for="task-area">Area</label>
-        <select id="task-area" @bind="_areaId" disabled="@_task.IsSubtask" aria-describedby="@AreaHints">
-            <option value="">No area</option>
-            @if (_hiddenArea is not null)
-            {
-                <option value="@_hiddenArea.Id">@_hiddenArea.Name (@HiddenAreaState)</option>
-            }
-            @foreach (var node in AreaService.Flatten(AreaTree.Tree))
-            {
-                <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
-            }
-        </select>
-        @if (_task.IsSubtask)
+        @if (_error is not null)
         {
-            <span id="task-area-hint" class="hint">A subtask is in its parent's area.</span>
-        }
-        @if (_hiddenArea is not null)
-        {
-            <span id="task-hidden-area-hint" class="hint">This task's area is @HiddenAreaState, so the task doesn't show in task lists.</span>
+            <Message Kind="MessageKind.Error" Actions="@(_conflict ? ReloadButton : null)">@_error</Message>
         }
 
-        <label for="task-notes">Notes</label>
-        <textarea id="task-notes" rows="5" @bind="_notes"></textarea>
+        @if (_openSubtasks > 0 && _askedFromRing)
+        {
+            @CompleteQuestion
+        }
 
-        <div class="actions">
-            <button type="submit" class="primary">Save</button>
-            <button type="button" class="danger" @onclick="DeleteAsync">Delete</button>
-            <span role="status">@_saved</span>
-        </div>
-    </form>
+        <form id="task-form" class="form" @onsubmit="SaveAsync">
+            <div class="fields">
+                <Field Label="Status" For="task-status">
+                    <Select @bind-Value="_status">
+                        @foreach (var status in Enum.GetValues<WorkTaskStatus>())
+                        {
+                            <option value="@status">@TaskLabels.Of(status)</option>
+                        }
+                    </Select>
+                </Field>
+                <Field Label="Priority" For="task-priority">
+                    <Select @bind-Value="_priority">
+                        @foreach (var priority in Enum.GetValues<Priority>())
+                        {
+                            <option value="@priority">@TaskLabels.Of(priority)</option>
+                        }
+                    </Select>
+                </Field>
+                <Field Label="Due date" For="task-due-date">
+                    <DateInput @bind-Value="_dueDate" />
+                </Field>
+                <Field Label="Due time" For="task-due-time" Hint="@(_dueDate is null ? "Needs a due date." : null)">
+                    <TimeInput @bind-Value="_dueTime" disabled="@(_dueDate is null)" />
+                </Field>
+                <Field Label="Area" For="task-area" Hint="@AreaHint">
+                    <Select @bind-Value="_areaId" disabled="@_task.IsSubtask">
+                        <option value="">No area</option>
+                        @if (_hiddenArea is not null)
+                        {
+                            <option value="@_hiddenArea.Id">@_hiddenArea.Name (@HiddenAreaState)</option>
+                        }
+                        @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+                        {
+                            <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
+                        }
+                    </Select>
+                </Field>
+            </div>
 
-    @if (_openSubtasks > 0)
-    {
-        <div class="confirm" role="group" aria-labelledby="confirm-complete-text">
-            <p id="confirm-complete-text">
-                This task has @_openSubtasks open subtask@(_openSubtasks == 1 ? "" : "s"). Complete @(_openSubtasks == 1 ? "it" : "them all") too?
-            </p>
-            <button type="button" class="primary" @onclick="CompleteWithSubtasksAsync">Complete all</button>
-            <button type="button" @onclick="KeepOpen">Keep the task open</button>
-        </div>
-    }
+            <Field Label="Notes" For="task-notes">
+                <TextArea rows="5" @bind-Value="_notes" />
+            </Field>
 
-    @if (!_task.IsSubtask)
-    {
-        <section aria-labelledby="subtasks-heading">
-            <h2 id="subtasks-heading">Subtasks</h2>
-            @if (_subtasks.Count > 0)
+            @if (_openSubtasks > 0 && !_askedFromRing)
             {
-                <ul class="subtask-list">
+                @CompleteQuestion
+            }
+
+            <div class="buttons">
+                <Button Type="submit" Variant="ButtonVariant.Primary">Save</Button>
+                <span role="status">@_saved</span>
+                <Button Variant="ButtonVariant.Danger" Icon="IconName.Trash" @onclick="DeleteAsync">Delete</Button>
+            </div>
+        </form>
+
+        @if (!_task.IsSubtask)
+        {
+            <Section Heading="Subtasks" Id="subtasks-heading">
+                <MarginList Compact class="subtask-list">
                     @foreach (var subtask in _subtasks)
                     {
-                        <li @key="subtask.Id" class="@(subtask.IsOpen ? null : "closed")">
-                            <CompletionRing Small Checked="subtask.Status == WorkTaskStatus.Done" Label="@($"Done: {subtask.Title}")"
-                                            id="@($"subtask-{subtask.Id}")" OnChange="done => ToggleSubtaskAsync(subtask, done)" />
-                            <a href="@($"tasks/{subtask.Id}")">@subtask.Title</a>
-                            @if (subtask.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
-                            {
-                                <span class="task-meta">@TaskLabels.Of(subtask.Status)</span>
-                            }
-                        </li>
+                        <MarginRow @key="subtask.Id">
+                            <Ring>
+                                <CompletionRing Small Checked="subtask.Status == WorkTaskStatus.Done" Label="@($"Done: {subtask.Title}")"
+                                                disabled="@(subtask.Status == WorkTaskStatus.Cancelled)" OnChange="done => ToggleSubtaskAsync(subtask, done)" />
+                            </Ring>
+                            <ChildContent>
+                                <div class="subtask @(subtask.IsOpen ? null : "closed")">
+                                    <a href="@($"tasks/{subtask.Id}")">@subtask.Title</a>
+                                    @if (subtask.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
+                                    {
+                                        <span class="status">@TaskLabels.Of(subtask.Status)</span>
+                                    }
+                                </div>
+                            </ChildContent>
+                        </MarginRow>
                     }
-                </ul>
-            }
+                </MarginList>
+                <QuickAdd Id="new-subtask" Label="New subtask" Placeholder="Add a subtask" MaxLength="WorkTask.TitleMaxLength" @bind-Value="_subtaskTitle" OnAdd="AddSubtaskAsync" />
+            </Section>
+        }
 
-            <form class="inline-form" @onsubmit="AddSubtaskAsync">
-                <label for="new-subtask">New subtask</label>
-                <input id="new-subtask" @bind="_subtaskTitle" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
-                <button type="submit">Add</button>
-            </form>
-        </section>
-    }
+        @if (_origin is not null)
+        {
+            <Section Heading="Origin" Id="origin-heading">
+                <MarginList>
+                    <MarginRow>
+                        <Margin>
+                            <span class="visually-hidden">Captured </span><MarginTime Instant="_origin.CreatedAt" />
+                        </Margin>
+                        <ChildContent>
+                            <blockquote><CapturedText Capture="_origin" /></blockquote>
+                        </ChildContent>
+                    </MarginRow>
+                </MarginList>
+            </Section>
+        }
 
-    @if (_origin is not null)
-    {
-        <section aria-labelledby="origin-heading">
-            <h2 id="origin-heading">Origin</h2>
-            <p class="task-meta">
-                <time datetime="@_origin.CreatedAt.UtcDateTime.ToString("O")">Captured @TaskFormat.When(_origin.CreatedAt, Clock)</time>
-            </p>
-            <blockquote class="capture-text">@_origin.Text</blockquote>
-            @if (_origin.Link is { } link)
-            {
-                <p class="capture-link"><a href="@link" target="_blank" rel="noopener noreferrer">@link</a></p>
-            }
-        </section>
-    }
-
-    <section aria-labelledby="activity-heading">
-        <h2 id="activity-heading">Activity</h2>
-        <ol class="activity">
-            @foreach (var entry in _activity)
-            {
-                <li @key="entry.Id">
-                    <time datetime="@entry.CreatedAt.UtcDateTime.ToString("O")">@TaskFormat.When(entry.CreatedAt, Clock)</time>
-                    <span>@TaskFormat.Activity(entry, AreaService.Flatten(AreaTree.Tree).Select(node => node.Area).ToList(), Clock)</span>
-                </li>
-            }
-        </ol>
-    </section>
+        <Section Heading="Activity">
+            <MarginList Ordered Compact class="activity">
+                @foreach (var entry in _activity)
+                {
+                    <MarginRow @key="entry.Id">
+                        <Margin><MarginTime Instant="entry.CreatedAt" /></Margin>
+                        <ChildContent>@TaskFormat.Activity(entry, AreaService.Flatten(AreaTree.Tree).Select(node => node.Area).ToList(), Clock)</ChildContent>
+                    </MarginRow>
+                }
+            </MarginList>
+        </Section>
+    </Page>
 }
 
 @code {
+    private RenderFragment ParentLink => @<span>Subtask of <a href="@($"tasks/{_parent!.Id}")">@_parent.Title</a></span>;
+
+    private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
+
+    private RenderFragment CompleteQuestion =>
+        @<Message role="group" aria-labelledby="confirm-complete-text">
+            <ChildContent>
+                <p id="confirm-complete-text">
+                    This task has @_openSubtasks open subtask@(_openSubtasks == 1 ? "" : "s"). Complete @(_openSubtasks == 1 ? "it" : "them all") too?
+                </p>
+            </ChildContent>
+            <Actions>
+                <Button Variant="ButtonVariant.Primary" Small @onclick="CompleteWithSubtasksAsync">Complete all</Button>
+                <Button Small @onclick="KeepOpen">Keep the task open</Button>
+            </Actions>
+        </Message>;
+
     private WorkTask? _task;
     private WorkTask? _parent;
     private IReadOnlyList<WorkTask> _subtasks = [];
     private int _openSubtasks;
+
+    // Whether completing was asked for with the ring, which saves the status alone, or by saving the form.
+    private bool _askedFromRing;
+
     private string _subtaskTitle = "";
     private IReadOnlyList<TaskActivity> _activity = [];
     private Capture? _origin;
@@ -210,10 +221,12 @@ else if (_task is not null)
     /// <summary>Archived or deleted, for an area the task is in that the area tree doesn't show.</summary>
     private string HiddenAreaState => _hiddenArea?.DeletedAt is null ? "archived" : "deleted";
 
-    private string? AreaHints =>
-        string.Join(" ", new[] { _task?.IsSubtask == true ? "task-area-hint" : null, _hiddenArea is null ? null : "task-hidden-area-hint" }.OfType<string>()) is { Length: > 0 } hints
-            ? hints
-            : null;
+    private string? AreaHint =>
+        string.Join(" ", new[]
+        {
+            _task?.IsSubtask == true ? "A subtask is in its parent's area." : null,
+            _hiddenArea is null ? null : $"This task's area is {HiddenAreaState}, so the task doesn't show in task lists.",
+        }.OfType<string>()) is { Length: > 0 } hint ? hint : null;
 
     private async Task ReloadRelatedAsync(WorkTask task)
     {
@@ -235,18 +248,56 @@ else if (_task is not null)
 
     private Task SaveAsync() => SaveAsync(completeOpenSubtasks: false);
 
-    private Task CompleteWithSubtasksAsync() => SaveAsync(completeOpenSubtasks: true);
+    private Task CompleteWithSubtasksAsync() =>
+        _askedFromRing ? SetStatusAsync(WorkTaskStatus.Done, completeOpenSubtasks: true) : SaveAsync(completeOpenSubtasks: true);
 
     private void KeepOpen()
     {
-        // Nothing was saved; the status goes back to what it is, and other edits stay in the form.
         _openSubtasks = 0;
+        if (_askedFromRing)
+        {
+            return;
+        }
+
+        // Nothing was saved; the status goes back to what it is, and other edits stay in the form.
         if (_task is not null)
         {
             _status = _task.Status;
         }
 
         _saved = "Not saved";
+    }
+
+    private Task ToggleDoneAsync(bool done) => SetStatusAsync(done ? WorkTaskStatus.Done : WorkTaskStatus.ToDo, completeOpenSubtasks: false);
+
+    /// <summary>Saves the status alone, at once. Other edits stay in the form, unsaved.</summary>
+    private async Task SetStatusAsync(WorkTaskStatus status, bool completeOpenSubtasks)
+    {
+        if (_task is null)
+        {
+            return;
+        }
+
+        _openSubtasks = 0;
+        _saved = null;
+        try
+        {
+            await Tasks.SetStatusAsync(_task, status, completeOpenSubtasks);
+            _status = _task.Status;
+            _error = null;
+            _conflict = false;
+            await ReloadRelatedAsync(_task);
+            await Changes.NotifyAsync();
+        }
+        catch (OpenSubtasksException exception)
+        {
+            _openSubtasks = exception.OpenSubtasks;
+            _askedFromRing = true;
+        }
+        catch (RecordConflictException)
+        {
+            ShowConflict("it wasn't changed");
+        }
     }
 
     private async Task SaveAsync(bool completeOpenSubtasks)
@@ -272,6 +323,7 @@ else if (_task is not null)
         catch (OpenSubtasksException exception)
         {
             _openSubtasks = exception.OpenSubtasks;
+            _askedFromRing = false;
             _saved = null;
         }
         catch (RuleException exception)

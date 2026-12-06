@@ -8,7 +8,21 @@
     {
         <nav class="breadcrumbs" aria-label="Breadcrumbs">@Breadcrumbs</nav>
     }
-    <h1 tabindex="-1">@Title</h1>
+    @if (TitleField is null)
+    {
+        <h1 tabindex="-1">@Title</h1>
+    }
+    else
+    {
+        <h1 class="visually-hidden" tabindex="-1">@Title</h1>
+        <div class="title-field">
+            @if (Ring is not null)
+            {
+                <div class="ring-place">@Ring</div>
+            }
+            @TitleField
+        </div>
+    }
     @if (Summary is not null)
     {
         <div class="summary">@Summary</div>
@@ -18,6 +32,14 @@
 @code {
     [Parameter, EditorRequired]
     public string Title { get; set; } = "";
+
+    /// <summary>A field for editing the title, drawn in its place.</summary>
+    [Parameter]
+    public RenderFragment? TitleField { get; set; }
+
+    /// <summary>A completion ring, on the line beside the title's field.</summary>
+    [Parameter]
+    public RenderFragment? Ring { get; set; }
 
     /// <summary>A line about the page's content, such as "5 due, 2 overdue".</summary>
     [Parameter]

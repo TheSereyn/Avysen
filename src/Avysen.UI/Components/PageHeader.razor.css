@@ -22,6 +22,35 @@
   font-size: var(--size-small);
 }
 
+.title-field {
+  position: relative;
+}
+
+/* The ring's middle is the line's middle. */
+.ring-place {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--page-margin) + var(--margin-line) / 2 - var(--ring) / 2 - var(--page-start));
+  display: grid;
+  align-items: center;
+}
+
+/* Its text starts where the rest of the content does. */
+.title-field ::deep > input {
+  width: calc(100% + 2 * var(--space-8));
+  margin-left: calc(-1 * var(--space-8));
+  padding-inline: calc(var(--space-8) - 1px);
+  border-color: transparent;
+  background: none;
+  font-size: var(--size-task-title);
+  font-weight: var(--weight-title);
+  line-height: 1.2;
+}
+
+.title-field ::deep > input:hover {
+  border-color: var(--control);
+}
+
 .summary {
   margin-top: var(--space-4);
   color: var(--muted);

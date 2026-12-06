@@ -107,6 +107,8 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('checkbox', { name: 'Done: Trim the edges' }).waitFor();
     // Completing a task with an open subtask asks first, and keeping it open leaves its ring open.
     await sidebar.getByRole('link', { name: 'All tasks' }).click();
+    // The task's own page has a ring of the same name.
+    await page.locator('h1', { hasText: 'All tasks' }).waitFor();
     const lawnRing = page.getByRole('checkbox', { name: 'Done: Mow the lawn' });
     await lawnRing.click();
     await page.getByRole('button', { name: 'Keep the task open' }).click();

@@ -1,0 +1,10 @@
+span {
+  display: block;
+}
+
+/* Where the margin is above the content, one line is enough. */
+@media (max-width: 39.9375em) {
+  span {
+    display: inline;
+  }
+}
