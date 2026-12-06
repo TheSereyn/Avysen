@@ -55,7 +55,7 @@ Use the files attached to the draft release. Use synthetic data only.
 **Upgrade from the previous release**, on each platform (skip for the first release):
 
 - [ ] Install the previous release, add some synthetic data, quit.
-- [ ] Install the new release over it. On launch, the data is all there, `backups/` has a copy taken before migrating, and the log records any migrations applied.
+- [ ] Install the new release over it. On launch, the data is all there, `backups/` has a `before-migration` backup (Settings lists it as "Before an upgrade"), and the log records any migrations applied.
 
 **Sleep and resume**, on one platform:
 

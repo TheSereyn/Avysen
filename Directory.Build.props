@@ -2,7 +2,7 @@
 
   <!-- The app's version. A release tag (vX.Y.Z) must match it; see docs/releasing.md. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>
