@@ -1,0 +1,26 @@
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+ul ul {
+  padding-left: var(--space-24);
+}
+
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--text);
+  font-size: var(--size-row);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.area-list {
+  margin-block: var(--space-8);
+}

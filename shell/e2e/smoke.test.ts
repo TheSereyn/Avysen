@@ -89,6 +89,12 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('button', { name: 'Create' }).click();
     await sidebar.locator('.area-tree .area-tree').getByRole('link', { name: 'Garden' }).waitFor();
 
+    // Choosing a colour for an area changes it in the sidebar too.
+    for (const colour of ['blue', 'pink']) {
+      await page.getByRole('radio', { name: colour }).check();
+      await sidebar.locator(`a:has(.area-colour-${colour})`, { hasText: 'Home' }).waitFor();
+    }
+
     // Reloading on a page more than one level deep keeps its styles, and its links work.
     await page.reload();
     await page.locator('h1', { hasText: 'Home' }).waitFor();

@@ -10,7 +10,14 @@
     }
     @if (TitleField is null)
     {
-        <h1 tabindex="-1">@Title</h1>
+        <h1 tabindex="-1">@if (Colour is { } colour)
+        {
+            <AreaMarker Colour="colour" Name="@Title" />
+        }
+        else
+        {
+            @Title
+        }</h1>
     }
     else
     {
@@ -32,6 +39,10 @@
 @code {
     [Parameter, EditorRequired]
     public string Title { get; set; } = "";
+
+    /// <summary>The colour of the area the page is about.</summary>
+    [Parameter]
+    public AreaColour? Colour { get; set; }
 
     /// <summary>A field for editing the title, drawn in its place.</summary>
     [Parameter]

@@ -15,7 +15,7 @@
             @foreach (var node in nodes)
             {
                 <li @key="node.Area.Id">
-                    <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All">@node.Area.Name</NavLink>
+                    <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></NavLink>
                     @if (node.Children.Count > 0)
                     {
                         @Branch(node.Children)

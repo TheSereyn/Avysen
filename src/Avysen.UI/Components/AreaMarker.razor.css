@@ -14,3 +14,10 @@
   background: var(--area-colour);
   forced-color-adjust: none;
 }
+
+/* Cut short only where the text around it can't wrap. */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,56 @@
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.colours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-4) var(--space-12);
+  max-width: 32rem;
+  margin-top: var(--space-4);
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--control-height-small);
+  cursor: pointer;
+}
+
+input {
+  appearance: none;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ring);
+  height: var(--ring);
+  margin: 0;
+  border-radius: calc(var(--radius) / 2);
+  background: var(--area-colour);
+  cursor: pointer;
+  forced-color-adjust: none;
+}
+
+label:has(:checked) {
+  font-weight: var(--weight-section);
+}
+
+/* The tick: two edges of a turned box. */
+input:checked::before {
+  content: "";
+  width: 28%;
+  height: 58%;
+  border: solid var(--ground);
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-12%) rotate(45deg);
+}

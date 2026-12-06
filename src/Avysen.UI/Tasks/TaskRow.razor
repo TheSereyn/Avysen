@@ -28,7 +28,7 @@
                 <div class="details">
                     @if (Area is { } area)
                     {
-                        <span class="area">@area.Name</span>
+                        <span class="area"><AreaMarker Colour="area.Colour" Name="@area.Name" /></span>
                     }
                     @if (ShowStatus)
                     {

@@ -1,0 +1,24 @@
+@* Links to areas, with their colours. Nested, their sub-areas are indented beneath them. *@
+<div class="area-list">@Branch(Nodes)</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AreaNode> Nodes { get; set; } = [];
+
+    [Parameter]
+    public bool Nested { get; set; }
+
+    private RenderFragment Branch(IReadOnlyList<AreaNode> nodes) =>
+        @<ul>
+            @foreach (var node in nodes)
+            {
+                <li @key="node.Area.Id">
+                    <a href="@($"areas/{node.Area.Id}")"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></a>
+                    @if (Nested && node.Children.Count > 0)
+                    {
+                        @Branch(node.Children)
+                    }
+                </li>
+            }
+        </ul>;
+}
