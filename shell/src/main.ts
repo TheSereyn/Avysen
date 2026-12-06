@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, Menu, Notification, Tray, app, globalShortcut, ipcMain, nativeImage, session, shell, type WebPreferences } from 'electron';
+import { BrowserWindow, Menu, Notification, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, session, shell, type WebPreferences } from 'electron';
 import { channels } from './channels.ts';
 import { logsDirectory, resolveDataDirectory } from './dataDirectory.ts';
 import { hostExecutable } from './hostExecutable.ts';
@@ -98,6 +98,18 @@ if (app.requestSingleInstanceLock()) {
         }
       }
     });
+    // The system's folder chooser, for the second backup folder in Settings.
+    ipcMain.handle(channels.chooseFolder, async (event) => {
+      const window = appWindow;
+      if (window === undefined || event.sender !== window.webContents) {
+        return null;
+      }
+      const chosen = await dialog.showOpenDialog(window, {
+        title: 'Choose a folder for backups',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
+    });
     tray = createTray();
     void start();
   });
@@ -169,8 +181,13 @@ async function start(): Promise<void> {
     launchSecret,
     env: process.env,
     onMessage: (message) => {
-      if (host === started && message.type === 'captureShortcut') {
+      if (host !== started) {
+        return;
+      }
+      if (message.type === 'captureShortcut') {
         useCaptureShortcut(message.accelerator);
+      } else if (message.type === 'notify') {
+        notify(message.title, message.body);
       }
     },
   });
@@ -252,7 +269,7 @@ function createAppWindow(): BrowserWindow {
     minHeight: 480,
     show: false,
     title: 'Avysen',
-    webPreferences: locked,
+    webPreferences: { ...locked, preload: path.join(__dirname, 'appPreload.cjs') },
   });
   hideOnClose(window);
   // The quick capture shortcut also works inside the app, even where it can't be registered globally.
@@ -377,7 +394,7 @@ function showError(): void {
   appWindow = undefined;
 }
 
-/** The tray icon, with Open Avysen, Quick capture and Quit. It stays for as long as Avysen runs, whatever the host does. */
+/** The tray icon, with Open Avysen, Quick capture, Back up now and Quit. It stays for as long as Avysen runs, whatever the host does. */
 function createTray(): Tray {
   const icon = new Tray(nativeImage.createFromPath(path.join(pages, 'tray.png')));
   icon.setToolTip('Avysen');
@@ -385,12 +402,20 @@ function createTray(): Tray {
     Menu.buildFromTemplate([
       { label: 'Open Avysen', click: () => showCurrentWindow() },
       { label: 'Quick capture', click: () => openCapture() },
+      { label: 'Back up now', click: () => backUpNow() },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]),
   );
   icon.on('click', () => showCurrentWindow());
   return icon;
+}
+
+/** Asks the host for a backup; it says how it went in a notification. Without a host, shows why. */
+function backUpNow(): void {
+  if (currentOrigin === undefined || host === undefined || !host.send({ type: 'backUpNow' })) {
+    showCurrentWindow();
+  }
 }
 
 function showCurrentWindow(): void {

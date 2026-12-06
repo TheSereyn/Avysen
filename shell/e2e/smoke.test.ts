@@ -159,6 +159,24 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await until(async () => !(await captureWindow.evaluate((w) => w.isVisible())), 'quick capture to close without saving');
     assert.equal(await page.getByText('Never mind').count(), 0);
 
+    // Backups: the first daily backup is taken at start. Back up now in Settings writes another, and
+    // copies it to a second folder chosen through the system's chooser, stood in for here.
+    const backups = path.join(dataDirectory, 'backups');
+    await until(async () => listFiles(backups).some((name) => name.endsWith('-daily.zip')), 'the first daily backup');
+    const secondFolder = mkdtempSync(path.join(os.tmpdir(), 'avysen-smoke-second-'));
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, secondFolder);
+    await sidebar.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Choose folder…' }).click();
+    await page.locator('#second-folder', { hasText: secondFolder }).waitFor();
+    await page.getByRole('button', { name: 'Back up now' }).click();
+    await page.getByRole('status').filter({ hasText: 'Backed up' }).waitFor();
+    assert.equal(listFiles(backups).filter((name) => name.endsWith('-manual.zip')).length, 1);
+    assert.equal(listFiles(secondFolder).filter((name) => name.endsWith('-manual.zip')).length, 1);
+    await page.locator('.backup-list li').filter({ hasText: 'Backed up by you' }).waitFor();
+    rmSync(secondFolder, { recursive: true, force: true });
+
     await sidebar.getByRole('link', { name: 'Home' }).first().click();
     await page.locator('h1', { hasText: 'Avysen' }).waitFor();
 
@@ -286,4 +304,9 @@ function hostLog(): string {
   return readdirSync(logs)
     .map((name) => readFileSync(path.join(logs, name), 'utf8'))
     .join('');
+}
+
+/** The names of the files in a folder, or none if it doesn't exist yet. */
+function listFiles(folder: string): string[] {
+  return existsSync(folder) ? readdirSync(folder) : [];
 }

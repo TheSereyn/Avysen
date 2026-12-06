@@ -1,3 +1,5 @@
+using Avysen.Core.Backups;
+using Avysen.Data.Backups;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -6,17 +8,15 @@ namespace Avysen.Data.Database;
 
 /// <summary>
 /// Brings the database up to date at start-up. Before applying pending migrations to an existing
-/// database it takes a consistent copy, and if migrating fails it puts that copy back.
+/// database it takes a backup, and if migrating fails it puts the database back from that backup.
 /// </summary>
 public sealed partial class DatabaseMigrator(
     DatabaseLocation location,
     IDbContextFactory<AvysenDbContext> contextFactory,
-    TimeProvider time,
+    BackupStore backups,
     ILogger<DatabaseMigrator> logger)
 {
-    public const string BackupFolderName = "backups";
-
-    /// <summary>Applies any pending migrations. Returns the copy taken first, if one was needed.</summary>
+    /// <summary>Applies any pending migrations. Returns the path of the backup taken first, if one was needed.</summary>
     /// <exception cref="DatabaseMigrationException">Migrating failed; the database was restored.</exception>
     public async Task<string?> MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -36,7 +36,21 @@ public sealed partial class DatabaseMigrator(
             return null;
         }
 
-        var copy = existed ? await CopyDatabaseAsync(cancellationToken) : null;
+        string? copy = null;
+        if (existed)
+        {
+            try
+            {
+                copy = (await backups.CreateAsync(BackupKind.BeforeMigration, cancellationToken)).Path;
+            }
+            catch (BackupException exception)
+            {
+                // Without a backup there is nothing to fall back on, so the database is left as it is.
+                throw new DatabaseMigrationException("The database was not migrated, because the backup taken first failed.", exception);
+            }
+
+            LogCopied();
+        }
 
         try
         {
@@ -46,11 +60,11 @@ public sealed partial class DatabaseMigrator(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             LogMigrationFailed(exception, pending.Length);
-            Restore(copy);
+            await RestoreAsync(copy, cancellationToken);
             throw new DatabaseMigrationException(
                 copy is null
                     ? "Creating the database failed. The incomplete database file was removed."
-                    : "Migrating the database failed. The database was restored from the copy taken before migrating.",
+                    : "Migrating the database failed. The database was restored from the backup taken before migrating.",
                 exception);
         }
 
@@ -59,28 +73,7 @@ public sealed partial class DatabaseMigrator(
         return copy;
     }
 
-    private async Task<string> CopyDatabaseAsync(CancellationToken cancellationToken)
-    {
-        var folder = Path.Combine(Path.GetDirectoryName(location.DatabasePath)!, BackupFolderName);
-        Directory.CreateDirectory(folder);
-        var stamp = time.GetUtcNow().ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture);
-        var copyPath = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(location.DatabasePath)}-before-migration-{stamp}.db");
-
-        // The online backup API gives a consistent copy, including anything still in the write-ahead log.
-        await using var source = new SqliteConnection(location.ConnectionString);
-        await using var destination = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = copyPath, Pooling = false }.ToString());
-        await source.OpenAsync(cancellationToken);
-        await destination.OpenAsync(cancellationToken);
-        source.BackupDatabase(destination);
-        await destination.CloseAsync();
-        await source.CloseAsync();
-        SqliteConnection.ClearPool(source);
-
-        LogCopied();
-        return copyPath;
-    }
-
-    private void Restore(string? copy)
+    private async Task RestoreAsync(string? copy, CancellationToken cancellationToken)
     {
         using (var connection = new SqliteConnection(location.ConnectionString))
         {
@@ -98,7 +91,17 @@ public sealed partial class DatabaseMigrator(
             return;
         }
 
-        File.Copy(copy, location.DatabasePath, overwrite: true);
+        var staging = Path.Combine(Path.GetDirectoryName(copy)!, $".restore-{Guid.NewGuid():N}");
+        try
+        {
+            await BackupArchive.ExtractAsync(copy, staging, cancellationToken);
+            File.Copy(Path.Combine(staging, BackupArchive.DatabaseEntry), location.DatabasePath, overwrite: true);
+        }
+        finally
+        {
+            Directory.Delete(staging, recursive: true);
+        }
+
         LogRestored();
     }
 
@@ -111,7 +114,7 @@ public sealed partial class DatabaseMigrator(
     [LoggerMessage(Level = LogLevel.Information, Message = "The database is up to date.")]
     private partial void LogUpToDate();
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Took a copy of the database before migrating.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Took a backup of the database before migrating.")]
     private partial void LogCopied();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applied {Count} database migration(s).")]
@@ -120,6 +123,6 @@ public sealed partial class DatabaseMigrator(
     [LoggerMessage(Level = LogLevel.Critical, Message = "Applying {Count} database migration(s) failed.")]
     private partial void LogMigrationFailed(Exception exception, int count);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Restored the database from the copy taken before migrating.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Restored the database from the backup taken before migrating.")]
     private partial void LogRestored();
 }

@@ -21,6 +21,22 @@ public class ControlMessagesTests
     }
 
     [Test]
+    public async Task Serializes_a_notification_with_its_title_and_body()
+    {
+        var line = ControlMessages.Serialize(new NotifyMessage("Backup failed", "Try again."));
+
+        await Assert.That(line).IsEqualTo("""{"type":"notify","title":"Backup failed","body":"Try again."}""");
+    }
+
+    [Test]
+    public async Task Parses_back_up_now()
+    {
+        var result = ControlMessages.Parse("""{"type":"backUpNow"}""");
+
+        await Assert.That(result).IsEqualTo(new ParsedShellLine(new BackUpNowMessage()));
+    }
+
+    [Test]
     public async Task Parses_quit()
     {
         var result = ControlMessages.Parse("""{"type":"quit"}""");
@@ -47,6 +63,7 @@ public class ControlMessagesTests
     [Arguments("""{"type":7}""")]
     [Arguments("""{"type":"quit","extra":true}""")]
     [Arguments("""{"type":"quit","type":"quit"}""")]
+    [Arguments("""{"type":"backUpNow","kind":"daily"}""")]
     public async Task Rejects_a_line_that_is_not_a_valid_message(string line)
     {
         var result = ControlMessages.Parse(line);

@@ -2,7 +2,7 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
-import { parseHostLine, serialize, type HostMessage } from './controlChannel.ts';
+import { parseHostLine, serialize, type HostMessage, type ShellMessage } from './controlChannel.ts';
 import { dataDirectoryVariable } from './dataDirectory.ts';
 
 /** Environment variable that carries the launch secret; the host clears it once read. */
@@ -107,6 +107,19 @@ export class HostProcess {
   /** Whether the shell asked the host to stop, so an exit is expected. */
   get quitting(): boolean {
     return this.#quitting;
+  }
+
+  /**
+   * Sends a message other than quit, which has {@link quit}. Returns false, sending nothing, once
+   * the host is stopping or has gone.
+   */
+  send(message: Exclude<ShellMessage, { type: 'quit' }>): boolean {
+    if (this.#quitting || this.#child.exitCode !== null || this.#child.signalCode !== null) {
+      return false;
+    }
+
+    this.#child.stdin.write(serialize(message));
+    return true;
   }
 
   /**

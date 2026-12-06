@@ -149,3 +149,27 @@ test('passes on the quick capture shortcut the host sends after ready', options,
 
   assert.deepEqual(await message, { type: 'captureShortcut', accelerator: 'Control+Alt+Space' });
 });
+
+test('asks the host to back up, and passes on its notification', options, async () => {
+  let notified: (message: HostMessage) => void = () => {};
+  const notification = new Promise<HostMessage>((resolve) => (notified = resolve));
+  const { host } = startHost(undefined, (message) => {
+    if (message.type === 'notify') {
+      notified(message);
+    }
+  });
+  await host.ready;
+
+  assert.equal(host.send({ type: 'backUpNow' }), true);
+
+  assert.deepEqual(await notification, { type: 'notify', title: 'Backup complete', body: 'Your data is backed up.' });
+});
+
+test('sends nothing once the host is stopping', options, async () => {
+  const { host } = startHost();
+  await host.ready;
+
+  await host.quit();
+
+  assert.equal(host.send({ type: 'backUpNow' }), false);
+});

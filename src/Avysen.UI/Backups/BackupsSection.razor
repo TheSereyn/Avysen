@@ -1,0 +1,179 @@
+@implements IDisposable
+@inject BackupService Backups
+@inject UserClock Clock
+@inject IJSRuntime JS
+
+<section aria-labelledby="backups-heading">
+    <h2 id="backups-heading">Backups</h2>
+    <p>
+        Avysen backs up your data every day, before it upgrades your data and before a restore. Backups are kept in
+        <code id="backup-folder">@Backups.Folder</code>.
+    </p>
+
+    @if (_settings is not null)
+    {
+        <div class="actions">
+            <button type="button" @onclick="BackUpNowAsync" disabled="@_working">Back up now</button>
+            <span role="status">@_status</span>
+        </div>
+
+        <div class="inline-form">
+            <label for="backup-time">Daily backup at</label>
+            <input id="backup-time" type="time" value="@_settings.Time.ToString("HH:mm", CultureInfo.InvariantCulture)" @onchange="SetTimeAsync" />
+        </div>
+
+        <div class="inline-form">
+            <label for="backup-keep">Daily backups to keep</label>
+            <input id="backup-keep" type="number" min="@BackupService.MinimumKept" max="@BackupService.MaximumKept" value="@_settings.Keep" @onchange="SetKeepAsync" aria-describedby="backup-keep-hint" />
+        </div>
+        <p id="backup-keep-hint" class="hint">Older daily backups are deleted once a new one is safely written. Other backups are kept until you delete them.</p>
+
+        <div class="inline-form">
+            <span class="label" id="second-folder-label">Also copy to</span>
+            <span id="second-folder" aria-labelledby="second-folder-label">
+                @if (_settings.SecondFolder is { } folder)
+                {
+                    <code>@folder</code>
+                }
+                else
+                {
+                    <span class="empty">No second folder</span>
+                }
+            </span>
+            <button type="button" @onclick="ChooseSecondFolderAsync">Choose folder…</button>
+            @if (_settings.SecondFolder is not null)
+            {
+                <button type="button" @onclick="StopCopyingAsync">Stop copying</button>
+            }
+        </div>
+        <p class="hint">A folder on another drive, or one your cloud storage syncs, keeps a copy safe if this computer fails.</p>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="form-error" role="alert">@_error</p>
+    }
+
+    <h3 id="backup-list-heading">Your backups</h3>
+    @if (_list.Count == 0)
+    {
+        <p class="empty">No backups yet.</p>
+    }
+    else
+    {
+        <ul class="backup-list" aria-labelledby="backup-list-heading">
+            @foreach (var backup in _list)
+            {
+                <li>
+                    <time datetime="@backup.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@TaskFormat.When(backup.CreatedAt, Clock)</time>
+                    <span class="backup-kind">@BackupFormat.Kind(backup.Kind)</span>
+                    <span class="backup-size">@BackupFormat.Size(backup.Size)</span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private BackupSettings? _settings;
+    private IReadOnlyList<Backup> _list = [];
+    private bool _working;
+    private string? _status;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Backups.Changed += OnChangedAsync;
+        await LoadAsync();
+    }
+
+    public void Dispose() => Backups.Changed -= OnChangedAsync;
+
+    private async Task LoadAsync()
+    {
+        _settings = await Backups.GetSettingsAsync();
+        _list = Backups.List();
+    }
+
+    /// <summary>A backup taken elsewhere, such as from the tray or on schedule, shows up here.</summary>
+    private Task OnChangedAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task BackUpNowAsync()
+    {
+        (_working, _status, _error) = (true, "Backing up…", null);
+        try
+        {
+            var result = await Backups.BackUpAsync(BackupKind.Manual);
+            _status = "Backed up";
+            _error = result.SecondCopyProblem;
+        }
+        catch (BackupException exception)
+        {
+            (_status, _error) = (null, exception.Message);
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    private async Task SetTimeAsync(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParseExact(e.Value as string, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            await SaveAsync(() => Backups.SetTimeAsync(new TimeOnly(time.Hour, time.Minute)));
+        }
+    }
+
+    private async Task SetKeepAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value as string, NumberStyles.None, CultureInfo.InvariantCulture, out var keep))
+        {
+            _error = $"Keep from {BackupService.MinimumKept} to {BackupService.MaximumKept} daily backups.";
+            return;
+        }
+
+        await SaveAsync(() => Backups.SetKeepAsync(keep));
+    }
+
+    private async Task ChooseSecondFolderAsync()
+    {
+        string? folder;
+        try
+        {
+            folder = await JS.InvokeAsync<string?>("avysen.chooseFolder");
+        }
+        catch (JSException)
+        {
+            // Run without the shell, as under dotnet watch, there is no file chooser.
+            _error = "Choosing a folder needs the Avysen desktop app.";
+            return;
+        }
+
+        if (folder is not null)
+        {
+            await SaveAsync(() => Backups.SetSecondFolderAsync(folder));
+        }
+    }
+
+    private Task StopCopyingAsync() => SaveAsync(() => Backups.SetSecondFolderAsync(null));
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        try
+        {
+            await save();
+            (_error, _status) = (null, "Saved");
+        }
+        catch (RuleException exception)
+        {
+            (_error, _status) = (exception.Message, null);
+        }
+
+        await LoadAsync();
+    }
+}

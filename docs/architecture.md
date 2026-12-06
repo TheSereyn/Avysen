@@ -49,7 +49,7 @@ Electron shell (TypeScript)                 .NET host (C#)
 - With the channel on, standard output carries only messages. Logging and anything else written to the console go to standard error.
 - The host ignores and logs messages of an unknown type and invalid lines, without logging their content. It stops when it receives `quit` or when the shell closes its standard input.
 - The message types are defined once on each side: `Avysen.Host/ControlChannel/ControlMessages.cs` in the host and `shell/src/controlChannel.ts` in the shell.
-- So far the host sends `ready` and `captureShortcut`, the quick capture shortcut as an Electron accelerator, after ready and whenever it changes ([0015](decisions/0015-quick-capture-window.md)). The shell sends `quit`.
+- So far the host sends `ready`; `captureShortcut`, the quick capture shortcut as an Electron accelerator, after ready and whenever it changes ([0015](decisions/0015-quick-capture-window.md)); and `notify`, with a `title` and `body` the shell shows as a desktop notification ([0016](decisions/0016-backups-and-restore.md)). The shell sends `quit`, and `backUpNow` from the tray's Back up now.
 
 **Start-up**
 
@@ -146,7 +146,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Optimistic concurrency on the revision number. A conflicting edit shows a clear conflict; it never silently overwrites.
 - Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views with `IncludingDeleted()` and `IncludingArchived()`.
 - Value objects such as repeat rules, reminder offsets, dashboard layouts and widget settings are EF Core complex types mapped to JSON columns.
-- Migrations run at start-up after an automatic backup. A failed migration restores that backup and reports the error. The app never wipes data to recover.
+- Migrations run at start-up after an automatic backup. A failed migration restores the database from that backup and reports the error; if the backup itself fails, the database is left as it was and not migrated. The app never wipes data to recover.
 - Every release must upgrade a database from every earlier released version, tested in CI: a database made by each release is committed in `tests/Avysen.Data.Tests/UpgradeFixtures` and the upgrade tests migrate each one and compare every row.
 
 **Page content** is one JSON document per page in the editor's tree format, with a schema version. Node and mark types are Avysen's own, defined in C# and mirrored by the TypeScript schema. On save, the host extracts plain text (for search), outgoing links and embeds (for backlinks and the Link table) and attachment references. Saves are debounced (about 1 second after typing stops) and on blur; the UI shows Saved or Saving. Stored JSON is read strictly (`JsonSerializerOptions.Strict`, duplicate properties rejected).
@@ -169,7 +169,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
 
-Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Copies taken before migrating go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Backups go in `backups/` inside the data directory. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
 ## Time
 
@@ -251,7 +251,7 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 | Service | Runs | Does |
 | --- | --- | --- |
 | Reminder scheduler | Continuously; wakes at the next due reminder | Fires notifications, records delivery, recalculates after edits and on resume |
-| Backup scheduler | Daily at a chosen time, and on start if overdue | Creates a backup and applies retention |
+| Backup scheduler | Daily at a chosen time, and on start if overdue; looks again at least every 15 minutes | Creates a backup and applies retention; notifies if it fails |
 | Day rollover | At midnight and on resume | Refreshes Today, Overdue and repeating items |
 | Housekeeping | Hourly | Empties old trash, removes orphaned attachments, optimises the search index |
 | AI runtime | On demand | Starts, supervises and idles out llama-server |
@@ -271,7 +271,22 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 ## Backup, restore and export
 
-**Backup:** one zip per backup containing a consistent copy of the database (SQLite online backup API), every referenced attachment, and a manifest with app version, schema version, record counts and SHA-256 checksums. Runs daily, before every migration and before every restore, and on demand from the tray and Settings. Keeps the last 10 automatic backups by default (configurable); manual backups are never pruned automatically; old backups are pruned only after a new one is verified. The destination is a folder in the data directory, plus an optional second folder chosen through the file chooser. A missing attachment marks the backup incomplete and tells the user.
+**Backup** ([0016](decisions/0016-backups-and-restore.md)):
+
+- **The archive.** One zip per backup, named `avysen-backup-<UTC time>-<kind>.zip`, with `avysen.db` and `manifest.json`.
+  - The database is a consistent copy made with SQLite's online backup API, which includes anything still in the write-ahead log. It must pass `PRAGMA integrity_check` before it is packed.
+  - The manifest records the format version, kind, time, app version, schema version (the last applied migration), a record count per table, and the size and SHA-256 of every file in the archive. Attachments will join its files list when they exist.
+- **Checked before it counts.** An archive is written as `.partial`, read back and checked against its manifest, then renamed. Reading an archive trusts nothing in it: only plain relative file names, sizes enforced while reading, and no file missing from either the archive or the manifest.
+- **Kinds and retention.** `daily`, `manual`, `before-migration` and `before-restore`. Only daily backups are pruned, keeping the newest 10 by default (1 to 100, in Settings), and only after a new one has been checked.
+- **When.**
+  - Daily at a chosen local time, 12:00 by default, due at the first occurrence of that time after the newest daily backup, so one missed while Avysen was closed runs when it starts.
+  - Before every migration and every restore.
+  - From Back up now in Settings and the tray. The tray's goes over the control channel, and the host answers with a notification.
+- **Where.** `backups/` in the data directory, plus an optional second folder chosen with the system's folder chooser through the app window's preload. Each backup is copied there and checked again, and the same pruning applies there. A failed copy is reported in Settings or in a notification, but doesn't fail the backup.
+- **Code.**
+  - `BackupService` in Core holds the settings, the schedule and the pruning.
+  - `BackupStore` in Data writes, copies and lists archives, and `BackupArchive` reads and checks them.
+  - `BackupScheduler` in the host waits for the next daily backup, looking again at least every 15 minutes and whenever the settings change. After a failure it notifies once and tries again hourly.
 
 **Restore:** check the manifest and checksums, restore into a staging folder, verify schema and references, take a backup of the current data, swap in and restart the host.
 
@@ -290,7 +305,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window has none; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder chooser; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts and styles only from the app.

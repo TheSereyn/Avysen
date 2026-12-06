@@ -23,3 +23,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0013](0013-data-protection-keys-in-memory.md) | Data protection keys are held in memory | Accepted |
 | [0014](0014-feature-stores.md) | Core services reach the database through feature stores | Accepted |
 | [0015](0015-quick-capture-window.md) | The quick capture window and its shortcut | Accepted |
+| [0016](0016-backups-and-restore.md) | Backups, restore and the messages they add | Proposed |
