@@ -76,6 +76,7 @@ Islands hold no application logic, call .NET through JS interop, and never call 
 - PR titles are short, plain descriptions of the outcome, such as "Add quick capture window".
 - The PR description says what changed, why, how it was checked, and links the issue with `Closes #N`. Follow the pull request template.
 - One logical change per PR, small enough to review in one sitting. Open it as a draft until it is ready for review.
+- CI tests pull requests on Linux. Add the label `test:all-platforms` to one that changes the shell, file handling, backups or packaging, to test it on Windows too. Run CI by hand on `main` at the end of a sprint, for all three platforms. A release's pull request, on a branch named `chore/release-X.Y.Z`, is tested on all three and builds the packages.
 - CI must be green before review. Never merge, tag a release or publish without the maintainer's approval.
 
 ## Commands

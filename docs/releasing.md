@@ -4,19 +4,19 @@ A release is a version tag, `vX.Y.Z`, and a GitHub Release carrying the Flatpak 
 
 ## 1. Prepare the version
 
-On a branch, in a pull request like any other change:
+On a branch named `chore/release-X.Y.Z`, in a pull request. The name makes the Release checks workflow test it on Windows, and build and install the packages:
 
 - [ ] Set the version in `Directory.Build.props` (`<Version>`) and in `shell/package.json`, then run `npm install --package-lock-only` in `shell/` so the lock file carries it too.
 - [ ] Add a `<release version="X.Y.Z" date="YYYY-MM-DD"/>` entry at the top of `<releases>` in `packaging/flatpak/com.thesereyn.Avysen.metainfo.xml`.
 - [ ] Run `node packaging/check-version.mjs`. CI runs it too.
 - [ ] Add an upgrade fixture, `tests/Avysen.Data.Tests/UpgradeFixtures/avysen-X.Y.Z.db`: a database made by this version holding synthetic data in every table, as that folder's README describes. The upgrade tests fail without it once the metainfo lists the version.
 - [ ] If any dependency, the .NET SDK or Electron changed since the last release, check that `node packaging/flatpak/generate-sources.mjs` leaves `packaging/flatpak/generated/` unchanged. The Packages workflow also checks this.
-- [ ] Merge once CI and the Packages workflow are green.
+- [ ] Fix any fault the checks find. Merge once CI and Release checks are green.
 
 ## 2. Tag
 
 - [ ] On `main` at the merged commit: `git tag -a vX.Y.Z -m "Avysen X.Y.Z"` and `git push origin vX.Y.Z`.
-- [ ] The Release workflow checks that the tag matches the version, builds every package (the same Packages workflow as main, including the install and smoke tests on both Windows architectures), and drafts a release with:
+- [ ] The Release workflow checks that the tag matches the version, builds every package (the same Packages workflow, including the install and smoke tests on both Windows architectures), and drafts a release with:
   - `Avysen-X.Y.Z-x86_64.flatpak`
   - `Avysen-Setup-X.Y.Z-x64.exe` and `Avysen-Setup-X.Y.Z-arm64.exe`
   - `SHA256SUMS`

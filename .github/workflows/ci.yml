@@ -1,17 +1,31 @@
 name: CI
 
+# Pull requests and main are tested on Linux only, to keep CI quick and cheap. All three platforms are tested at the
+# end of a sprint, by running this by hand, and before a release, by release-checks.yml.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: The platforms to test on
+        type: choice
+        options: [all, windows, linux]
+        default: all
+  workflow_call:
+    inputs:
+      platforms:
+        description: all, windows or linux
+        type: string
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}-${{ inputs.platforms || 'linux' }}
+  cancel-in-progress: true
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -26,16 +40,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux x64
-            runner: ubuntu-24.04
-            format: true
-          - name: Windows x64
-            runner: windows-2025
-            format: false
-          - name: Windows arm64
-            runner: windows-11-arm
-            format: false
+        include: >-
+          ${{ fromJSON(
+          inputs.platforms == 'all' && '[{"name": "Linux x64", "runner": "ubuntu-24.04", "format": true}, {"name": "Windows x64", "runner": "windows-2025", "format": false}, {"name": "Windows arm64", "runner": "windows-11-arm", "format": false}]'
+          || inputs.platforms == 'windows' && '[{"name": "Windows x64", "runner": "windows-2025", "format": false}, {"name": "Windows arm64", "runner": "windows-11-arm", "format": false}]'
+          || '[{"name": "Linux x64", "runner": "ubuntu-24.04", "format": true}]'
+          ) }}
 
     steps:
       - name: Check out
