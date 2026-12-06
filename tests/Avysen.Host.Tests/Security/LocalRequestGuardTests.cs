@@ -164,6 +164,7 @@ public partial class LocalRequestGuardTests
         await Assert.That(policy).Contains("default-src 'none'");
         await Assert.That(policy).Contains("script-src 'self';");
         await Assert.That(policy).Contains("style-src 'self';");
+        await Assert.That(policy).Contains("base-uri 'self';");
         await Assert.That(policy).DoesNotContain("unsafe-inline");
         await Assert.That(policy).DoesNotContain("unsafe-eval");
         await Assert.That(response.Headers.GetValues("X-Content-Type-Options").Single()).IsEqualTo("nosniff");

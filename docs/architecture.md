@@ -315,7 +315,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 - Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder and backup file choosers; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
-- Strict Content Security Policy: scripts and styles only from the app.
+- Strict Content Security Policy: scripts, styles and the base address only from the app ([0018](decisions/0018-base-address-in-the-content-security-policy.md)).
 
 **Content and data**
 
