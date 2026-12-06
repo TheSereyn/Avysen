@@ -1,6 +1,6 @@
 # Avysen: product scope
 
-This document defines what the Avysen MVP is, what it is not, and the workflows that decide when it is done. Technical design is in [architecture.md](architecture.md). Work is tracked in GitHub issues and milestones.
+Avysen is in early development, and much of what follows is not built yet: the [README](../README.md) says what works now. This document defines what the Avysen MVP is, what it is not, and the workflows that decide when it is done. Technical design is in [architecture.md](architecture.md). Work is tracked in GitHub issues and milestones.
 
 ## What Avysen is
 

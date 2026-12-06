@@ -91,6 +91,19 @@ test('serves the stylesheets and scripts the page needs, whatever the shell\'s w
   }
 });
 
+test('the published host carries the licences of what ships with it', () => {
+  for (const file of [
+    'LICENSE',
+    'THIRD-PARTY-NOTICES.md',
+    'Microsoft.NETCore.App/LICENSE.txt',
+    'Microsoft.NETCore.App/THIRD-PARTY-NOTICES.txt',
+    'Microsoft.AspNetCore.App/LICENSE.txt',
+    'Microsoft.AspNetCore.App/THIRD-PARTY-NOTICES.txt',
+  ]) {
+    assert.ok(existsSync(path.join(path.dirname(executable), 'licences', file)), `No licences/${file}.`);
+  }
+});
+
 test('quits the host cleanly', options, async () => {
   const { host } = startHost();
   await host.ready;

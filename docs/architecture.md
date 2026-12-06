@@ -1,6 +1,6 @@
 # Avysen architecture
 
-This is the technical design of the Avysen MVP. Product scope and the core workflows are in [product.md](product.md). Decisions that change this design are recorded in [decisions/](decisions/), and this document is updated to match.
+This is the technical design of the Avysen MVP, including parts not built yet. Product scope and the core workflows are in [product.md](product.md). Decisions that change this design are recorded in [decisions/](decisions/), and this document is updated to match.
 
 ## Overview
 
@@ -61,7 +61,7 @@ Electron shell (TypeScript)                 .NET host (C#)
 
 If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting closes the windows, sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds. The host waits at most 5 seconds for open connections as it stops, so a clean stop always fits inside that.
 
-**Tray and windows.** The tray icon offers Open Avysen, Quick capture and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
+**Tray and windows.** The tray icon offers Open Avysen, Quick capture, Back up now and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
 
 **Quick capture** ([0015](decisions/0015-quick-capture-window.md)):
 
