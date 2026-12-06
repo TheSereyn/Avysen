@@ -25,17 +25,26 @@
 }
 else
 {
-    <ul class="area-list">
-        @foreach (var node in AreaService.Flatten(AreaTree.Tree))
-        {
-            <li @key="node.Area.Id" style="--depth: @node.Depth">
-                <a href="@($"areas/{node.Area.Id}")">@node.Area.Name</a>
-            </li>
-        }
-    </ul>
+    <div class="area-list">
+        @Branch(AreaTree.Tree)
+    </div>
 }
 
 @code {
+    private RenderFragment Branch(IReadOnlyList<AreaNode> nodes) =>
+        @<ul>
+            @foreach (var node in nodes)
+            {
+                <li @key="node.Area.Id">
+                    <a href="@($"areas/{node.Area.Id}")">@node.Area.Name</a>
+                    @if (node.Children.Count > 0)
+                    {
+                        @Branch(node.Children)
+                    }
+                </li>
+            }
+        </ul>;
+
     private string _newName = "";
     private string? _error;
 

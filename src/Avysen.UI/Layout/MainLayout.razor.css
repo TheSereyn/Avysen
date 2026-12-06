@@ -14,8 +14,8 @@
     justify-content: space-between;
     height: 3rem;
     padding: 0 1.5rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    background: var(--sidebar);
 }
 
 .app-name {
@@ -31,8 +31,8 @@
     width: 14rem;
     flex-shrink: 0;
     padding: 1rem 0.75rem;
-    border-right: 1px solid var(--border);
-    background: var(--surface);
+    border-right: 1px solid var(--line);
+    background: var(--sidebar);
 }
 
 .sidebar ul {
@@ -50,11 +50,11 @@
 }
 
 .sidebar ::deep a:hover {
-    background: var(--background);
+    background: var(--accent-soft);
 }
 
 .sidebar ::deep a.active {
-    background: var(--background);
+    background: var(--ground);
     color: var(--accent-strong);
     font-weight: 600;
 }

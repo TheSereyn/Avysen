@@ -1,0 +1,440 @@
+/* Styles for screens not yet built from the shared components. Each screen's rules go when it is, and
+   this file with the last of them. */
+button {
+    font: inherit;
+    padding: 0.375rem 0.875rem;
+    border: 1px solid var(--control);
+    border-radius: 0.375rem;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+}
+
+button:hover {
+    border-color: var(--accent);
+}
+
+input,
+select {
+    font: inherit;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--control);
+    border-radius: 0.375rem;
+    background: var(--ground);
+    color: var(--text);
+}
+
+button.danger {
+    color: var(--danger);
+}
+
+button.danger:hover {
+    border-color: var(--danger);
+}
+
+main p {
+    margin: 0.75rem 0;
+}
+
+main > h1 {
+    margin-bottom: 0.75rem;
+}
+
+main h2,
+main h3 {
+    margin: 2rem 0 0.75rem;
+}
+
+/* A label, a field and a button on one line. */
+.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+}
+
+.inline-form label,
+.inline-form .label {
+    min-width: 7rem;
+    color: var(--muted);
+}
+
+.form-error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    background: var(--warn-soft);
+}
+
+.form-error p {
+    margin: 0 0 0.5rem;
+}
+
+.form-error p:last-child {
+    margin: 0;
+}
+
+.empty {
+    color: var(--muted);
+}
+
+.actions,
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+}
+
+.confirm p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.breadcrumbs {
+    display: flex;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.area-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.area-list ul ul {
+    padding-left: 1.25rem;
+}
+
+.area-list li {
+    padding: 0.25rem 0;
+}
+
+textarea {
+    font: inherit;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--control);
+    border-radius: 0.375rem;
+    background: var(--ground);
+    color: var(--text);
+    resize: vertical;
+}
+
+input:disabled {
+    opacity: 0.5;
+}
+
+button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+
+button.primary:hover {
+    background: var(--accent-strong);
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+/* A modal dialog over the app. */
+.dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: start center;
+    padding-top: 15vh;
+    background: var(--scrim);
+    z-index: 100;
+}
+
+.dialog {
+    width: min(32rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+    padding: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--raised);
+}
+
+.dialog h2 {
+    margin: 0 0 1rem;
+}
+
+.dialog form {
+    display: grid;
+    gap: 0.5rem;
+}
+
+/* Label and field pairs in a two-column grid. */
+.task-form {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 0.625rem 1rem;
+    max-width: 36rem;
+}
+
+.task-form label {
+    color: var(--muted);
+}
+
+.task-form label[for="task-notes"] {
+    align-self: start;
+    padding-top: 0.375rem;
+}
+
+.task-form .hint,
+.task-form .actions {
+    grid-column: 2;
+}
+
+.task-form .hint {
+    margin-top: -0.375rem;
+}
+
+.task-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.task-list li {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.activity {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.activity li {
+    display: flex;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.activity time {
+    min-width: 11rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.subtask-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.subtask-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.subtask-list li.closed a {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.task-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.task-line > a {
+    flex: 1 1 12rem;
+}
+
+.task-row.closed .task-line > a {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+.task-actions {
+    display: flex;
+    gap: 0.375rem;
+}
+
+.task-actions button,
+.task-panel button {
+    padding: 0.125rem 0.625rem;
+    font-size: 0.875rem;
+}
+
+.task-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0.5rem 0 0.25rem 1.75rem;
+}
+
+.task-panel .inline-form {
+    margin: 0;
+}
+
+.overdue {
+    color: var(--danger);
+}
+
+.task-group h2 .count {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 0.875rem;
+}
+
+.capture-form {
+    margin-bottom: 1.5rem;
+}
+
+.capture-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.capture-list li {
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Captured text keeps the line breaks it was typed with. */
+.capture-text {
+    margin: 0 0 0.25rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+blockquote.capture-text {
+    margin: 0.5rem 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--line);
+}
+
+.capture-link {
+    margin: 0 0 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.process-form {
+    margin: 0.75rem 0 0.25rem;
+}
+
+
+.app-settings-link {
+    margin-top: 1rem;
+}
+
+.shortcut {
+    margin: 0.5rem 0;
+}
+
+#shortcut-recorder {
+    width: 18rem;
+}
+
+#backup-keep {
+    width: 5rem;
+}
+
+.backup-list {
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.backup-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.backup-list time {
+    min-width: 11rem;
+}
+
+.backup-kind {
+    flex: 1;
+    color: var(--muted);
+}
+
+.restore-confirm {
+    padding: 0.75rem;
+    border-radius: 0.375rem;
+    background: var(--warn-soft);
+}
+
+.backup-size {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The quick capture window: one field filling a small window. */
+.quick-capture {
+    padding: 0.75rem;
+}
+
+.quick-capture-form input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    font-size: 1.125rem;
+}
+
+.quick-capture .form-error {
+    margin: 0.5rem 0 0;
+}
+
+/* Blazor's error bar, shown by its script when something goes wrong, in every layout. */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem 3rem 0.7rem 1.5rem;
+    background: var(--warn-soft);
+    color: var(--text);
+    border-top: 1px solid var(--line);
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    right: 0.75rem;
+    top: 0.4rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.25rem;
+    cursor: pointer;
+}
