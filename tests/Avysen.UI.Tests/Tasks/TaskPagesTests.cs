@@ -79,7 +79,7 @@ public class TaskPagesTests
         var mow = rows.Single(row => row.TextContent.Contains("Mow the lawn"));
         await Assert.That(mow.TextContent).Contains("Waiting");
         await Assert.That(mow.TextContent).Contains("High priority");
-        await Assert.That(mow.TextContent).Contains("Due Fri 3 Jul 13:00");
+        await Assert.That(mow.TextContent).Contains("Friday");
         await Assert.That(mow.TextContent).Contains("Home");
         await Assert.That(rows.Count(row => row.TextContent.Contains("Buy milk"))).IsEqualTo(1);
     }
@@ -187,12 +187,12 @@ public class TaskPagesTests
         await context.Tasks.CreateAsync("Mow the lawn", home.Id);
         var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
 
-        await Assert.That(page.FindAll(".task-list a").Select(link => link.TextContent)).IsEquivalentTo(["Mow the lawn"]);
+        await Assert.That(page.FindAll(".task-row a").Select(link => link.TextContent)).IsEquivalentTo(["Mow the lawn"]);
 
         page.Find("section[aria-labelledby=tasks-heading] input").Change("Fix the gate");
         page.Find("section[aria-labelledby=tasks-heading] form").Submit();
 
-        await Assert.That(page.FindAll(".task-list a").Select(link => link.TextContent)).IsEquivalentTo(["Mow the lawn", "Fix the gate"]);
+        await Assert.That(page.FindAll(".task-row a").Select(link => link.TextContent)).IsEquivalentTo(["Mow the lawn", "Fix the gate"]);
         await Assert.That((await context.Tasks.ListAsync(home.Id)).Count).IsEqualTo(2);
     }
 

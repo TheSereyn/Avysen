@@ -2,12 +2,12 @@
 
 @if (Tasks.Count == 0)
 {
-    <p class="empty">@EmptyText</p>
+    <EmptyState>@EmptyText</EmptyState>
 }
 else
 {
-    <VirtualList Items="_items" RowHeight="60" class="task-list" Context="task">
-        <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" Actions="Actions" />
+    <VirtualList Items="_items" RowHeight="61" class="task-list" Context="task">
+        <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" />
     </VirtualList>
 }
 
@@ -19,9 +19,6 @@ else
 
     [Parameter]
     public bool ShowArea { get; set; } = true;
-
-    [Parameter]
-    public bool Actions { get; set; } = true;
 
     [Parameter]
     public string EmptyText { get; set; } = "No tasks.";

@@ -20,6 +20,29 @@ public static class TaskFormat
     public static string? Due(WorkTask task, UserClock clock) =>
         task.DueDate is { } date ? Due(date, task.DueAt, clock) : null;
 
+    /// <summary>
+    /// When a task is due, short enough for the margin: the time if that's today, or "Today", "Tomorrow",
+    /// a weekday within the next week, or "4 Dec", with the year if it isn't this year.
+    /// </summary>
+    public static string? DueInMargin(WorkTask task, UserClock clock)
+    {
+        if (task.DueDate is not { } date)
+        {
+            return null;
+        }
+
+        var today = clock.Today;
+        return (date.DayNumber - today.DayNumber) switch
+        {
+            0 when task.DueAt is { } at => TimeZoneRules.ToLocal(at, clock.Zone).ToString("t", CultureInfo.CurrentCulture),
+            0 => "Today",
+            1 => "Tomorrow",
+            // A week from today has today's weekday, so it has its date instead.
+            > 1 and < 7 => date.ToString("dddd", CultureInfo.CurrentCulture),
+            _ => date.ToString(date.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.CurrentCulture),
+        };
+    }
+
     /// <summary>"5 Dec 2026, 13:30" in the user's zone and the culture's time format.</summary>
     public static string When(DateTimeOffset instant, UserClock clock)
     {

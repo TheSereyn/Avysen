@@ -5,90 +5,99 @@
 @inject UserClock Clock
 
 @* One task in a list, with Complete, Reschedule and Snooze as single actions that can be undone. *@
-<li class="task-row @(Task.IsOpen ? null : "closed")">
-    <div class="task-line">
-        @if (Actions)
+<MarginRow class="task-row" Below="@(_panel != Panel.None || _openSubtasks > 0 || _error is not null ? Opened : null)">
+    <Ring>
+        <CompletionRing Checked="Task.Status == WorkTaskStatus.Done" Label="@($"Done: {Task.Title}")"
+                        disabled="@(Task.Status == WorkTaskStatus.Cancelled)" OnChange="ToggleDoneAsync" />
+    </Ring>
+    <Margin>
+        @if (TaskFormat.DueInMargin(Task, Clock) is { } due)
         {
-            <CompletionRing Checked="Task.Status == WorkTaskStatus.Done" Label="@($"Done: {Task.Title}")"
-                            disabled="@(Task.Status == WorkTaskStatus.Cancelled)" OnChange="ToggleDoneAsync" />
+            var overdue = Task.IsOpen && Clock.IsOverdue(Task.DueDate!.Value);
+            <span class="@(overdue ? "overdue" : null)" title="@TaskFormat.Due(Task, Clock)">@if (overdue)
+            {
+                <span class="visually-hidden">Overdue: </span>
+            }@due</span>
         }
-        <a href="@($"tasks/{Task.Id}")" title="@Task.Title">@Task.Title</a>
-        <span class="task-meta">
-            @if (Task.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
+    </Margin>
+    <ChildContent>
+        <div class="task @(Task.IsOpen ? null : "closed")">
+            <a class="title" href="@($"tasks/{Task.Id}")" title="@Task.Title">@Task.Title</a>
+            @if (HasDetails)
             {
-                <span class="status">@TaskLabels.Of(Task.Status)</span>
+                <div class="details">
+                    @if (Area is { } area)
+                    {
+                        <span class="area">@area.Name</span>
+                    }
+                    @if (ShowStatus)
+                    {
+                        <span class="@(Task.Status == WorkTaskStatus.Waiting ? "waiting" : null)">@TaskLabels.Of(Task.Status)</span>
+                    }
+                    @if (Task.IsSubtask)
+                    {
+                        <span>Subtask</span>
+                    }
+                    @if (Task.Priority != Priority.None)
+                    {
+                        <span class="priority"><Icon Name="IconName.Flag" /> @TaskLabels.Of(Task.Priority)<span class="visually-hidden"> priority</span></span>
+                    }
+                </div>
             }
-            @if (Task.Priority != Priority.None)
-            {
-                <span>@TaskLabels.Of(Task.Priority) priority</span>
-            }
-            @if (TaskFormat.Due(Task, Clock) is { } due)
-            {
-                @if (Task.IsOpen && Clock.IsOverdue(Task.DueDate!.Value))
-                {
-                    <span class="overdue">Overdue · @due</span>
-                }
-                else
-                {
-                    <span>Due @due</span>
-                }
-            }
-            @if (Task.IsSubtask)
-            {
-                <span>Subtask</span>
-            }
-            @if (ShowArea && Task.AreaId is { } areaId && AreaTree.Find(areaId) is { } area)
-            {
-                <span>@area.Area.Name</span>
-            }
-        </span>
-        @if (Actions && Task.IsOpen)
+        </div>
+    </ChildContent>
+    <Actions>
+        @if (Task.IsOpen)
         {
-            <span class="task-actions">
-                <button type="button" aria-expanded="@(_panel == Panel.Reschedule ? "true" : "false")" aria-label="@($"Reschedule {Task.Title}")"
-                        @onclick="() => Toggle(Panel.Reschedule)">Reschedule</button>
-                <button type="button" aria-expanded="@(_panel == Panel.Snooze ? "true" : "false")" aria-label="@($"Snooze {Task.Title}")"
-                        @onclick="() => Toggle(Panel.Snooze)">Snooze</button>
-            </span>
+            <IconButton Icon="IconName.CalendarClock" Label="@($"Reschedule {Task.Title}")" Tooltip="Reschedule"
+                        aria-expanded="@(_panel == Panel.Reschedule ? "true" : "false")" @onclick="() => Toggle(Panel.Reschedule)" />
+            <IconButton Icon="IconName.Clock" Label="@($"Snooze {Task.Title}")" Tooltip="Snooze"
+                        aria-expanded="@(_panel == Panel.Snooze ? "true" : "false")" @onclick="() => Toggle(Panel.Snooze)" />
         }
-    </div>
-
-    @if (_panel == Panel.Reschedule)
-    {
-        <div class="task-panel" role="group" aria-label="@($"Reschedule {Task.Title}")">
-            <button type="button" @onclick="() => RescheduleAsync(Clock.Today)">Today</button>
-            <button type="button" @onclick="() => RescheduleAsync(Clock.Today.AddDays(1))">Tomorrow</button>
-            <button type="button" @onclick="() => RescheduleAsync(NextMonday())">Next week</button>
-            <button type="button" @onclick="() => RescheduleAsync(null)">No date</button>
-            <form class="inline-form" @onsubmit="RescheduleToPickedAsync">
-                <input type="date" aria-label="New due date" @bind="_picked" />
-                <button type="submit">Set</button>
-            </form>
-        </div>
-    }
-    else if (_panel == Panel.Snooze)
-    {
-        <div class="task-panel" role="group" aria-label="@($"Snooze {Task.Title}")">
-            <button type="button" @onclick="() => SnoozeAsync(1)">1 day</button>
-            <button type="button" @onclick="() => SnoozeAsync(7)">1 week</button>
-        </div>
-    }
-    else if (_openSubtasks > 0)
-    {
-        <div class="task-panel" role="group" aria-label="@($"Complete {Task.Title}")">
-            <span>@_openSubtasks open subtask@(_openSubtasks == 1 ? "" : "s"). Complete @(_openSubtasks == 1 ? "it" : "them all") too?</span>
-            <button type="button" class="primary" @onclick="() => CompleteAsync(completeOpenSubtasks: true)">Complete all</button>
-            <button type="button" @onclick="() => _openSubtasks = 0">Keep the task open</button>
-        </div>
-    }
-
-    @if (_error is not null)
-    {
-        <p class="form-error" role="alert">@_error</p>
-    }
-</li>
+    </Actions>
+</MarginRow>
 
 @code {
+    /// <summary>What's open beneath the row.</summary>
+    private RenderFragment Opened =>
+        @<div class="opened">
+            @if (_panel == Panel.Reschedule)
+            {
+                <div class="choices" role="group" aria-label="@($"Reschedule {Task.Title}")">
+                    <Button Small @onclick="() => RescheduleAsync(Clock.Today)">Today</Button>
+                    <Button Small @onclick="() => RescheduleAsync(Clock.Today.AddDays(1))">Tomorrow</Button>
+                    <Button Small @onclick="() => RescheduleAsync(NextMonday())">Next week</Button>
+                    <Button Small @onclick="() => RescheduleAsync(null)">No date</Button>
+                    <form class="choices" @onsubmit="RescheduleToPickedAsync">
+                        <DateInput aria-label="New due date" @bind-Value="_picked" />
+                        <Button Type="submit" Small>Set</Button>
+                    </form>
+                </div>
+            }
+            else if (_panel == Panel.Snooze)
+            {
+                <div class="choices" role="group" aria-label="@($"Snooze {Task.Title}")">
+                    <Button Small @onclick="() => SnoozeAsync(1)">1 day</Button>
+                    <Button Small @onclick="() => SnoozeAsync(7)">1 week</Button>
+                </div>
+            }
+            else if (_openSubtasks > 0)
+            {
+                <Message role="group" aria-label="@($"Complete {Task.Title}")">
+                    <ChildContent>@_openSubtasks open subtask@(_openSubtasks == 1 ? "" : "s"). Complete @(_openSubtasks == 1 ? "it" : "them all") too?</ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Primary" Small @onclick="() => CompleteAsync(completeOpenSubtasks: true)">Complete all</Button>
+                        <Button Small @onclick="() => _openSubtasks = 0">Keep the task open</Button>
+                    </Actions>
+                </Message>
+            }
+
+            @if (_error is not null)
+            {
+                <Message Kind="MessageKind.Error">@_error</Message>
+            }
+        </div>;
+
     private enum Panel { None, Reschedule, Snooze }
 
     private Panel _panel;
@@ -102,8 +111,11 @@
     [Parameter]
     public bool ShowArea { get; set; } = true;
 
-    [Parameter]
-    public bool Actions { get; set; } = true;
+    private Area? Area => ShowArea && Task.AreaId is { } id ? AreaTree.Find(id)?.Area : null;
+
+    private bool ShowStatus => Task.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done);
+
+    private bool HasDetails => Area is not null || ShowStatus || Task.IsSubtask || Task.Priority != Priority.None;
 
     private void Toggle(Panel panel)
     {

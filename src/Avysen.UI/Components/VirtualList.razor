@@ -2,7 +2,7 @@
 @inject IJSRuntime JS
 
 @* A list that draws only the rows in view. Each row is an <li>, and the class goes on the list. *@
-<ul @attributes="Passed" @ref="_list">
+<ul @attributes="Passed" class="@Attributes.Classes(Passed, "virtual-list")" @ref="_list">
     @* Passed on whole: wrapping each row would hide its key, and rows would be drawn anew as the list scrolls. *@
     <Virtualize Items="Items" ChildContent="ChildContent" SpacerElement="li" ItemSize="RowHeight" OverscanCount="20" />
 </ul>

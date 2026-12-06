@@ -78,7 +78,7 @@ Sentence case everywhere; no all-capitals labels. Figures that line up, such as 
 │ ○ Avysen  │            6 │  Today                       │
 │ New task  │       Sunday │  5 due, 2 overdue            │
 │           │     December │                              │
-│ Inbox     │              │  + Add a task                │
+│ Inbox     │              │                              │
 │ Today     │              │                              │
 │ Upcoming  │              │  Overdue 2                   │
 │ …         │        4 Dec ○  Book the boiler service     │
@@ -122,6 +122,7 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | --- | --- | --- |
 | Page | Every page | Draws the margin and the line. Wide, for a board or a calendar |
 | PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content |
+| MarginDate | The day a page is about | Goes in PageHeader's margin. A large day number, then the weekday and month |
 | Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |
 | MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch |
 | VirtualList | A list that can be long | Draws only the rows in view. Rows must be much the same height, or the list can lose its place |

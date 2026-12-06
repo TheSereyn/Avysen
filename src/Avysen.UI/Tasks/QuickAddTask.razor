@@ -2,19 +2,14 @@
 @inject TaskChanges Changes
 
 @* One line to add a task by title, optionally into an area. *@
-<form class="inline-form" @onsubmit="AddAsync">
-    <label for="@_inputId">New task</label>
-    <input id="@_inputId" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
-    <button type="submit">Add</button>
-</form>
+<QuickAdd Label="New task" Placeholder="Add a task" MaxLength="WorkTask.TitleMaxLength" @bind-Value="_title" OnAdd="AddAsync" />
 
 @if (_error is not null)
 {
-    <p class="form-error" role="alert">@_error</p>
+    <Message Kind="MessageKind.Error">@_error</Message>
 }
 
 @code {
-    private readonly string _inputId = $"quick-add-{Guid.NewGuid():N}";
     private string _title = "";
     private string? _error;
 

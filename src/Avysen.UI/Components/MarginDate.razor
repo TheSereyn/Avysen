@@ -1,0 +1,11 @@
+@* A day, large, for a page header's margin. *@
+<time class="date" datetime="@Date.ToString("O")">
+    <span class="number">@Date.Day</span>
+    <span>@Date.ToString("dddd", CultureInfo.CurrentCulture)</span>
+    <span>@Date.ToString("MMMM", CultureInfo.CurrentCulture)</span>
+</time>
+
+@code {
+    [Parameter, EditorRequired]
+    public DateOnly Date { get; set; }
+}

@@ -3,42 +3,52 @@
 @inject TaskChanges Changes
 @inject DayChanges Days
 @inject AreaTreeState AreaTree
+@inject UserClock Clock
 
 @* A task view built on the task filter. It reloads when tasks change and when a new day starts. *@
 <PageTitle>@Title · Avysen</PageTitle>
 
-<h1 tabindex="-1">@Title</h1>
+<Page>
+    <PageHeader Title="@Title" Margin="@(ShowDay ? Day : null)" Summary="@(ShowDay && _groups.Count > 0 ? CountsText : null)" />
 
-@if (QuickAdd)
-{
-    <QuickAddTask />
-}
-
-@if (!_loaded)
-{
-    <p class="empty">Loading…</p>
-}
-else if (_groups.Count == 0)
-{
-    <p class="empty">@EmptyText</p>
-}
-else
-{
-    @foreach (var group in _groups)
+    @if (QuickAdd)
     {
-        <section class="task-group" aria-label="@(group.Name == "" ? Title : group.Name)">
-            @if (group.Name != "")
-            {
-                <h2>@group.Name <span class="count">@group.Tasks.Count</span></h2>
-            }
-            <TaskList Tasks="group.Tasks" />
-        </section>
+        <QuickAddTask />
     }
-}
+
+    @if (!_loaded)
+    {
+        <EmptyState>Loading…</EmptyState>
+    }
+    else if (_groups.Count == 0)
+    {
+        <EmptyState>@EmptyText</EmptyState>
+    }
+    else
+    {
+        @foreach (var group in _groups)
+        {
+            if (group.Name == "")
+            {
+                <TaskList @key="group.Name" Tasks="group.Tasks" />
+            }
+            else
+            {
+                <Section @key="group.Name" class="task-group" Heading="@group.Name" Count="group.Tasks.Count">
+                    <TaskList Tasks="group.Tasks" />
+                </Section>
+            }
+        }
+    }
+</Page>
 
 @code {
     private IReadOnlyList<TaskGroup> _groups = [];
     private bool _loaded;
+
+    private RenderFragment Day => @<MarginDate Date="Clock.Today" />;
+
+    private RenderFragment CountsText => @<text>@Counts()</text>;
 
     [Parameter, EditorRequired]
     public string Title { get; set; } = "";
@@ -51,6 +61,10 @@ else
 
     [Parameter]
     public bool QuickAdd { get; set; }
+
+    /// <summary>Shows today's date in the margin, and how many tasks are due and overdue.</summary>
+    [Parameter]
+    public bool ShowDay { get; set; }
 
     protected override void OnInitialized()
     {
@@ -68,6 +82,15 @@ else
     {
         _groups = await Tasks.FindGroupedAsync(Filter);
         _loaded = true;
+    }
+
+    /// <summary>"5 due, 2 overdue", leaving out a count of none.</summary>
+    private string Counts()
+    {
+        var tasks = _groups.SelectMany(group => group.Tasks).ToList();
+        var overdue = tasks.Count(task => task.DueDate is { } date && Clock.IsOverdue(date));
+        var due = tasks.Count - overdue;
+        return string.Join(", ", new[] { due > 0 ? $"{due} due" : "", overdue > 0 ? $"{overdue} overdue" : "" }.Where(part => part != ""));
     }
 
     private Task ReloadAsync() => InvokeAsync(async () =>

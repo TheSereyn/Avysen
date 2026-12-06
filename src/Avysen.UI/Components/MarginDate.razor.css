@@ -1,0 +1,11 @@
+.date {
+  display: grid;
+}
+
+.number {
+  margin-bottom: var(--space-8);
+  color: var(--text);
+  font-size: var(--size-date);
+  font-weight: var(--weight-title);
+  line-height: 0.82;
+}
