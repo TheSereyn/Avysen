@@ -70,15 +70,38 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
         return Flatten(BuildTree(areas)).Where(node => !excluded.Contains(node.Area.Id)).ToList();
     }
 
-    /// <summary>Archives an area and its sub-areas.</summary>
-    public Task ArchiveAsync(Area area, CancellationToken cancellationToken = default) =>
-        ChangeSubtreeAsync(area, subtreeArea => subtreeArea.IsArchived = true, cancellationToken);
+    /// <summary>Archives an area and its sub-areas, returning how to undo it.</summary>
+    public async Task<AreaUndo> ArchiveAsync(Area area, CancellationToken cancellationToken = default) =>
+        AreaUndo.Of(AreaUndo.Action.Archive, await ChangeSubtreeAsync(area, subtreeArea => subtreeArea.IsArchived = true, cancellationToken));
 
-    /// <summary>Moves an area and its sub-areas to the trash.</summary>
-    public Task DeleteAsync(Area area, CancellationToken cancellationToken = default)
+    /// <summary>Moves an area and its sub-areas to the trash, returning how to undo it.</summary>
+    public async Task<AreaUndo> DeleteAsync(Area area, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
-        return ChangeSubtreeAsync(area, subtreeArea => subtreeArea.DeletedAt = now, cancellationToken);
+        return AreaUndo.Of(AreaUndo.Action.Delete, await ChangeSubtreeAsync(area, subtreeArea => subtreeArea.DeletedAt = now, cancellationToken));
+    }
+
+    /// <summary>
+    /// Unarchives or restores exactly the areas an archive or delete changed, in one transaction.
+    /// Sub-areas that were archived or deleted before stay as they were.
+    /// </summary>
+    /// <exception cref="RecordConflictException">One of them was changed since; nothing was saved.</exception>
+    public async Task UndoAsync(AreaUndo undo, CancellationToken cancellationToken = default)
+    {
+        var areas = undo.Areas.Select(AreaUndo.Copy).ToList();
+        foreach (var area in areas)
+        {
+            if (undo.Kind == AreaUndo.Action.Archive)
+            {
+                area.IsArchived = false;
+            }
+            else
+            {
+                area.DeletedAt = null;
+            }
+        }
+
+        await store.UpdateAsync(areas, cancellationToken);
     }
 
     /// <summary>The sub-areas, at every depth, of the area with <paramref name="id"/>.</summary>
@@ -105,7 +128,8 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
     public static IEnumerable<AreaNode> Flatten(IEnumerable<AreaNode> nodes) =>
         nodes.SelectMany(node => Flatten(node.Children).Prepend(node));
 
-    private async Task ChangeSubtreeAsync(Area area, Action<Area> change, CancellationToken cancellationToken)
+    /// <summary>Changes an area and its live sub-areas in one save, returning them as saved.</summary>
+    private async Task<IReadOnlyList<Area>> ChangeSubtreeAsync(Area area, Action<Area> change, CancellationToken cancellationToken)
     {
         var areas = await store.ListAsync(cancellationToken);
         // The caller's copy carries the revision the user saw, so a stale one still conflicts.
@@ -117,6 +141,7 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
         }
 
         await SaveOrRevertAsync(subtree, () => (area.IsArchived, area.DeletedAt) = (wasArchived, wasDeletedAt), cancellationToken);
+        return subtree;
     }
 
     private async Task SaveOrRevertAsync(IReadOnlyCollection<Area> areas, Action revert, CancellationToken cancellationToken)
