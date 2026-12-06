@@ -10,14 +10,17 @@
 @if (_node is null)
 {
     <PageTitle>Area not found · Avysen</PageTitle>
+    <Page>
     <h1 tabindex="-1">Area not found</h1>
     <p>This area has been archived, deleted or never existed. <a href="areas">See all areas</a>.</p>
+    </Page>
 }
 else
 {
     var area = _node.Area;
     <PageTitle>@area.Name · Avysen</PageTitle>
 
+    <Page>
     <nav class="breadcrumbs" aria-label="Breadcrumbs">
         <a href="areas">Areas</a>
         @foreach (var ancestor in AreaTree.AncestorsOf(area.Id))
@@ -107,6 +110,7 @@ else
             </div>
         }
     </section>
+    </Page>
 }
 
 @code {

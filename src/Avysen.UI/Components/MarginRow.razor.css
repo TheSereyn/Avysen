@@ -68,7 +68,9 @@
       ". .    below   below";
   }
 
+  /* As high when it's empty, so that rows with and without a date match. */
   .margin {
+    min-height: calc(var(--space-8) + 1lh);
     padding: var(--space-8) 0 0 var(--after-ring);
     text-align: left;
   }

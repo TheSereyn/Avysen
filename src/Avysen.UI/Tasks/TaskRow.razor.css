@@ -1,0 +1,73 @@
+/* Every row is the same height, whatever is in it: VirtualList relies on it to keep its place in a long list. */
+.task {
+  display: grid;
+  align-content: center;
+  min-height: calc((var(--size-row) + var(--size-small)) * var(--line-height));
+}
+
+.title {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--size-row);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+.title:focus-visible {
+  border-radius: var(--radius-marker);
+}
+
+.closed .title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.details {
+  display: flex;
+  gap: var(--space-12);
+  color: var(--muted);
+  font-size: var(--size-small);
+  white-space: nowrap;
+}
+
+.details > span {
+  flex: none;
+}
+
+.details > .area {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.waiting {
+  color: var(--warn);
+}
+
+.details > .priority {
+  margin-left: auto;
+}
+
+.overdue {
+  color: var(--danger);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.opened {
+  display: grid;
+  gap: var(--space-8);
+}

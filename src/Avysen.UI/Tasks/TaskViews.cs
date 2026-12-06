@@ -5,11 +5,12 @@ namespace Avysen.UI.Tasks;
 /// <summary>The filters behind the built-in task views.</summary>
 public static class TaskViews
 {
-    /// <summary>Overdue and due today, in one list.</summary>
+    /// <summary>Overdue, then due today.</summary>
     public static TaskFilter Today { get; } = new()
     {
         Statuses = TaskFilter.OpenStatuses,
         Due = [DueCondition.Overdue, DueCondition.Today],
+        Group = TaskGrouping.DueBucket,
     };
 
     /// <summary>Everything due after today, grouped into the next seven days and later.</summary>
