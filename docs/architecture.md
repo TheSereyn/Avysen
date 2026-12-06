@@ -282,7 +282,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
   - Daily at a chosen local time, 12:00 by default, due at the first occurrence of that time after the newest daily backup, so one missed while Avysen was closed runs when it starts.
   - Before every migration and every restore.
   - From Back up now in Settings and the tray. The tray's goes over the control channel, and the host answers with a notification.
-- **Where.** `backups/` in the data directory, plus an optional second folder chosen with the system's folder chooser through the app window's preload. Each backup is copied there and checked again, and the same pruning applies there. A failed copy is reported in Settings or in a notification, but doesn't fail the backup.
+- **Where.** `backups/` in the data directory, plus an optional second folder chosen with the system's folder chooser through the app window's preload. Each backup is copied there and checked again, and the same pruning applies there. A failed copy, or an old backup that can't be removed, such as one a sync client holds open, is reported in Settings or in a notification, but doesn't fail the backup. The daily backup's scheduler survives any failure: it logs it, notifies once and tries again an hour later.
 - **Code.**
   - `BackupService` in Core holds the settings, the schedule and the pruning.
   - `BackupStore` in Data writes, copies and lists archives, and `BackupArchive` reads and checks them.

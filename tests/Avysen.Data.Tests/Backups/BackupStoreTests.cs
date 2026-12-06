@@ -141,6 +141,57 @@ public class BackupStoreTests
         await Assert.That(File.Exists(backup.Path)).IsFalse();
     }
 
+    [Test]
+    public async Task Reports_a_backup_it_cannot_delete()
+    {
+        using var database = await MigratedAsync();
+        var store = database.CreateBackupStore();
+        var backup = await store.CreateAsync(BackupKind.Daily);
+
+        // Held open without sharing on Windows, as a sync client might; a read-only folder elsewhere.
+        await using var held = OperatingSystem.IsWindows() ? new FileStream(backup.Path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(database.BackupDirectory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        try
+        {
+            await Assert.That(() => store.Delete(backup)).Throws<BackupException>();
+            await Assert.That(File.Exists(backup.Path)).IsTrue();
+        }
+        finally
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(database.BackupDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+    }
+
+    [Test]
+    public async Task Reports_a_folder_it_cannot_read()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var database = await MigratedAsync();
+        var store = database.CreateBackupStore();
+        await store.CreateAsync(BackupKind.Daily);
+        File.SetUnixFileMode(database.BackupDirectory, UnixFileMode.None);
+
+        try
+        {
+            await Assert.That(() => store.List(database.BackupDirectory)).Throws<BackupException>();
+        }
+        finally
+        {
+            File.SetUnixFileMode(database.BackupDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     internal static async Task<TemporaryDatabase> MigratedAsync()
     {
         var database = new TemporaryDatabase();

@@ -98,8 +98,8 @@ internal sealed partial class ControlChannelService(
             var result = await backups.BackUpAsync(BackupKind.Manual, stoppingToken);
             await SendNotificationAsync(
                 "Backup complete",
-                result.SecondCopyProblem is { } problem
-                    ? $"Your data is backed up, but the copy to your second folder failed. {problem}"
+                result.Problem is { } problem
+                    ? $"Your data is backed up. {problem}"
                     : "Your data is backed up.");
         }
         catch (BackupException exception)

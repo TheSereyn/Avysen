@@ -95,18 +95,35 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
             return [];
         }
 
-        return [.. new DirectoryInfo(folder).EnumerateFiles("avysen-backup-*" + BackupNames.Extension)
-            .Select(file => BackupNames.TryParse(file.Name, out var createdAt, out var kind)
-                ? new Backup(file.FullName, createdAt, kind, file.Length)
-                : null)
-            .OfType<Backup>()
-            .OrderByDescending(backup => backup.CreatedAt)
-            .ThenByDescending(backup => backup.Path, StringComparer.Ordinal)];
+        try
+        {
+            return [.. new DirectoryInfo(folder).EnumerateFiles("avysen-backup-*" + BackupNames.Extension)
+                .Select(file => BackupNames.TryParse(file.Name, out var createdAt, out var kind)
+                    ? new Backup(file.FullName, createdAt, kind, file.Length)
+                    : null)
+                .OfType<Backup>()
+                .OrderByDescending(backup => backup.CreatedAt)
+                .ThenByDescending(backup => backup.Path, StringComparer.Ordinal)];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            LogListFailed(exception);
+            throw new BackupException("The folder of backups couldn't be read. The logs have the details.", exception);
+        }
     }
 
     public void Delete(Backup backup)
     {
-        File.Delete(backup.Path);
+        try
+        {
+            File.Delete(backup.Path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogDeleteFailed(exception, BackupNames.KindName(backup.Kind));
+            throw new BackupException("An old backup couldn't be deleted. The logs have the details.", exception);
+        }
+
         LogDeleted(BackupNames.KindName(backup.Kind));
     }
 
@@ -150,6 +167,12 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Deleted an old {Kind} backup.")]
     private partial void LogDeleted(string kind);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete an old {Kind} backup.")]
+    private partial void LogDeleteFailed(Exception exception, string kind);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not list a folder of backups.")]
+    private partial void LogListFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove a partly written backup file.")]
     private partial void LogCleanUpFailed(Exception exception);

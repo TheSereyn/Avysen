@@ -111,6 +111,54 @@ public sealed class BackupSchedulerTests : IDisposable
         await Assert.That(_notices.Select(notice => notice.Title)).IsEquivalentTo(["Backup failed"]);
     }
 
+    [Test]
+    public async Task Survives_an_unexpected_failure_and_tries_again_hourly()
+    {
+        _store.Throw = () => new IOException("The disk went away.");
+        await _scheduler.StartAsync(CancellationToken.None);
+        await Until(() => _store.Attempts == 1);
+        await Until(() => _notices.Count == 1);
+
+        await Assert.That(_scheduler.ExecuteTask!.IsCompleted).IsFalse();
+        await Advance(TimeSpan.FromHours(1));
+        await Until(() => _store.Attempts == 2);
+        await _scheduler.StopAsync(CancellationToken.None);
+
+        await Assert.That(_notices.Single()).IsEqualTo(("Backup failed", "Today's backup couldn't be taken. Avysen will try again in an hour. The logs have the details."));
+    }
+
+    [Test]
+    public async Task Survives_a_backups_folder_it_cannot_read()
+    {
+        _store.FailLists = true;
+        await _scheduler.StartAsync(CancellationToken.None);
+        await Until(() => _notices.Count == 1);
+
+        await Assert.That(_scheduler.ExecuteTask!.IsCompleted).IsFalse();
+        await Assert.That(_notices.Single().Title).IsEqualTo("Backup failed");
+
+        _store.FailLists = false;
+        await Advance(TimeSpan.FromHours(1));
+        await Until(() => _store.Taken.Count == 1);
+        await _scheduler.StopAsync(CancellationToken.None);
+    }
+
+    [Test]
+    public async Task Says_when_an_old_backup_cannot_be_removed()
+    {
+        await _backups.SetKeepAsync(1);
+        _store.Add(new DateTimeOffset(2026, 6, 28, 11, 0, 0, TimeSpan.Zero));
+        _store.FailDeletes = true;
+
+        await _scheduler.StartAsync(CancellationToken.None);
+        await Until(() => _notices.Count == 1);
+
+        await Assert.That(_scheduler.ExecuteTask!.IsCompleted).IsFalse();
+        await _scheduler.StopAsync(CancellationToken.None);
+        await Assert.That(_store.Taken).Count().IsEqualTo(1);
+        await Assert.That(_notices.Single()).IsEqualTo(("Backup needs attention", "Today's backup was taken. Some old backups couldn't be removed. The logs have the details."));
+    }
+
     /// <summary>Moves the fake clock in steps no longer than the scheduler's longest wait, letting it run between them.</summary>
     private async Task Advance(TimeSpan by)
     {
@@ -149,6 +197,13 @@ public sealed class BackupSchedulerTests : IDisposable
 
         public bool Failing { get; set; }
 
+        /// <summary>An exception other than <see cref="BackupException"/> to throw when taking a backup.</summary>
+        public Func<Exception>? Throw { get; set; }
+
+        public bool FailLists { get; set; }
+
+        public bool FailDeletes { get; set; }
+
         public int Attempts { get; private set; }
 
         public void Add(DateTimeOffset at) => _backups.Add(new Backup(Path.Combine(Folder, $"{at.Ticks}"), at, BackupKind.Daily, 1));
@@ -156,6 +211,11 @@ public sealed class BackupSchedulerTests : IDisposable
         public Task<Backup> CreateAsync(BackupKind kind, CancellationToken cancellationToken = default)
         {
             Attempts++;
+            if (Throw is { } exception)
+            {
+                throw exception();
+            }
+
             if (Failing)
             {
                 throw new BackupException("The backup couldn't be taken.");
@@ -170,9 +230,19 @@ public sealed class BackupSchedulerTests : IDisposable
 
         public Task<Backup> CopyAsync(Backup backup, string folder, CancellationToken cancellationToken = default) => Task.FromResult(backup);
 
-        public IReadOnlyList<Backup> List(string folder) => [.. _backups.OrderByDescending(backup => backup.CreatedAt)];
+        public IReadOnlyList<Backup> List(string folder) => FailLists
+            ? throw new BackupException("The folder of backups couldn't be read.")
+            : [.. _backups.OrderByDescending(backup => backup.CreatedAt)];
 
-        public void Delete(Backup backup) => _backups.Remove(backup);
+        public void Delete(Backup backup)
+        {
+            if (FailDeletes)
+            {
+                throw new BackupException("An old backup couldn't be deleted.");
+            }
+
+            _backups.Remove(backup);
+        }
     }
 
     private sealed class MemorySettings : ISettingsStore

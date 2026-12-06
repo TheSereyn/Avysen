@@ -15,7 +15,9 @@ public interface IBackupStore
     Task<Backup> CopyAsync(Backup backup, string folder, CancellationToken cancellationToken = default);
 
     /// <summary>The backups in a folder, newest first. A folder that doesn't exist has none.</summary>
+    /// <exception cref="BackupException">The folder couldn't be read.</exception>
     IReadOnlyList<Backup> List(string folder);
 
+    /// <exception cref="BackupException">The backup couldn't be deleted, such as when another program has it open.</exception>
     void Delete(Backup backup);
 }
