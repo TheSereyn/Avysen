@@ -1,6 +1,6 @@
 # 0016: Backups, restore and the messages they add
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-06
 - Issues: #29, #30
 
