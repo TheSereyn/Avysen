@@ -4,13 +4,13 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>Apache-2.0</project_license>
   <name>Avysen</name>
-  <summary>Tasks, projects, documents and a calendar in one local app</summary>
+  <summary>Quick capture and tasks in one local app</summary>
   <developer id="com.thesereyn">
     <name>TheSereyn</name>
   </developer>
   <description>
     <p>
-      Avysen is a personal desktop app that brings tasks, projects, documents and a calendar together.
+      Avysen is a personal desktop app for capturing thoughts and managing tasks. It is in early development.
       Everything is stored on your computer.
     </p>
   </description>

@@ -1,10 +1,10 @@
 # Instructions for agents
 
-Avysen is a personal, local-first desktop app for Linux and Windows that brings tasks, projects, documents and a calendar together. Read [docs/product.md](docs/product.md) for scope and [docs/architecture.md](docs/architecture.md) for the technical design before making non-trivial changes, and [DESIGN.md](DESIGN.md) before changing anything the user sees. They, the decision records in [docs/decisions/](docs/decisions/) and the GitHub issues are the source of truth.
+Avysen is a personal, local-first desktop app for Linux and Windows that will bring tasks, projects, documents and a calendar together. Read [docs/product.md](docs/product.md) for scope and [docs/architecture.md](docs/architecture.md) for the technical design before making non-trivial changes, and [DESIGN.md](DESIGN.md) before changing anything the user sees. They, the decision records in [docs/decisions/](docs/decisions/) and the GitHub issues are the source of truth.
 
 ## Public repository rules
 
-- Treat this repository as public, even while it is private. Everything committed, and every issue, comment and pull request, must be fit for anyone to read.
+- This repository is public. Everything committed, and every issue, comment and pull request, must be fit for anyone to read.
 - Document only what is established in this repository or its issues. Do not refer to other projects, private research or private conversations.
 - Use synthetic data only, in tests, fixtures, screenshots and examples. Never commit real personal data, secrets, keys or tokens.
 - Logs must not contain document content or personal data by default.

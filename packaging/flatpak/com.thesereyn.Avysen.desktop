@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Avysen
-Comment=Tasks, projects, documents and a calendar, kept on your computer
+Comment=Quick capture and tasks, kept on your computer
 Exec=avysen
 Icon=com.thesereyn.Avysen
 Terminal=false
 Categories=Office;ProjectManagement;
-Keywords=tasks;projects;notes;calendar;planner;
+Keywords=tasks;todo;capture;inbox;planner;
 StartupWMClass=com.thesereyn.Avysen
 SingleMainWindow=true
