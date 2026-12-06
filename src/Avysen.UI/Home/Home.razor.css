@@ -1,11 +1,6 @@
-h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.75rem;
-}
-
 .today {
     margin: 0 0 1.5rem;
-    color: var(--text-muted);
+    color: var(--muted);
 }
 
 .about {
@@ -16,7 +11,7 @@ h1 {
 }
 
 .about dt {
-    color: var(--text-muted);
+    color: var(--muted);
 }
 
 .about dd {

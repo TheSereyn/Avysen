@@ -14,7 +14,7 @@ To change the design, change this file and the code in the same pull request. Co
 
 ## Colour
 
-Tokens follow the system theme through `light-dark()`.
+Colours, sizes and spacing are in `src/Avysen.UI/wwwroot/tokens.css`. Colours follow the system theme through `light-dark()`. A test checks that they match the tables here, and their contrast.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |

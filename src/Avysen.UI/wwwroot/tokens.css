@@ -1,0 +1,107 @@
+/* The design's values, as DESIGN.md gives them. Every other stylesheet takes its colours, type, spacing and
+   shapes from here. A test checks the contrast of the colours. */
+:root {
+  /* Light and dark follow the system. */
+  color-scheme: light dark;
+
+  /* Colour */
+  --ground: light-dark(#ffffff, #111a17);
+  --sidebar: light-dark(#e6f0eb, #0c1311);
+  --surface: light-dark(#ffffff, #18231f);
+  --raised: light-dark(#ffffff, #1b2723);
+  --text: light-dark(#11271f, #e0ebe6);
+  --muted: light-dark(#52675e, #9bb0a7);
+  --line: light-dark(#d3e0d9, #2b3a34);
+  --control: light-dark(#73897f, #6b8479);
+  --accent: light-dark(#0b6b4f, #63c9a0);
+  --accent-strong: light-dark(#08523c, #8adcbb);
+  --accent-soft: light-dark(#dcefe6, #1d3a30);
+  --on-accent: light-dark(#ffffff, #08211a);
+  --danger: light-dark(#b3341b, #ff9c86);
+  --warn: light-dark(#8a5a00, #eebf5c);
+  --warn-soft: light-dark(#fff1cf, #3a2f14);
+  --toast: light-dark(#20242a, #eceff2);
+  --on-toast: light-dark(#ffffff, #16191d);
+
+  /* Behind a dialog, and under things that float. */
+  --scrim: rgb(0 0 0 / 0.4);
+  --shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.25);
+
+  /* Area colours */
+  --area-red: light-dark(#b0402b, #f0998a);
+  --area-amber: light-dark(#8f5f00, #e3b458);
+  --area-green: light-dark(#3a702f, #8fcb80);
+  --area-teal: light-dark(#0b6b7c, #6cc5d6);
+  --area-blue: light-dark(#2d5bb8, #8fb2f5);
+  --area-purple: light-dark(#7347b0, #c3a3f0);
+  --area-pink: light-dark(#a83a78, #f09ac6);
+  --area-grey: light-dark(#5b646b, #aab4ba);
+
+  /* Type */
+  --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, sans-serif;
+  --size-date: 3.25rem;
+  --size-title: 2.375rem;
+  --size-task-title: 1.875rem;
+  --size-section: 1.1875rem;
+  --size-row: 1.0625rem;
+  --size-body: 1rem;
+  --size-small: 0.875rem;
+  --weight-title: 700;
+  --weight-section: 650;
+  --weight-control: 550;
+  --weight-body: 400;
+  --line-height: 1.45;
+
+  /* Space, named for its size in pixels at the default text size */
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-36: 2.25rem;
+  --space-44: 2.75rem;
+
+  /* Shape and size */
+  --radius: 0.5rem;
+  --radius-large: 0.75rem;
+  --radius-marker: 0.1875rem;
+  --control-height: 2.375rem;
+  --control-height-small: 1.875rem;
+  --row-height: 3.5rem;
+  --ring: 1.375rem;
+  --ring-small: 1.125rem;
+  --marker: 0.5625rem;
+
+  /* Layout */
+  --sidebar-width: 14.5rem;
+  --rail-width: 3.625rem;
+  --margin-width: 9.25rem;
+  --margin-width-wide-page: 4.5rem;
+  --margin-line: 2px;
+  --content-width: 47.5rem;
+
+  /* Motion */
+  --quick: 150ms;
+}
+
+@media (max-width: 999px) {
+  :root {
+    --margin-width: 6.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+  }
+}
+
+/* An element with one of these classes, and what's inside it, can use var(--area-colour). */
+.area-colour-red { --area-colour: var(--area-red); }
+.area-colour-amber { --area-colour: var(--area-amber); }
+.area-colour-green { --area-colour: var(--area-green); }
+.area-colour-teal { --area-colour: var(--area-teal); }
+.area-colour-blue { --area-colour: var(--area-blue); }
+.area-colour-purple { --area-colour: var(--area-purple); }
+.area-colour-pink { --area-colour: var(--area-pink); }
+.area-colour-grey { --area-colour: var(--area-grey); }
