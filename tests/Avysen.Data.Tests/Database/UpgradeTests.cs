@@ -75,18 +75,32 @@ public partial class UpgradeTests
     public async Task The_current_model_reads_every_upgraded_record(string fixture)
     {
         using var database = DatabaseFrom(fixture);
-        var rowCount = ReadAllRows(database.Location.DatabasePath)["Settings"].Count;
+        var before = ReadAllRows(database.Location.DatabasePath);
+        int Rows(string table) => before.TryGetValue(table, out var rows) ? rows.Count : 0;
 
         await database.CreateMigrator().MigrateAsync();
 
+        // Reading every record through EF Core checks each value converts back, such as enums, dates and instants.
         await using var context = database.CreateDbContext();
-        var settings = await context.Settings.IgnoreQueryFilters().ToListAsync();
-        await Assert.That(settings.Count).IsEqualTo(rowCount);
-        foreach (var setting in settings)
+        var records = new List<Core.Records.Record>();
+        await CheckAsync(context.Settings, Rows("Settings"));
+        await CheckAsync(context.Areas, Rows("Areas"));
+        await CheckAsync(context.Tasks, Rows("Tasks"));
+        await CheckAsync(context.TaskActivity, Rows("TaskActivity"));
+        await CheckAsync(context.Captures, Rows("Captures"));
+        await CheckAsync(context.CaptureOutputs, Rows("CaptureOutputs"));
+        foreach (var record in records)
         {
-            await Assert.That(setting.Id).IsNotEqualTo(Guid.Empty);
-            await Assert.That(setting.Revision).IsGreaterThan(0);
-            await Assert.That(setting.UpdatedAt).IsGreaterThanOrEqualTo(setting.CreatedAt);
+            await Assert.That(record.Id).IsNotEqualTo(Guid.Empty);
+            await Assert.That(record.Revision).IsGreaterThan(0);
+            await Assert.That(record.UpdatedAt).IsGreaterThanOrEqualTo(record.CreatedAt);
+        }
+
+        async Task CheckAsync<T>(DbSet<T> set, int expected) where T : Core.Records.Record
+        {
+            var read = await set.IgnoreQueryFilters().ToListAsync();
+            await Assert.That(read.Count).IsEqualTo(expected).Because($"every {typeof(T).Name} row must be read");
+            records.AddRange(read);
         }
     }
 
