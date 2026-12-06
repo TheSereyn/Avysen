@@ -1,0 +1,78 @@
+.part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+}
+
+.hint {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: var(--space-16);
+}
+
+.second {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+h3 {
+  margin-top: var(--space-12);
+}
+
+.backup-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  column-gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: var(--control-height);
+}
+
+.kind,
+.size {
+  color: var(--muted);
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.answer {
+  grid-column: 1 / -1;
+}
+
+/* Too narrow for the columns: what kind goes under when. */
+@media (max-width: 39.9375em) {
+  .backup-list {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+  }
+
+  .kind {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}

@@ -14,33 +14,10 @@ button:hover {
     border-color: var(--accent);
 }
 
-button.danger {
-    color: var(--danger);
-}
-
-button.danger:hover {
-    border-color: var(--danger);
-}
-
 /* A screen built from Page brings its own spacing. */
 main.app-content:not(:has(> .page)) {
     max-width: 51rem;
     padding: 2rem 1.5rem;
-}
-
-.about {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
-    margin: 0;
-}
-
-.about dt {
-    color: var(--muted);
-}
-
-.about dd {
-    margin: 0;
 }
 
 main p {
@@ -51,119 +28,6 @@ main > h1 {
     margin-bottom: 0.75rem;
 }
 
-main h2,
-main h3 {
-    margin: 2rem 0 0.75rem;
-}
-
-/* A label, a field and a button on one line. */
-.inline-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.75rem 0;
-}
-
-.inline-form label,
-.inline-form .label {
-    min-width: 7rem;
-    color: var(--muted);
-}
-
-.form-error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.375rem;
-    background: var(--warn-soft);
-}
-
-.form-error p {
-    margin: 0 0 0.5rem;
-}
-
-.form-error p:last-child {
-    margin: 0;
-}
-
-.empty {
-    color: var(--muted);
-}
-
-.actions,
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.75rem 0;
-}
-
-.confirm p {
-    flex-basis: 100%;
-    margin: 0;
-}
-
-button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
-}
-
-button.primary:hover {
-    background: var(--accent-strong);
-}
-
-.hint {
-    color: var(--muted);
-    font-size: 0.875rem;
-}
-
-
-.shortcut {
-    margin: 0.5rem 0;
-}
-
-#shortcut-recorder {
-    width: 18rem;
-}
-
-#backup-keep {
-    width: 5rem;
-}
-
-.backup-list {
-    margin: 0.5rem 0;
-    padding: 0;
-    list-style: none;
-}
-
-.backup-list li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--line);
-}
-
-.backup-list time {
-    min-width: 11rem;
-}
-
-.backup-kind {
-    flex: 1;
-    color: var(--muted);
-}
-
-.restore-confirm {
-    padding: 0.75rem;
-    border-radius: 0.375rem;
-    background: var(--warn-soft);
-}
-
-.backup-size {
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-}
 
 /* Blazor's error bar, shown by its script when something goes wrong, in every layout. */
 #blazor-error-ui {

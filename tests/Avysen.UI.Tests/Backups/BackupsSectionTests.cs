@@ -14,10 +14,10 @@ public class BackupsSectionTests
         var section = context.Render<BackupsSection>();
 
         await Assert.That(section.Find("#backup-folder").TextContent).IsEqualTo(context.BackupStore.Folder);
-        await Assert.That(section.Find("#backup-time").GetAttribute("value")).IsEqualTo("12:00");
+        await Assert.That(section.Find("#backup-time").GetAttribute("value")).IsEqualTo("12:00:00");
         await Assert.That(section.Find("#backup-keep").GetAttribute("value")).IsEqualTo("10");
         await Assert.That(section.Find("#second-folder").TextContent.Trim()).IsEqualTo("No second folder");
-        await Assert.That(section.Find("p.empty").TextContent).IsEqualTo("No backups yet.");
+        await Assert.That(section.Find(".empty-state p").TextContent).IsEqualTo("No backups yet.");
     }
 
     [Test]
@@ -30,7 +30,7 @@ public class BackupsSectionTests
 
         var section = context.Render<BackupsSection>();
 
-        var rows = section.FindAll(".backup-list li").Select(row => string.Join(" | ", row.Children.Select(child => child.TextContent))).ToList();
+        var rows = section.FindAll(".backup-list li").Select(row => string.Join(" | ", row.Children.Select(child => child.TextContent.Trim()))).ToList();
         await Assert.That(rows).IsEquivalentTo(
             ["1 Jul 2026, 09:15 | Before an upgrade | 3.3 MB | Restore…", "30 Jun 2026, 12:00 | Daily | 821 KB | Restore…"],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -42,7 +42,7 @@ public class BackupsSectionTests
         using var context = new AppTestContext();
         var section = context.Render<BackupsSection>();
 
-        section.FindAll("button").Single(button => button.TextContent == "Back up now").Click();
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Back up now").Click();
 
         await Assert.That(section.Find("[role=status]").TextContent).IsEqualTo("Backed up");
         await Assert.That(context.BackupStore.List(context.BackupStore.Folder).Single().Kind).IsEqualTo(BackupKind.Manual);
@@ -56,9 +56,9 @@ public class BackupsSectionTests
         context.BackupStore.FailCreates = true;
         var section = context.Render<BackupsSection>();
 
-        section.FindAll("button").Single(button => button.TextContent == "Back up now").Click();
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Back up now").Click();
 
-        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("The backup couldn't be taken.");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("The backup couldn't be taken.");
         await Assert.That(section.Find("[role=status]").TextContent).IsEmpty();
         await Assert.That(section.Find("button").HasAttribute("disabled")).IsFalse();
     }
@@ -71,7 +71,7 @@ public class BackupsSectionTests
 
         var section = context.Render<BackupsSection>();
 
-        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("The folder of backups couldn't be read.");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("The folder of backups couldn't be read.");
         await Assert.That(section.FindAll(".backup-list li")).IsEmpty();
     }
 
@@ -93,7 +93,7 @@ public class BackupsSectionTests
         using var context = new AppTestContext();
         var section = context.Render<BackupsSection>();
 
-        section.Find("#backup-time").Change("21:30");
+        section.Find("#backup-time").Change("21:30:00");
         section.Find("#backup-keep").Change("4");
 
         await Assert.That(await context.Backups.GetSettingsAsync()).IsEqualTo(new BackupSettings(new TimeOnly(21, 30), 4, null));
@@ -102,7 +102,7 @@ public class BackupsSectionTests
 
     [Test]
     [Arguments("0")]
-    [Arguments("abc")]
+    [Arguments("")]
     [Arguments("101")]
     public async Task Refuses_a_number_to_keep_out_of_range(string value)
     {
@@ -111,7 +111,7 @@ public class BackupsSectionTests
 
         section.Find("#backup-keep").Change(value);
 
-        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("Keep from 1 to 100 daily backups.");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("Keep from 1 to 100 daily backups.");
         await Assert.That((await context.Backups.GetSettingsAsync()).Keep).IsEqualTo(10);
     }
 
@@ -125,15 +125,15 @@ public class BackupsSectionTests
             context.JSInterop.Setup<string?>("avysen.chooseFolder").SetResult(folder);
             var section = context.Render<BackupsSection>();
 
-            section.FindAll("button").Single(button => button.TextContent == "Choose folder…").Click();
+            section.FindAll("button").Single(button => button.TextContent.Trim() == "Choose folder…").Click();
 
             await Assert.That(section.Find("#second-folder code").TextContent).IsEqualTo(folder);
             await Assert.That((await context.Backups.GetSettingsAsync()).SecondFolder).IsEqualTo(folder);
 
-            section.FindAll("button").Single(button => button.TextContent == "Stop copying").Click();
+            section.FindAll("button").Single(button => button.TextContent.Trim() == "Stop copying").Click();
 
             await Assert.That((await context.Backups.GetSettingsAsync()).SecondFolder).IsNull();
-            await Assert.That(section.FindAll("button").Select(button => button.TextContent)).DoesNotContain("Stop copying");
+            await Assert.That(section.FindAll("button").Select(button => button.TextContent.Trim())).DoesNotContain("Stop copying");
         }
         finally
         {
@@ -148,7 +148,7 @@ public class BackupsSectionTests
         context.JSInterop.Setup<string?>("avysen.chooseFolder").SetResult(null);
         var section = context.Render<BackupsSection>();
 
-        section.FindAll("button").Single(button => button.TextContent == "Choose folder…").Click();
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Choose folder…").Click();
 
         await Assert.That(context.SettingsStore.Values).IsEmpty();
         await Assert.That(section.FindAll("[role=alert]")).IsEmpty();
@@ -161,9 +161,9 @@ public class BackupsSectionTests
         context.JSInterop.Setup<string?>("avysen.chooseFolder").SetException(new Microsoft.JSInterop.JSException("avysen is not defined"));
         var section = context.Render<BackupsSection>();
 
-        section.FindAll("button").Single(button => button.TextContent == "Choose folder…").Click();
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Choose folder…").Click();
 
-        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("Choosing a folder needs the Avysen desktop app.");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("Choosing a folder needs the Avysen desktop app.");
     }
 
     [Test]
@@ -182,6 +182,8 @@ public class BackupsSectionTests
         await Assert.That(confirm.TextContent).Contains("Daily, 1,234 records, made by Avysen 0.2.0.");
         await Assert.That(confirm.TextContent).Contains("the restore finishes when you restart Avysen.");
         await Assert.That(context.RestoreStore.Staged).IsEmpty();
+        // It's asked beside the backup.
+        await Assert.That(section.FindAll(".backup-list li [role=group]")).Count().IsEqualTo(1);
     }
 
     [Test]
@@ -199,7 +201,7 @@ public class BackupsSectionTests
         section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
         await Assert.That(section.Find("[role=group]").TextContent).Contains("Avysen restarts with the restored data.");
 
-        section.FindAll("[role=group] button").Single(button => button.TextContent == "Restore").Click();
+        section.FindAll("[role=group] button").Single(button => button.TextContent.Trim() == "Restore").Click();
 
         await Assert.That(context.RestoreStore.Staged).IsEquivalentTo([backup.Path]);
         await Assert.That(restarts).IsEqualTo(1);
@@ -217,7 +219,7 @@ public class BackupsSectionTests
         var section = context.Render<BackupsSection>();
         section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
 
-        section.FindAll("[role=group] button").Single(button => button.TextContent == "Restore").Click();
+        section.FindAll("[role=group] button").Single(button => button.TextContent.Trim() == "Restore").Click();
 
         await Assert.That(section.Find("[role=status]").TextContent).IsEqualTo("The backup is ready. Restart Avysen to finish restoring.");
     }
@@ -230,7 +232,7 @@ public class BackupsSectionTests
         var section = context.Render<BackupsSection>();
         section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
 
-        section.FindAll("[role=group] button").Single(button => button.TextContent == "Cancel").Click();
+        section.FindAll("[role=group] button").Single(button => button.TextContent.Trim() == "Cancel").Click();
 
         await Assert.That(section.FindAll("[role=group]")).IsEmpty();
         await Assert.That(context.RestoreStore.Staged).IsEmpty();
@@ -246,7 +248,7 @@ public class BackupsSectionTests
 
         section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
 
-        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("This backup can't be restored. It was made by a newer version of Avysen.");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("This backup can't be restored. It was made by a newer version of Avysen.");
         await Assert.That(section.FindAll("[role=group]")).IsEmpty();
     }
 
@@ -257,7 +259,7 @@ public class BackupsSectionTests
         context.JSInterop.Setup<string?>("avysen.chooseBackup").SetResult("/media/usb/avysen-backup-20260630T110000Z-daily.zip");
         var section = context.Render<BackupsSection>();
 
-        section.FindAll("button").Single(button => button.TextContent == "Restore from a file…").Click();
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Restore from a file…").Click();
 
         await Assert.That(context.RestoreStore.Checked).IsEquivalentTo(["/media/usb/avysen-backup-20260630T110000Z-daily.zip"]);
         await Assert.That(section.FindAll("[role=group]")).Count().IsEqualTo(1);
@@ -270,9 +272,9 @@ public class BackupsSectionTests
         context.JSInterop.Setup<string?>("avysen.chooseBackup").SetException(new Microsoft.JSInterop.JSException("avysen is not defined"));
         var section = context.Render<BackupsSection>();
 
-        section.FindAll("button").Single(button => button.TextContent == "Restore from a file…").Click();
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Restore from a file…").Click();
 
-        await Assert.That(section.Find("[role=alert]").TextContent).IsEqualTo("Choosing a file needs the Avysen desktop app.");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("Choosing a file needs the Avysen desktop app.");
     }
 
     private static Backup AddDaily(AppTestContext context)
