@@ -1,6 +1,6 @@
 namespace Avysen.Core.Areas;
 
-/// <summary>The colours an area can have, in the order DESIGN.md lists them. Never renumber them.</summary>
+/// <summary>The colours an area can have, in the order DESIGN.md lists them. The numbers are stored, so never renumber them.</summary>
 public enum AreaColour
 {
     Red = 0,

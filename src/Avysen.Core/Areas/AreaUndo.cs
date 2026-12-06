@@ -20,6 +20,7 @@ public sealed record AreaUndo(AreaUndo.Action Kind, IReadOnlyList<Area> Areas)
         Id = area.Id,
         Name = area.Name,
         ParentId = area.ParentId,
+        Colour = area.Colour,
         CreatedAt = area.CreatedAt,
         UpdatedAt = area.UpdatedAt,
         Revision = area.Revision,

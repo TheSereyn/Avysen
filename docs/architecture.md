@@ -111,7 +111,7 @@ Rules:
 | Record | Purpose | Key rules |
 | --- | --- | --- |
 | Capture | Raw input waiting to be processed | Text and optional link. States: new, processed, discarded. Records which records processing produced. |
-| Area | Ongoing responsibility | Optional parent Area, no cycles. Never completes; can be archived. |
+| Area | Ongoing responsibility | Optional parent Area, no cycles. A colour, one of the eight in [DESIGN.md](../DESIGN.md), stored as a fixed number: a new Area gets the one the fewest live Areas have, and it can be changed. Never completes; can be archived. |
 | Project | Finite outcome | Optional Area. Status: planned, active, on hold, completed, cancelled. Optional target date. |
 | Container | Optional level inside a project, typed Group or Objective | Belongs to one project, optional parent container. At most two container levels, in either order. Name, type, order, optional target date. Progress derived from the tasks beneath it. The type is a label only in the MVP. Stored in its own self-referencing table, separate from tasks. |
 | Task (`WorkTask` in code) | A single action | Optional project (directly or in any of its containers), or an Area, or neither. Status: to do, in progress, waiting, done, cancelled. Priority, due date, optional due time, repeat rule. |

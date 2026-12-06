@@ -61,6 +61,17 @@ public class AreaStoreTests
     }
 
     [Test]
+    public async Task Stores_the_colour()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var store = new AreaStore(database);
+        await store.AddAsync(new Area { Name = "Home", Colour = AreaColour.Teal });
+
+        await Assert.That((await store.ListAsync()).Single().Colour).IsEqualTo(AreaColour.Teal);
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT CAST(Colour AS TEXT) FROM Areas")).IsEquivalentTo(["3"]);
+    }
+
+    [Test]
     public async Task A_parent_must_exist()
     {
         using var database = await MigratedDatabaseAsync();

@@ -49,6 +49,25 @@ public class RestoreStoreTests
     }
 
     [Test]
+    public async Task Restores_a_backup_made_by_0_2_which_is_then_upgraded()
+    {
+        using var old = new TemporaryDatabase();
+        Directory.CreateDirectory(old.DataDirectory);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", "avysen-0.2.0.db"), old.Location.DatabasePath);
+        var backup = await old.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        using var current = await BackupStoreTests.MigratedAsync();
+
+        await RestoreStore(current).StageAsync(backup.Path);
+        await Assert.That(PendingRestore(current).Apply()).IsTrue();
+        await current.CreateMigrator().MigrateAsync();
+
+        // In 0.2 areas had no colour; those in use now have different ones.
+        var colours = (await new AreaStore(current).ListAsync()).Select(area => area.Colour).ToList();
+        await Assert.That(colours).IsNotEmpty();
+        await Assert.That(colours.Distinct().Count()).IsEqualTo(colours.Count);
+    }
+
+    [Test]
     public async Task Refuses_a_damaged_backup_before_changing_anything()
     {
         using var source = await BackupStoreTests.MigratedAsync();
