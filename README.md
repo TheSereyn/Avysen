@@ -118,7 +118,7 @@ The smoke test drives Electron under Xvfb, which the container image installs.
 
 ### Packages and releases
 
-- The Packages workflow builds the Flatpak and both Windows installers on `main`, and on pull requests that change packaging. Download them from the run's artifacts.
+- The Packages workflow builds the Flatpak and both Windows installers for each release, and when run by hand. Download them from the run's artifacts.
 - The Flatpak builds from sources pinned in `packaging/flatpak/generated/`. After changing a NuGet or npm dependency, the .NET SDK or Electron, regenerate them in the container with `node packaging/flatpak/generate-sources.mjs` and commit the result.
 - Releases follow [docs/releasing.md](docs/releasing.md).
 

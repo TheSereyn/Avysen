@@ -1,14 +1,8 @@
 name: Packages
 
+# For releases only, as it's slow: run by release-checks.yml on a release's pull request, by release.yml on its tag,
+# and by hand.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    paths:
-      - packaging/**
-      - shell/package.json
-      - shell/package-lock.json
-      - .github/workflows/packages.yml
   workflow_dispatch:
   workflow_call:
 

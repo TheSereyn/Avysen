@@ -1,0 +1,27 @@
+name: Release checks
+
+# What CI leaves out of an ordinary pull request, to keep it quick and cheap. A release's pull request, on a branch
+# named chore/release-X.Y.Z, is tested on Windows and its packages are built. The label test:all-platforms tests any
+# other pull request on Windows.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    # Adding some other label doesn't start it again.
+    if: >-
+      (github.event.action != 'labeled' && (startsWith(github.head_ref, 'chore/release-') || contains(github.event.pull_request.labels.*.name, 'test:all-platforms')))
+      || (github.event.action == 'labeled' && github.event.label.name == 'test:all-platforms')
+    uses: ./.github/workflows/ci.yml
+    with:
+      platforms: windows
+
+  packages:
+    name: Packages
+    if: github.event.action != 'labeled' && startsWith(github.head_ref, 'chore/release-')
+    uses: ./.github/workflows/packages.yml
