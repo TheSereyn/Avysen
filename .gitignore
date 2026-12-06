@@ -1,6 +1,14 @@
 # Claude Code personal settings
 .claude/settings.local.json
 
+# Secrets
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+
 # .NET build output
 bin/
 obj/

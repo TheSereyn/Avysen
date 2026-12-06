@@ -12,4 +12,15 @@
     <ProjectReference Include="..\Avysen.UI\Avysen.UI.csproj" />
   </ItemGroup>
 
+  <!-- A published host carries the licences of Avysen and of what ships with it, in licences/. The .NET
+       runtime's come from the runtime packs a self-contained publish copies. -->
+  <Target Name="AddLicencesToPublish" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(MSBuildThisFileDirectory)..\..\LICENSE" RelativePath="licences/LICENSE" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(MSBuildThisFileDirectory)..\..\THIRD-PARTY-NOTICES.md" RelativePath="licences/THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
+      <_RuntimePackLicence Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.*" Framework="%(ResolvedRuntimePack.FrameworkName)" />
+      <ResolvedFileToPublish Include="@(_RuntimePackLicence)" RelativePath="licences/%(_RuntimePackLicence.Framework)/%(Filename).txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>
