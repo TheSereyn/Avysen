@@ -12,7 +12,7 @@
             <CompletionRing Checked="Task.Status == WorkTaskStatus.Done" Label="@($"Done: {Task.Title}")"
                             disabled="@(Task.Status == WorkTaskStatus.Cancelled)" OnChange="ToggleDoneAsync" />
         }
-        <a href="@($"tasks/{Task.Id}")">@Task.Title</a>
+        <a href="@($"tasks/{Task.Id}")" title="@Task.Title">@Task.Title</a>
         <span class="task-meta">
             @if (Task.Status is not (WorkTaskStatus.ToDo or WorkTaskStatus.Done))
             {

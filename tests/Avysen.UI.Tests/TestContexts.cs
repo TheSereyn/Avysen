@@ -51,6 +51,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
+        JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
     }
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero));

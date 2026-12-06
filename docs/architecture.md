@@ -97,7 +97,7 @@ C# is the default for everything. JavaScript or TypeScript is allowed only in th
 
 1. **The Electron shell** (`shell/`).
 2. **The document editor island** (`editor/`): Tiptap and the Avysen extensions for it.
-3. **Small interop helpers** that the browser requires and Blazor cannot do, such as drag and drop for boards, calendars and dashboards, focus management or clipboard access. They live in `editor/` (or a sibling TypeScript folder), are written in TypeScript and are kept small.
+3. **Small interop helpers** that the browser requires and Blazor cannot do, such as drag and drop for boards, calendars and dashboards, focus management or clipboard access. They live in `editor/` (or a sibling TypeScript folder), are written in TypeScript and are kept small. One that a single component needs can be plain JavaScript beside it, as `<Component>.razor.js` ([0019](decisions/0019-scripts-beside-components.md)).
 
 Rules:
 
@@ -237,7 +237,7 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
   - **Overdue:** open tasks due before today.
   - **Waiting:** tasks with the Waiting status.
   - **All tasks:** top-level tasks, grouped by status.
-- Lists render through Blazor's `Virtualize`, so long lists draw only the rows in view.
+- Lists render through `VirtualList`, which wraps Blazor's `Virtualize`, so long lists draw only the rows in view. `Virtualize` sizes the gaps it leaves with style attributes, which the Content Security Policy blocks, so a small script sets those heights and keeps the rows in view still as the gaps change. Rows need to be much the same height.
 - `DayChanges` (per circuit) fires at the next local midnight from `UserClock.NextMidnight` and re-arms itself, so open views move to the new day without a reload.
 - Each row has quick actions: complete, reschedule (today, tomorrow, next Monday, no date or a picked date; a timed task keeps its time of day) and snooze (from the later of the due date and today). Each returns a `TaskUndo` holding the previous status and due values, which the toast's Undo button restores through `TaskService.UndoAsync`.
 
@@ -350,7 +350,7 @@ Use these before considering a library.
 | --- | --- |
 | Survive sleep and resume | Blazor circuit pause and resume, `[PersistentState]` |
 | Reconnection UI | The template's `ReconnectModal` (CSP-friendly) |
-| Long lists | `Virtualize` |
+| Long lists | `Virtualize`, through `VirtualList` |
 | Form validation | Blazor validation (`AddValidation`) |
 | Components inside the editor | Blazor JavaScript root components; `InvokeConstructorAsync`, `GetValueAsync`, `SetValueAsync` |
 | Soft delete and archive | EF Core named query filters |

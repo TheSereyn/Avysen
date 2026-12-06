@@ -6,11 +6,9 @@
 }
 else
 {
-    <ul class="task-list">
-        <Virtualize Items="_items" Context="task" SpacerElement="li" ItemSize="45" OverscanCount="10">
-            <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" Actions="Actions" />
-        </Virtualize>
-    </ul>
+    <VirtualList Items="_items" RowHeight="60" class="task-list" Context="task">
+        <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" Actions="Actions" />
+    </VirtualList>
 }
 
 @code {

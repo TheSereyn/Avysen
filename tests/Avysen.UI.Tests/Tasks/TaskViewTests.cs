@@ -213,6 +213,8 @@ public class TaskViewTests
         var page = context.Render<TodayPage>();
 
         await Assert.That(page.FindAll(".task-row").Count).IsLessThan(300);
+        // The spacers' heights go through a script, because the Content Security Policy blocks style attributes.
+        await Assert.That(context.JSInterop.Invocations["sizeSpacers"]).Count().IsEqualTo(1);
     }
 
     [Test]

@@ -1,0 +1,73 @@
+// Virtualize stands in for the rows it hasn't drawn with a spacer above and below, sized by a style attribute.
+// The Content Security Policy blocks style attributes but not styles set by script, so this sets the same height.
+//
+// Rows differ in height, so a spacer is rarely exactly as high as the rows it replaces. When one changes, this
+// scrolls by the difference, so that what the user is looking at stays where it is.
+
+const lists = new Set();
+
+// The first row in view, and how far it is down the page.
+let anchor = null;
+
+export function sizeSpacers(list) {
+  // The list can be gone by the time this runs, if the user has moved on.
+  if (!list) {
+    return;
+  }
+
+  if (lists.size === 0) {
+    document.addEventListener("scroll", findAnchor, { passive: true });
+  }
+
+  lists.add(list);
+  spacers(list).forEach(size);
+  findAnchor();
+
+  new MutationObserver((changes) => {
+    changes.forEach((change) => size(change.target));
+    holdAnchor();
+  }).observe(list, { attributeFilter: ["style"], subtree: true });
+}
+
+function spacers(list) {
+  return list.querySelectorAll(":scope > [style]");
+}
+
+function size(spacer) {
+  const height = /height:\s*([\d.]+px)/.exec(spacer.getAttribute("style") ?? "")?.[1];
+  // Setting it changes the attribute, which comes back here: do nothing when it's already right.
+  if (height && spacer.style.height !== height) {
+    spacer.style.height = height;
+  }
+}
+
+function findAnchor() {
+  anchor = null;
+  for (const list of lists) {
+    if (!list.isConnected) {
+      lists.delete(list);
+      continue;
+    }
+
+    const row = [...list.children].find((child) => !child.hasAttribute("style") && child.getBoundingClientRect().top >= 0);
+    const top = row?.getBoundingClientRect().top;
+    if (row && top < innerHeight && (!anchor || top + scrollY < anchor.top)) {
+      anchor = { row, top: top + scrollY };
+    }
+  }
+
+  if (lists.size === 0) {
+    document.removeEventListener("scroll", findAnchor);
+  }
+}
+
+function holdAnchor() {
+  if (scrollY > 0 && anchor?.row.isConnected) {
+    const moved = anchor.row.getBoundingClientRect().top + scrollY - anchor.top;
+    if (Math.abs(moved) >= 1) {
+      scrollBy({ top: moved, behavior: "instant" });
+    }
+  }
+
+  findAnchor();
+}
