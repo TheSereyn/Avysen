@@ -13,6 +13,9 @@ internal sealed class MemoryAreaStore : IAreaStore
     public Task<IReadOnlyList<Area>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Area>>(_areas.Values.Where(area => !area.IsArchived && area.DeletedAt is null).Select(Copy).ToList());
 
+    public Task<Area?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_areas.TryGetValue(id, out var area) ? Copy(area) : null);
+
     public Task AddAsync(Area area, CancellationToken cancellationToken = default)
     {
         area.Id = Guid.CreateVersion7();

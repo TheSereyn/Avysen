@@ -18,6 +18,13 @@ internal static class TaskFilterQuery
             tasks = tasks.Where(task => task.IsArchived);
         }
 
+        // A task in an archived or deleted area is hidden with its area, without changing the
+        // task, so restoring the area brings it back as it was. Archiving and deleting an area do
+        // the same to its sub-areas, so checking the task's own area covers them too. The
+        // subquery shares the outer query's filters, so the area's state is checked explicitly.
+        tasks = tasks.Where(task => task.AreaId == null
+            || context.Areas.Any(area => area.Id == task.AreaId && !area.IsArchived && area.DeletedAt == null));
+
         if (filter.TopLevelOnly)
         {
             tasks = tasks.Where(task => task.ParentId == null);

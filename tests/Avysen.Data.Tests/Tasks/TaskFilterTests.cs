@@ -129,6 +129,48 @@ public class TaskFilterTests
     }
 
     [Test]
+    public async Task Tasks_in_an_archived_area_or_its_sub_areas_are_hidden_and_come_back_unchanged()
+    {
+        await using var data = await Dataset.CreateAsync();
+        var every = new TaskFilter { Archived = ArchivedTasks.Include, Sort = new TaskSort(TaskSortField.Created) };
+        var before = await data.Store.QueryAsync(new TaskQuery(every, _today, []));
+
+        // Archives Garden, under Home, too.
+        await data.AreaService.ArchiveAsync(data.Home);
+
+        await Assert.That(await data.QueryAsync(every)).IsEquivalentTo(
+            ["Overdue done", "Today date-only", "In a week", "Later", "No date", "Cancelled", "Parent closed subtasks", "Closed subtask", "Archived"],
+            CollectionOrdering.Matching);
+        await Assert.That(await data.QueryAsync(new TaskFilter { AreaIds = [data.Garden.Id] })).IsEmpty();
+        await Assert.That(await data.QueryAsync(new TaskFilter { Archived = ArchivedTasks.Only })).IsEquivalentTo(["Archived"]);
+
+        await data.UnarchiveAsync(data.Home, data.Garden);
+
+        var after = await data.Store.QueryAsync(new TaskQuery(every, _today, []));
+        await Assert.That(after.Select(Fields)).IsEquivalentTo(before.Select(Fields), CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Tasks_in_a_deleted_area_or_its_sub_areas_are_hidden_and_come_back_unchanged()
+    {
+        await using var data = await Dataset.CreateAsync();
+        var every = new TaskFilter { Sort = new TaskSort(TaskSortField.Created) };
+        var before = await data.Store.QueryAsync(new TaskQuery(every, _today, []));
+
+        await data.AreaService.DeleteAsync(data.Home);
+
+        await Assert.That(await data.QueryAsync(every)).IsEquivalentTo(
+            ["Overdue done", "Today date-only", "In a week", "Later", "No date", "Cancelled", "Parent closed subtasks", "Closed subtask"],
+            CollectionOrdering.Matching);
+        await Assert.That(await data.QueryAsync(new TaskFilter { HasOpenSubtasks = true })).IsEmpty();
+
+        await data.RestoreAsync(data.Home, data.Garden);
+
+        var after = await data.Store.QueryAsync(new TaskQuery(every, _today, []));
+        await Assert.That(after.Select(Fields)).IsEquivalentTo(before.Select(Fields), CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Sorts_by_manual_position()
     {
         await using var data = await Dataset.CreateAsync();
@@ -171,6 +213,10 @@ public class TaskFilterTests
         ], CollectionOrdering.Matching);
     }
 
+    /// <summary>Everything about a task that hiding its area must leave alone.</summary>
+    private static string Fields(WorkTask task) =>
+        $"{task.Id} {task.Title} {task.Status} {task.Priority} {task.DueDate} {task.DueAt} {task.AreaId} {task.ParentId} {task.IsArchived} {task.Revision} {task.UpdatedAt:O}";
+
     /// <summary>The fixed dataset: three areas and sixteen tasks, created a minute apart.</summary>
     private sealed class Dataset : IAsyncDisposable
     {
@@ -185,6 +231,38 @@ public class TaskFilterTests
         }
 
         public TaskStore Store { get; }
+
+        public AreaStore Areas => new(_database);
+
+        public AreaService AreaService => new(Areas, _database.Time);
+
+        /// <summary>Brings archived areas back; there is no command for it until the Archive view.</summary>
+        public async Task UnarchiveAsync(params Area[] areas)
+        {
+            var stored = new List<Area>();
+            foreach (var area in areas)
+            {
+                var found = (await Areas.FindAsync(area.Id))!;
+                found.IsArchived = false;
+                stored.Add(found);
+            }
+
+            await Areas.UpdateAsync(stored);
+        }
+
+        /// <summary>Takes areas out of the trash; there is no command for it until the Trash view.</summary>
+        public async Task RestoreAsync(params Area[] areas)
+        {
+            var stored = new List<Area>();
+            foreach (var area in areas)
+            {
+                var found = (await Areas.FindAsync(area.Id))!;
+                found.DeletedAt = null;
+                stored.Add(found);
+            }
+
+            await Areas.UpdateAsync(stored);
+        }
 
         public Area Home { get; } = new() { Name = "Home" };
 

@@ -3,6 +3,7 @@
 @inject CaptureService Captures
 @inject TaskChanges Changes
 @inject AreaTreeState AreaTree
+@inject AreaService Areas
 @inject UserClock Clock
 @inject ToastService Toasts
 @inject NavigationManager Navigation
@@ -61,8 +62,12 @@ else if (_task is not null)
         <span id="task-due-time-hint" class="hint">Optional. Needs a due date.</span>
 
         <label for="task-area">Area</label>
-        <select id="task-area" @bind="_areaId" disabled="@_task.IsSubtask" aria-describedby="@(_task.IsSubtask ? "task-area-hint" : null)">
+        <select id="task-area" @bind="_areaId" disabled="@_task.IsSubtask" aria-describedby="@AreaHints">
             <option value="">No area</option>
+            @if (_hiddenArea is not null)
+            {
+                <option value="@_hiddenArea.Id">@_hiddenArea.Name (@HiddenAreaState)</option>
+            }
             @foreach (var node in AreaService.Flatten(AreaTree.Tree))
             {
                 <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
@@ -71,6 +76,10 @@ else if (_task is not null)
         @if (_task.IsSubtask)
         {
             <span id="task-area-hint" class="hint">A subtask is in its parent's area.</span>
+        }
+        @if (_hiddenArea is not null)
+        {
+            <span id="task-hidden-area-hint" class="hint">This task's area is @HiddenAreaState, so the task doesn't show in task lists.</span>
         }
 
         <label for="task-notes">Notes</label>
@@ -169,6 +178,7 @@ else if (_task is not null)
     private DateOnly? _dueDate;
     private TimeOnly? _dueTime;
     private string _areaId = "";
+    private Area? _hiddenArea;
     private string? _error;
     private string? _saved;
     private bool _conflict;
@@ -197,8 +207,18 @@ else if (_task is not null)
         }
     }
 
+    /// <summary>Archived or deleted, for an area the task is in that the area tree doesn't show.</summary>
+    private string HiddenAreaState => _hiddenArea?.DeletedAt is null ? "archived" : "deleted";
+
+    private string? AreaHints =>
+        string.Join(" ", new[] { _task?.IsSubtask == true ? "task-area-hint" : null, _hiddenArea is null ? null : "task-hidden-area-hint" }.OfType<string>()) is { Length: > 0 } hints
+            ? hints
+            : null;
+
     private async Task ReloadRelatedAsync(WorkTask task)
     {
+        // An archived or deleted area isn't in the tree, so it is named here rather than shown as "No area".
+        _hiddenArea = task.AreaId is { } areaId && AreaTree.Find(areaId) is null ? await Areas.FindAsync(areaId) : null;
         _activity = await Tasks.GetActivityAsync(task);
         _origin = await Captures.FindOriginAsync(task);
         _parent = task.ParentId is { } parentId ? await Tasks.FindAsync(parentId) : null;

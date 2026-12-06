@@ -1,5 +1,6 @@
 using Avysen.Core.Areas;
 using Avysen.Data.Database;
+using Avysen.Data.Records;
 using Microsoft.EntityFrameworkCore;
 
 namespace Avysen.Data.Areas;
@@ -10,6 +11,12 @@ public sealed class AreaStore(IDbContextFactory<AvysenDbContext> contextFactory)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await context.Areas.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<Area?> FindAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Areas.IncludingArchived().IncludingDeleted().AsNoTracking().SingleOrDefaultAsync(area => area.Id == id, cancellationToken);
     }
 
     public async Task AddAsync(Area area, CancellationToken cancellationToken = default)

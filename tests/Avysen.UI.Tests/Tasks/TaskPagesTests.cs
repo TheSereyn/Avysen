@@ -267,4 +267,31 @@ public class TaskPagesTests
         await Assert.That(page.Find("#task-area").HasAttribute("disabled")).IsTrue();
         await Assert.That(page.FindAll("#subtasks-heading")).IsEmpty();
     }
+
+    [Test]
+    [Arguments(false, "Home (archived)", "This task's area is archived, so the task doesn't show in task lists.")]
+    [Arguments(true, "Home (deleted)", "This task's area is deleted, so the task doesn't show in task lists.")]
+    public async Task A_task_in_a_hidden_area_names_the_area_and_says_why(bool delete, string option, string hint)
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var task = await context.Tasks.CreateAsync("Mow the lawn", home.Id);
+        await (delete ? context.Areas.DeleteAsync(home) : context.Areas.ArchiveAsync(home));
+
+        var page = context.Render<TaskPage>(parameters => parameters.Add(p => p.Id, task.Id));
+
+        var selected = page.Find("#task-area").GetAttribute("value");
+        await Assert.That(selected).IsEqualTo(home.Id.ToString());
+        await Assert.That(page.Find($"#task-area option[value='{home.Id}']").TextContent).IsEqualTo(option);
+        await Assert.That(page.Find("#task-hidden-area-hint").TextContent).IsEqualTo(hint);
+        await Assert.That(page.Find("#task-area").GetAttribute("aria-describedby")).IsEqualTo("task-hidden-area-hint");
+
+        // Other changes still save, leaving the task in its area.
+        page.Find("#task-title").Change("Mow the back lawn");
+        page.Find("form.task-form").Submit();
+
+        var saved = (await context.Tasks.FindAsync(task.Id))!;
+        await Assert.That(saved.Title).IsEqualTo("Mow the back lawn");
+        await Assert.That(saved.AreaId).IsEqualTo(home.Id);
+    }
 }

@@ -29,6 +29,24 @@ public class AreaStoreTests
     }
 
     [Test]
+    public async Task Finds_an_area_whether_or_not_it_is_archived_or_deleted()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var store = new AreaStore(database);
+        var archived = new Area { Name = "Old job" };
+        var deleted = new Area { Name = "Mistake" };
+        await store.AddAsync(archived);
+        await store.AddAsync(deleted);
+        archived.IsArchived = true;
+        deleted.DeletedAt = database.Time.GetUtcNow();
+        await store.UpdateAsync([archived, deleted]);
+
+        await Assert.That((await store.FindAsync(archived.Id))!.IsArchived).IsTrue();
+        await Assert.That((await store.FindAsync(deleted.Id))!.DeletedAt).IsNotNull();
+        await Assert.That(await store.FindAsync(Guid.CreateVersion7())).IsNull();
+    }
+
+    [Test]
     public async Task Stores_the_parent()
     {
         using var database = await MigratedDatabaseAsync();
