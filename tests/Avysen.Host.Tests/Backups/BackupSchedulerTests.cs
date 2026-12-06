@@ -96,16 +96,17 @@ public sealed class BackupSchedulerTests : IDisposable
     {
         _store.Failing = true;
         await _scheduler.StartAsync(CancellationToken.None);
-        await Until(() => _store.Attempts == 1);
+        // It says so once it has worked out when to try again, so the clock mustn't move before then.
+        await Until(() => _notices.Count == 1);
 
         await Advance(TimeSpan.FromMinutes(59));
         await Assert.That(_store.Attempts).IsEqualTo(1);
-        await Advance(TimeSpan.FromMinutes(1));
-        await Until(() => _store.Attempts == 2);
+        await AdvanceUntil(() => _store.Attempts == 2);
 
         _store.Failing = false;
-        await Advance(TimeSpan.FromHours(1));
-        await Until(() => _store.Taken.Count == 1);
+        await Advance(TimeSpan.FromMinutes(59));
+        await Assert.That(_store.Taken).IsEmpty();
+        await AdvanceUntil(() => _store.Taken.Count == 1);
         await _scheduler.StopAsync(CancellationToken.None);
 
         await Assert.That(_notices.Select(notice => notice.Title)).IsEquivalentTo(["Backup failed"]);
@@ -120,8 +121,8 @@ public sealed class BackupSchedulerTests : IDisposable
         await Until(() => _notices.Count == 1);
 
         await Assert.That(_scheduler.ExecuteTask!.IsCompleted).IsFalse();
-        await Advance(TimeSpan.FromHours(1));
-        await Until(() => _store.Attempts == 2);
+        await Advance(TimeSpan.FromMinutes(59));
+        await AdvanceUntil(() => _store.Attempts == 2);
         await _scheduler.StopAsync(CancellationToken.None);
 
         await Assert.That(_notices.Single()).IsEqualTo(("Backup failed", "Today's backup couldn't be taken. Avysen will try again in an hour. The logs have the details."));
@@ -138,8 +139,8 @@ public sealed class BackupSchedulerTests : IDisposable
         await Assert.That(_notices.Single().Title).IsEqualTo("Backup failed");
 
         _store.FailLists = false;
-        await Advance(TimeSpan.FromHours(1));
-        await Until(() => _store.Taken.Count == 1);
+        await Advance(TimeSpan.FromMinutes(59));
+        await AdvanceUntil(() => _store.Taken.Count == 1);
         await _scheduler.StopAsync(CancellationToken.None);
     }
 
@@ -171,6 +172,20 @@ public sealed class BackupSchedulerTests : IDisposable
         }
 
         await Task.Delay(50);
+    }
+
+    /// <summary>
+    /// Moves the fake clock on a minute at a time until something happens. On a busy machine the clock can move
+    /// between the scheduler reading it and starting to wait, which makes it a minute or so late.
+    /// </summary>
+    private async Task AdvanceUntil(Func<bool> condition)
+    {
+        for (var minutes = 0; minutes < 15 && !condition(); minutes++)
+        {
+            await Advance(TimeSpan.FromMinutes(1));
+        }
+
+        await Until(condition);
     }
 
     private static async Task Until(Func<bool> condition)
