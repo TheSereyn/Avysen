@@ -92,7 +92,7 @@ Sentence case everywhere; no all-capitals labels. Figures that line up, such as 
 ```
 
 - The sidebar is 232 px wide; below 900 px it becomes a 58 px rail of icons.
-- The margin is 148 px wide, its text aligned right, ending 24 px from the line; below 1000 px it is 100 px.
+- The margin is 148 px wide, its text aligned right, ending 24 px from the line; below 1000 px it is 100 px. With text so large that even that doesn't fit, what's in the margin moves above the content it belongs to. These widths are in ems in code, so larger text counts as a narrower window.
 - The line is 2 px wide in `--line`, and runs the full height of the page, including beyond the window when it scrolls. Rings are 22 px with a 2.5 px border, centred on the line, filled with `--ground` so the line doesn't show through.
 - Content starts 36 px after the line and is at most 760 px wide. Views that need width, such as a board or a calendar, can use all of it with a 72 px margin.
 
@@ -123,7 +123,7 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | Page | Every page | Draws the margin and the line. Wide, for a board or a calendar |
 | PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content |
 | Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |
-| MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch |
+| MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch |
 | AreaMarker | Naming an area | A 9 px square with 3 px corners, always with the area's name |
 
 ### Messages
@@ -132,7 +132,7 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | --- | --- | --- |
 | Message | Something the user must know or decide, in place | Warning or error. An error is announced at once |
 | EmptyState | A list with nothing in it | Says what will appear there |
-| Dialog | A short task that must be finished or dismissed first | Escape closes it. Not for confirmations: use Message where the question arises |
+| Dialog | A short task that must be finished or dismissed first | Escape closes it, and the rest of the app can't be reached until then. Not for confirmations: use Message where the question arises |
 | Toast | What just happened, with Undo | One at a time, for 8 seconds |
 
 ## Motion

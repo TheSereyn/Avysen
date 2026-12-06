@@ -1,0 +1,26 @@
+@* Something the user must know or decide, where it matters. *@
+<div role="@(Kind == MessageKind.Error ? "alert" : null)" @attributes="Passed" class="@Attributes.Classes(Passed, "message", Kind.ToString().ToLowerInvariant())">
+    <Icon Name="IconName.TriangleAlert" />
+    <div class="content">
+        @ChildContent
+        @if (Actions is not null)
+        {
+            <div class="message-actions">@Actions</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public MessageKind Kind { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Buttons for deciding what to do.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+}

@@ -1,0 +1,45 @@
+@* An item in a list, with when it happens in the margin and, for something to do, its ring on the line.
+   It goes in a MarginList. *@
+<li @attributes="Passed" class="@Attributes.Classes(Passed, "margin-row")">
+    @if (Ring is not null)
+    {
+        <div class="ring-place">@Ring</div>
+    }
+    <div class="content">@ChildContent</div>
+    @if (Margin is not null)
+    {
+        <div class="margin">@Margin</div>
+    }
+    @if (Actions is not null)
+    {
+        <div class="actions-place">@Actions</div>
+    }
+    @if (Below is not null)
+    {
+        <div class="below">@Below</div>
+    }
+</li>
+
+@code {
+    /// <summary>When: a date or a time.</summary>
+    [Parameter]
+    public RenderFragment? Margin { get; set; }
+
+    /// <summary>A completion ring.</summary>
+    [Parameter]
+    public RenderFragment? Ring { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Buttons that show while the row is pointed at or focused.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>Something opened beneath the row, such as a choice of dates.</summary>
+    [Parameter]
+    public RenderFragment? Below { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+}

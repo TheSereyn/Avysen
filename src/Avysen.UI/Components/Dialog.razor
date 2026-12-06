@@ -1,0 +1,36 @@
+@* A dialog over the app. Escape closes it. The layout makes the rest of the app inert while one is open, which
+   keeps focus inside, and puts focus back afterwards. *@
+<div class="backdrop" tabindex="-1" @onkeydown="OnKeyDown">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="@_titleId" tabindex="-1" @ref="_dialog">
+        <h2 id="@_titleId">@Title</h2>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    private readonly string _titleId = $"dialog-{Guid.NewGuid():N}";
+    private ElementReference _dialog;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Whether the dialog takes focus when it opens. Turn it off to focus a field inside instead.</summary>
+    [Parameter]
+    public bool TakeFocus { get; set; } = true;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && TakeFocus)
+        {
+            await _dialog.FocusAsync();
+        }
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

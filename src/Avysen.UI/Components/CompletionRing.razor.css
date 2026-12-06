@@ -46,8 +46,9 @@
   transform: translateY(-12%) rotate(45deg);
 }
 
+/* Not see-through, so the margin's line doesn't show inside it. */
 .ring:disabled {
-  opacity: 0.5;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--ground));
   cursor: default;
 }
 
@@ -67,6 +68,5 @@
 
   .ring:disabled {
     border-color: GrayText;
-    opacity: 1;
   }
 }

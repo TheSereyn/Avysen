@@ -1,0 +1,14 @@
+@* A page: a margin for when things happen, a line down its edge, and the content beyond the line. The header,
+   sections and rows inside reach back into the margin by themselves. *@
+<div class="page @(Wide ? "wide" : null)">
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>For views that need the width, such as a board or a calendar.</summary>
+    [Parameter]
+    public bool Wide { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

@@ -9,9 +9,9 @@
             <span>@toast.Message</span>
             @if (toast.ActionLabel is not null)
             {
-                <button type="button" class="toast-action" @onclick="Toasts.RunActionAsync">@toast.ActionLabel</button>
+                <Button Small Variant="ButtonVariant.Quiet" class="toast-action" @onclick="Toasts.RunActionAsync">@toast.ActionLabel</Button>
             }
-            <button type="button" class="toast-dismiss" aria-label="Dismiss" @onclick="Toasts.Dismiss">×</button>
+            <IconButton Icon="IconName.Close" Label="Dismiss" class="toast-dismiss" @onclick="Toasts.Dismiss" />
         </div>
     }
 </div>

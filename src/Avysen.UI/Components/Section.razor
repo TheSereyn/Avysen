@@ -1,0 +1,39 @@
+@* Part of a page, under a heading. *@
+<section @attributes="Passed" class="@Attributes.Classes(Passed, "section", HeadingInMargin ? "heading-in-margin" : null)" aria-labelledby="@HeadingId">
+    <h2 id="@HeadingId">
+        @Heading
+        @if (Count is not null)
+        {
+            @(" ")
+            <span class="count">@Count</span>
+        }
+    </h2>
+    <div class="content">@ChildContent</div>
+</section>
+
+@code {
+    private readonly string _generatedId = $"section-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = "";
+
+    /// <summary>How many things are in the section, beside its heading.</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    /// <summary>Puts the heading in the margin, on pages where nothing else needs it.</summary>
+    [Parameter]
+    public bool HeadingInMargin { get; set; }
+
+    /// <summary>The heading's id. One is made up if it isn't given.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    private string HeadingId => Id ?? _generatedId;
+}

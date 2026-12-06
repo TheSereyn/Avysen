@@ -1,0 +1,14 @@
+@* For a list with nothing in it: what will appear there, and optionally how to add it. *@
+<div class="empty-state">
+    <p>@ChildContent</p>
+    @Action
+</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>A button or link that adds the first one.</summary>
+    [Parameter]
+    public RenderFragment? Action { get; set; }
+}

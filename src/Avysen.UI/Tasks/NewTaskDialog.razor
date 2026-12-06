@@ -3,26 +3,20 @@
 @inject NavigationManager Navigation
 
 @* Opened with Ctrl+N from anywhere. Enter creates the task and opens it; Escape or Cancel closes. *@
-<div class="dialog-backdrop">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="new-task-title">
-        <h2 id="new-task-title">New task</h2>
-        <form @onsubmit="CreateAsync">
-            <label for="new-task-name">Title</label>
-            <input id="new-task-name" @ref="_input" @bind="_title" maxlength="@WorkTask.TitleMaxLength" autocomplete="off" />
-            @if (_error is not null)
-            {
-                <p class="form-error" role="alert">@_error</p>
-            }
-            <div class="actions">
-                <button type="submit" class="primary">Create</button>
-                <button type="button" @onclick="OnClose">Cancel</button>
-            </div>
-        </form>
-    </div>
-</div>
+<Dialog Title="New task" OnClose="OnClose" TakeFocus="false">
+    <form @onsubmit="CreateAsync">
+        <Field Label="Title" For="new-task-name" Error="@_error">
+            <TextInput @bind-Value="_title" maxlength="@WorkTask.TitleMaxLength" @ref="_input" />
+        </Field>
+        <div class="buttons">
+            <Button Type="submit" Variant="ButtonVariant.Primary">Create</Button>
+            <Button @onclick="OnClose">Cancel</Button>
+        </div>
+    </form>
+</Dialog>
 
 @code {
-    private ElementReference _input;
+    private TextInput? _input;
     private string _title = "";
     private string? _error;
 
@@ -31,7 +25,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (firstRender && _input is not null)
         {
             await _input.FocusAsync();
         }

@@ -1,0 +1,11 @@
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-12);
+  padding-block: var(--space-16);
+  color: var(--muted);
+}
+
+p {
+  margin: 0;
+}

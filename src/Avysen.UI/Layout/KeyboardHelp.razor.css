@@ -1,44 +1,17 @@
-.keyboard-help-backdrop {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: var(--scrim);
-    z-index: 100;
+table {
+  width: 100%;
+  margin-bottom: var(--space-16);
+  border-collapse: collapse;
 }
 
-.keyboard-help {
-    min-width: 20rem;
-    max-width: calc(100vw - 2rem);
-    padding: 1.5rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--raised);
-    color: var(--text);
+th {
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-weight: var(--weight-body);
+  text-align: left;
 }
 
-.keyboard-help h2 {
-    margin: 0 0 1rem;
-    font-size: 1.25rem;
-}
-
-.keyboard-help table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 1rem;
-}
-
-.keyboard-help th {
-    text-align: left;
-    color: var(--muted);
-    font-weight: 500;
-}
-
-.keyboard-help th,
-.keyboard-help td {
-    padding: 0.375rem 1rem 0.375rem 0;
-}
-
-.keyboard-help:focus {
-    outline: none;
+th,
+td {
+  padding: var(--space-4) var(--space-16) var(--space-4) 0;
 }
