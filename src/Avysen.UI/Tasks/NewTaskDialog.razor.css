@@ -1,0 +1,9 @@
+form {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-8);
+}

@@ -2,14 +2,15 @@
 
 @* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. *@
 <div class="app" tabindex="-1" @ref="_frame" @onkeydown="OnKeyDown">
-    <header class="app-header">
+    @* An open dialog makes everything behind it inert, so focus stays in the dialog. *@
+    <header class="app-header" inert="@DialogOpen">
         <span class="app-name">Avysen</span>
         <button type="button" class="shortcuts-button" aria-keyshortcuts="@KeyboardShortcuts.ShowShortcuts.AriaKeys" @ref="_shortcutsButton" @onclick="ShowHelpFromButton">
             Keyboard shortcuts
         </button>
     </header>
 
-    <div class="app-body">
+    <div class="app-body" inert="@DialogOpen">
         <nav class="sidebar" aria-label="Main">
             <ul>
                 <li><NavLink href="" Match="NavLinkMatch.All">Home</NavLink></li>
@@ -54,6 +55,8 @@
     private bool _helpOpen;
     private bool _helpOpenedFromButton;
     private bool _newTaskOpen;
+
+    private bool DialogOpen => _helpOpen || _newTaskOpen;
 
     private async Task OnKeyDown(KeyboardEventArgs e)
     {

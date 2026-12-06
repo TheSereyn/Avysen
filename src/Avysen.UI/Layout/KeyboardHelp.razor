@@ -1,51 +1,39 @@
 @* The list of keyboard shortcuts, opened with Ctrl+/. Escape, Ctrl+/ or Close shuts it. *@
 @inject CaptureShortcutService CaptureShortcut
 
-<div class="keyboard-help-backdrop">
-    <div class="keyboard-help" role="dialog" aria-modal="true" aria-labelledby="keyboard-help-title" tabindex="-1" @ref="_dialog">
-        <h2 id="keyboard-help-title">Keyboard shortcuts</h2>
-        <table>
-            <thead>
+<Dialog Title="Keyboard shortcuts" OnClose="OnClose">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Keys</th>
+                <th scope="col">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var shortcut in KeyboardShortcuts.All)
+            {
                 <tr>
-                    <th scope="col">Keys</th>
-                    <th scope="col">Action</th>
+                    <td><ShortcutKeys Keys="shortcut.Keys" /></td>
+                    <td>@shortcut.Action</td>
                 </tr>
-            </thead>
-            <tbody>
-                @foreach (var shortcut in KeyboardShortcuts.All)
-                {
-                    <tr>
-                        <td><ShortcutKeys Keys="shortcut.Keys" /></td>
-                        <td>@shortcut.Action</td>
-                    </tr>
-                }
-                @if (_captureShortcut is not null)
-                {
-                    <tr>
-                        <td><ShortcutKeys Keys="_captureShortcut.DisplayKeys" /></td>
-                        <td>Quick capture, from anywhere</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        <button type="button" class="keyboard-help-close" @onclick="OnClose">Close</button>
-    </div>
-</div>
+            }
+            @if (_captureShortcut is not null)
+            {
+                <tr>
+                    <td><ShortcutKeys Keys="_captureShortcut.DisplayKeys" /></td>
+                    <td>Quick capture, from anywhere</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <Button @onclick="OnClose">Close</Button>
+</Dialog>
 
 @code {
-    private ElementReference _dialog;
     private Shortcut? _captureShortcut;
 
     protected override async Task OnInitializedAsync() => _captureShortcut = await CaptureShortcut.GetAsync();
 
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await _dialog.FocusAsync();
-        }
-    }
 }

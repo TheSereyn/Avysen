@@ -1,0 +1,36 @@
+.message {
+  display: flex;
+  gap: var(--space-12);
+  margin-block: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  /* Seen only in forced colours, where there's no background. */
+  border: 1px solid transparent;
+  border-radius: var(--radius-large);
+  background: var(--warn-soft);
+}
+
+.message > ::deep .icon {
+  margin-top: 0.2em;
+  color: var(--warn);
+}
+
+.error > ::deep .icon {
+  color: var(--danger);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.content ::deep p {
+  margin: 0;
+}
+
+.message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}

@@ -88,17 +88,34 @@ public class MainLayoutTests
         switch (how)
         {
             case "Escape":
-                layout.Find(".keyboard-help").KeyDown(new KeyboardEventArgs { Key = "Escape", Code = "Escape" });
+                layout.Find("[role=dialog]").KeyDown(new KeyboardEventArgs { Key = "Escape", Code = "Escape" });
                 break;
             case "Ctrl+/":
-                layout.Find(".keyboard-help").KeyDown(_ctrlSlash);
+                layout.Find("[role=dialog]").KeyDown(_ctrlSlash);
                 break;
             default:
-                layout.Find(".keyboard-help-close").Click();
+                layout.FindAll("[role=dialog] button").Single(button => button.TextContent.Trim() == "Close").Click();
                 break;
         }
 
         await Assert.That(layout.FindAll("[role=dialog]")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Nothing_behind_an_open_dialog_can_be_reached()
+    {
+        using var context = new AppTestContext();
+        var layout = context.Render<MainLayout>();
+        await Assert.That(layout.FindAll("[inert]")).IsEmpty();
+
+        layout.Find(".app").KeyDown(_ctrlSlash);
+
+        await Assert.That(layout.FindAll("[inert] nav, [inert] main, [inert] .shortcuts-button")).Count().IsEqualTo(3);
+        await Assert.That(layout.FindAll("[inert] [role=dialog]")).IsEmpty();
+
+        layout.Find(".app").KeyDown(new KeyboardEventArgs { Key = "Escape", Code = "Escape" });
+
+        await Assert.That(layout.FindAll("[inert]")).IsEmpty();
     }
 
     [Test]

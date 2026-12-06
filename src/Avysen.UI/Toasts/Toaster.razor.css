@@ -1,34 +1,42 @@
 .toaster {
-    position: fixed;
-    bottom: 1.5rem;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 200;
+  position: fixed;
+  z-index: 200;
+  bottom: var(--space-24);
+  left: 50%;
+  max-width: calc(100% - 2 * var(--space-16));
+  transform: translateX(-50%);
 }
 
 .toast {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0.5rem 0.5rem 1rem;
-    border-radius: 0.5rem;
-    background: var(--toast);
-    color: var(--on-toast);
-    box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
+  /* Seen only in forced colours, where there's no background. */
+  border: 1px solid transparent;
+  border-radius: var(--radius-large);
+  background: var(--toast);
+  color: var(--on-toast);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
 }
 
-.toast button {
-    padding: 0.25rem 0.625rem;
-    border: 0;
-    background: none;
-    color: inherit;
+.toast ::deep button {
+  border-color: transparent;
+  background: none;
+  color: inherit;
 }
 
-.toast-action {
-    font-weight: 600;
-    text-decoration: underline;
+.toast ::deep button:hover {
+  border-color: currentColor;
 }
 
-.toast-dismiss {
-    font-size: 1.125rem;
+.toast ::deep button:focus-visible {
+  outline-color: currentColor;
+  outline-offset: 0;
+}
+
+.toast ::deep .toast-action {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

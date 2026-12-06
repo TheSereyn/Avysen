@@ -1,0 +1,34 @@
+.backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  padding: 12vh var(--space-16) var(--space-16);
+  overflow: auto;
+  background: var(--scrim);
+}
+
+.dialog {
+  width: min(33rem, 100%);
+  padding: var(--space-24);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.backdrop:focus,
+.dialog:focus {
+  outline: none;
+}
+
+h2 {
+  margin: 0 0 var(--space-16);
+}
+
+@media (max-height: 30em) {
+  .backdrop {
+    padding-top: var(--space-16);
+  }
+}

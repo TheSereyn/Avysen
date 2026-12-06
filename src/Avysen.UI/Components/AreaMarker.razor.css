@@ -1,0 +1,16 @@
+.area {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.marker {
+  flex: none;
+  width: var(--marker);
+  height: var(--marker);
+  border-radius: var(--radius-marker);
+  background: var(--area-colour);
+  forced-color-adjust: none;
+}

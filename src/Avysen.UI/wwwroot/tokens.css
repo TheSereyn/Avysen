@@ -84,9 +84,17 @@
   --quick: 150ms;
 }
 
-@media (max-width: 999px) {
+/* In ems, so that larger text counts as a narrower window. This is below 1000 px at the default text size. */
+@media (max-width: 62.4375em) {
   :root {
     --margin-width: 6.25rem;
+  }
+}
+
+/* Below 640 px, the smallest window: only with larger text. What's in the margin moves above the content. */
+@media (max-width: 39.9375em) {
+  :root {
+    --margin-width: 0.75rem;
   }
 }
 

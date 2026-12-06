@@ -1,0 +1,79 @@
+.margin-row {
+  /* The ring's middle is the line's middle. */
+  --ring-start: calc(var(--page-margin) + var(--margin-line) / 2 - var(--ring) / 2);
+  --after-ring: calc(var(--page-start) - var(--ring-start) - var(--ring));
+
+  display: grid;
+  grid-template-columns: var(--ring-start) var(--ring) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "margin ring content actions"
+    ".      .    below   below";
+  align-items: center;
+  min-height: var(--row-height);
+  margin-left: calc(-1 * var(--page-start));
+}
+
+.margin {
+  grid-area: margin;
+  padding-right: calc(var(--space-24) - (var(--page-margin) - var(--ring-start)));
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ring-place {
+  display: grid;
+  grid-area: ring;
+  place-items: center;
+}
+
+.content {
+  grid-area: content;
+  min-width: 0;
+  padding: var(--space-8) var(--space-12) var(--space-8) var(--after-ring);
+  overflow-wrap: anywhere;
+}
+
+.actions-place {
+  display: flex;
+  grid-area: actions;
+  gap: var(--space-4);
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.margin-row:hover .actions-place,
+.margin-row:focus-within .actions-place,
+.margin-row:has(> .below) .actions-place {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .actions-place {
+    opacity: 1;
+  }
+}
+
+.below {
+  grid-area: below;
+  padding: 0 0 var(--space-12) var(--after-ring);
+}
+
+@media (max-width: 39.9375em) {
+  .margin-row {
+    grid-template-areas:
+      ". .    margin  margin"
+      ". ring content actions"
+      ". .    below   below";
+  }
+
+  .margin {
+    padding: var(--space-8) 0 0 var(--after-ring);
+    text-align: left;
+  }
+
+  .margin-row:has(> .margin) .content {
+    padding-top: 0;
+  }
+}

@@ -1,0 +1,33 @@
+@* The top of a page: its title, the page's only h1, with what's around it. *@
+<header class="page-header">
+    @if (Margin is not null)
+    {
+        <div class="margin">@Margin</div>
+    }
+    @if (Breadcrumbs is not null)
+    {
+        <nav class="breadcrumbs" aria-label="Breadcrumbs">@Breadcrumbs</nav>
+    }
+    <h1 tabindex="-1">@Title</h1>
+    @if (Summary is not null)
+    {
+        <div class="summary">@Summary</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>A line about the page's content, such as "5 due, 2 overdue".</summary>
+    [Parameter]
+    public RenderFragment? Summary { get; set; }
+
+    /// <summary>Links to the pages this one is in, from the top down.</summary>
+    [Parameter]
+    public RenderFragment? Breadcrumbs { get; set; }
+
+    /// <summary>What goes in the margin, such as the date.</summary>
+    [Parameter]
+    public RenderFragment? Margin { get; set; }
+}
