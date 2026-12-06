@@ -3,27 +3,8 @@
 @* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. *@
 <div class="app" tabindex="-1" @ref="_frame" @onkeydown="OnKeyDown">
     @* An open dialog makes everything behind it inert, so focus stays in the dialog. *@
-    <header class="app-header" inert="@DialogOpen">
-        <span class="app-name">Avysen</span>
-        <button type="button" class="shortcuts-button" aria-keyshortcuts="@KeyboardShortcuts.ShowShortcuts.AriaKeys" @ref="_shortcutsButton" @onclick="ShowHelpFromButton">
-            Keyboard shortcuts
-        </button>
-    </header>
-
     <div class="app-body" inert="@DialogOpen">
-        <nav class="sidebar" aria-label="Main">
-            <ul>
-                <li><NavLink href="" Match="NavLinkMatch.All">Home</NavLink></li>
-                <li><NavLink href="inbox" Match="NavLinkMatch.All">Inbox</NavLink></li>
-                <li><NavLink href="today" Match="NavLinkMatch.All">Today</NavLink></li>
-                <li><NavLink href="upcoming" Match="NavLinkMatch.All">Upcoming</NavLink></li>
-                <li><NavLink href="overdue" Match="NavLinkMatch.All">Overdue</NavLink></li>
-                <li><NavLink href="waiting" Match="NavLinkMatch.All">Waiting</NavLink></li>
-                <li><NavLink href="tasks" Match="NavLinkMatch.All">All tasks</NavLink></li>
-                <SidebarAreas />
-                <li class="app-settings-link"><NavLink href="settings" Match="NavLinkMatch.All">Settings</NavLink></li>
-            </ul>
-        </nav>
+        <Sidebar OnNewTask="NewTaskFromButton" OnShowShortcuts="ShowHelpFromButton" @ref="_sidebar" />
 
         <main class="app-content">
             @Body
@@ -32,12 +13,12 @@
 
     @if (_helpOpen)
     {
-        <KeyboardHelp OnClose="CloseHelpAsync" />
+        <KeyboardHelp OnClose="CloseHelp" />
     }
 
     @if (_newTaskOpen)
     {
-        <NewTaskDialog OnClose="CloseNewTaskAsync" />
+        <NewTaskDialog OnClose="CloseNewTask" />
     }
 
     <Toaster />
@@ -51,20 +32,25 @@
 
 @code {
     private ElementReference _frame;
-    private ElementReference _shortcutsButton;
+    private Sidebar _sidebar = default!;
     private bool _helpOpen;
     private bool _helpOpenedFromButton;
     private bool _newTaskOpen;
+    private bool _newTaskOpenedFromButton;
+
+    // Where focus goes when a dialog has closed: the button that opened it, or the frame so shortcuts keep working.
+    // It waits for the render, because until then the rest of the app is inert and can't take it.
+    private Func<ValueTask>? _focusNext;
 
     private bool DialogOpen => _helpOpen || _newTaskOpen;
 
-    private async Task OnKeyDown(KeyboardEventArgs e)
+    private void OnKeyDown(KeyboardEventArgs e)
     {
         if (KeyboardShortcuts.IsShowShortcuts(e))
         {
             if (_helpOpen)
             {
-                await CloseHelpAsync();
+                CloseHelp();
             }
             else
             {
@@ -75,22 +61,28 @@
         else if (KeyboardShortcuts.IsNewTask(e) && !_helpOpen)
         {
             _newTaskOpen = true;
+            _newTaskOpenedFromButton = false;
         }
         else if (e.Key == "Escape" && _helpOpen)
         {
-            await CloseHelpAsync();
+            CloseHelp();
         }
         else if (e.Key == "Escape" && _newTaskOpen)
         {
-            await CloseNewTaskAsync();
+            CloseNewTask();
         }
     }
 
-    private async Task CloseNewTaskAsync()
+    private void NewTaskFromButton()
+    {
+        _newTaskOpen = true;
+        _newTaskOpenedFromButton = true;
+    }
+
+    private void CloseNewTask()
     {
         _newTaskOpen = false;
-        StateHasChanged();
-        await _frame.FocusAsync();
+        _focusNext = _newTaskOpenedFromButton ? _sidebar.FocusNewTaskAsync : FocusFrameAsync;
     }
 
     private void ShowHelpFromButton()
@@ -99,11 +91,20 @@
         _helpOpenedFromButton = true;
     }
 
-    private async Task CloseHelpAsync()
+    private void CloseHelp()
     {
         _helpOpen = false;
-        StateHasChanged();
-        // Focus goes back where it came from: the button, or the frame so shortcuts keep working.
-        await (_helpOpenedFromButton ? _shortcutsButton : _frame).FocusAsync();
+        _focusNext = _helpOpenedFromButton ? _sidebar.FocusShortcutsAsync : FocusFrameAsync;
+    }
+
+    private ValueTask FocusFrameAsync() => _frame.FocusAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusNext is { } focus)
+        {
+            _focusNext = null;
+            await focus();
+        }
     }
 }

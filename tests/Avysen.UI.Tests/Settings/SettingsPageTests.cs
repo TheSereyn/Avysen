@@ -22,6 +22,17 @@ public class SettingsPageTests
     }
 
     [Test]
+    public async Task Says_which_version_is_running()
+    {
+        using var context = new AppTestContext();
+
+        var page = context.Render<SettingsPage>();
+
+        var about = page.FindAll("section[aria-labelledby=about-heading] dd").Select(value => value.TextContent);
+        await Assert.That(about).IsEquivalentTo(["1.2.3", ".NET 10.0.0"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Records_a_new_shortcut_from_the_keys_pressed_and_announces_it()
     {
         using var context = new AppTestContext();

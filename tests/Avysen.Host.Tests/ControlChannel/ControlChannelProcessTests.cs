@@ -16,7 +16,7 @@ public class ControlChannelProcessTests
         var port = ReadyPort(await host.ReadLineAsync());
 
         using var client = await host.SignInAsync(port);
-        using var response = await client.GetAsync("/");
+        using var response = await client.GetAsync("/today");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
@@ -71,7 +71,7 @@ public class ControlChannelProcessTests
         await host.WaitForStandardErrorAsync("Ignored an invalid control message");
 
         using var client = await host.SignInAsync(port);
-        using var response = await client.GetAsync("/");
+        using var response = await client.GetAsync("/today");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(host.StandardError).Contains("Ignored a control message of unknown type show-window");
         await Assert.That(host.StandardError).DoesNotContain("not json");

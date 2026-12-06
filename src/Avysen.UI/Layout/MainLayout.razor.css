@@ -1,66 +1,12 @@
-.app {
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-}
-
 .app:focus {
-    outline: none;
-}
-
-.app-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 3rem;
-    padding: 0 1.5rem;
-    border-bottom: 1px solid var(--line);
-    background: var(--sidebar);
-}
-
-.app-name {
-    font-weight: 600;
+  outline: none;
 }
 
 .app-body {
-    display: flex;
-    flex: 1;
-}
-
-.sidebar {
-    width: 14rem;
-    flex-shrink: 0;
-    padding: 1rem 0.75rem;
-    border-right: 1px solid var(--line);
-    background: var(--sidebar);
-}
-
-.sidebar ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.sidebar ::deep a {
-    display: block;
-    padding: 0.375rem 0.75rem;
-    border-radius: 0.375rem;
-    color: var(--text);
-    text-decoration: none;
-}
-
-.sidebar ::deep a:hover {
-    background: var(--accent-soft);
-}
-
-.sidebar ::deep a.active {
-    background: var(--ground);
-    color: var(--accent-strong);
-    font-weight: 600;
+  display: flex;
 }
 
 .app-content {
-    flex: 1;
-    padding: 2rem 1.5rem;
-    max-width: 48rem;
+  flex: 1;
+  min-width: 0;
 }

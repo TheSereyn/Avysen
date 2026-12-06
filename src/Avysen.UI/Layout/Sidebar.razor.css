@@ -1,0 +1,170 @@
+.sidebar {
+  /* Above the page, for the rail's tooltips. Dialogs and toasts are higher. */
+  z-index: 10;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--sidebar-width);
+  height: 100vh;
+  padding: var(--space-16) var(--space-12);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--sidebar);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 0 var(--space-12) var(--space-16);
+  color: var(--accent);
+  font-size: var(--size-section);
+  font-weight: var(--weight-title);
+}
+
+/* The app icon's ring. */
+.brand-ring {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 0.2em solid currentColor;
+  border-radius: 50%;
+}
+
+.sidebar ::deep .new-task {
+  flex: none;
+  margin-bottom: var(--space-16);
+}
+
+nav {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-24);
+}
+
+nav ::deep ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Stays in view while the areas scroll beneath it. */
+nav .foot {
+  position: sticky;
+  bottom: calc(-1 * var(--space-16));
+  margin-bottom: calc(-1 * var(--space-16));
+  padding-block: var(--space-8) var(--space-16);
+  background: var(--sidebar);
+}
+
+/* Items: links, and the Keyboard shortcuts button. */
+.sidebar ::deep .sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: 2.125rem;
+  padding: var(--space-4) var(--space-12);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sidebar ::deep .sidebar-item:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.sidebar ::deep .sidebar-item[aria-current="page"] {
+  background: light-dark(var(--ground), var(--accent-soft));
+  font-weight: var(--weight-section);
+}
+
+/* Inside the item, where the sidebar's edge can't cut it off. */
+.sidebar ::deep .sidebar-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Forced colours remove the background that marks the current page. */
+@media (forced-colors: active) {
+  .sidebar ::deep .sidebar-item[aria-current="page"] {
+    border: 1px solid Highlight;
+  }
+}
+
+/* Below 900 px: a rail of icons. */
+@media (max-width: 56.1875em) {
+  .sidebar {
+    align-items: center;
+    width: var(--rail-width);
+    padding-inline: var(--space-8);
+    padding-top: var(--space-12);
+    scrollbar-width: none;
+  }
+
+  .brand {
+    padding: 0 0 var(--space-12);
+  }
+
+  nav {
+    gap: var(--space-8);
+  }
+
+  .app-name {
+    display: none;
+  }
+
+  .sidebar ::deep .new-task {
+    margin-bottom: var(--space-8);
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  .sidebar ::deep .sidebar-item {
+    justify-content: center;
+    width: var(--control-height);
+    min-height: var(--control-height);
+    padding: 0;
+  }
+
+  .sidebar ::deep .area-tree {
+    display: none;
+  }
+
+  /* The label is still the accessible name. It shows beside the icon, on hover and focus. */
+  .sidebar ::deep .sidebar-label {
+    position: fixed;
+    width: max-content;
+    margin-left: var(--space-8);
+    padding: var(--space-4) var(--space-12);
+    /* Seen only in forced colours, where there's no background. */
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--toast);
+    color: var(--on-toast);
+    font-size: var(--size-small);
+    font-weight: var(--weight-body);
+    position-anchor: --rail-item;
+    position-area: right center;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sidebar ::deep :is(.sidebar-item, .new-task) {
+    anchor-name: --rail-item;
+    anchor-scope: --rail-item;
+  }
+
+  .sidebar ::deep :is(.sidebar-item, .new-task):is(:hover, :focus-visible) .sidebar-label {
+    opacity: 1;
+  }
+}

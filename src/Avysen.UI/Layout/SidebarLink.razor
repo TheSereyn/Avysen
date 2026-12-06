@@ -1,0 +1,13 @@
+@* A link in the sidebar. On the rail only its icon shows, and its label becomes a tooltip. *@
+<NavLink class="sidebar-item" href="@Href" Match="NavLinkMatch.All"><Icon Name="Icon" /><span class="sidebar-label">@Label</span></NavLink>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public IconName Icon { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+}

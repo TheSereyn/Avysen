@@ -1,7 +1,9 @@
 using Avysen.UI.Layout;
+using Avysen.UI.Tasks.Views;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Avysen.UI.Tests.Layout;
 
@@ -30,7 +32,7 @@ public class MainLayoutTests
 
         var nav = layout.Find("nav");
         await Assert.That(nav.GetAttribute("aria-label")).IsEqualTo("Main");
-        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Home", "Inbox", "Today", "Upcoming", "Overdue", "Waiting", "All tasks", "Areas", "Settings"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Inbox", "Today", "Upcoming", "Overdue", "Waiting", "All tasks", "Areas", "Settings"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]
@@ -119,7 +121,7 @@ public class MainLayoutTests
     }
 
     [Test]
-    public async Task The_header_button_opens_the_keyboard_shortcuts_and_names_its_shortcut()
+    public async Task The_sidebar_button_opens_the_keyboard_shortcuts_and_names_its_shortcut()
     {
         using var context = new AppTestContext();
         var layout = context.Render<MainLayout>();
@@ -129,6 +131,46 @@ public class MainLayoutTests
         button.Click();
 
         await Assert.That(layout.FindAll("[role=dialog]")).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task New_task_opens_the_dialog_and_takes_focus_back_when_it_closes()
+    {
+        using var context = new AppTestContext();
+        var layout = context.Render<MainLayout>();
+        var button = layout.Find(".new-task");
+        await Assert.That(button.TextContent.Trim()).IsEqualTo("New task");
+        await Assert.That(button.GetAttribute("aria-keyshortcuts")).IsEqualTo("Control+N");
+
+        button.Click();
+
+        var dialog = layout.Find("[role=dialog]");
+        await Assert.That(layout.Find("#" + dialog.GetAttribute("aria-labelledby")).TextContent).IsEqualTo("New task");
+        dialog.KeyDown(new KeyboardEventArgs { Key = "Escape", Code = "Escape" });
+        await Assert.That(layout.FindAll("[role=dialog]")).IsEmpty();
+        // Once for the dialog's field, once for the button.
+        context.JSInterop.VerifyFocusAsyncInvoke(calledTimes: 2);
+    }
+
+    [Test]
+    public async Task The_current_page_is_marked()
+    {
+        using var context = new AppTestContext();
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo("today");
+
+        var layout = context.Render<MainLayout>();
+
+        await Assert.That(layout.FindAll("[aria-current=page]").Select(link => link.TextContent)).IsEquivalentTo(["Today"]);
+    }
+
+    [Test]
+    public async Task The_app_opens_on_Today()
+    {
+        using var context = new AppTestContext();
+
+        context.Render<StartPage>();
+
+        await Assert.That(new Uri(context.CurrentUri).AbsolutePath).IsEqualTo("/today");
     }
 
     [Test]

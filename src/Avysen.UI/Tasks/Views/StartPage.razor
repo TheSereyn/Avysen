@@ -1,0 +1,7 @@
+@page "/"
+@inject NavigationManager Navigation
+
+@* The app opens on Today. *@
+@code {
+    protected override void OnInitialized() => Navigation.NavigateTo("today", replace: true);
+}
