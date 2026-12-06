@@ -124,6 +124,7 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, and margin content |
 | Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |
 | MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch |
+| VirtualList | A list that can be long | Draws only the rows in view. Rows must be much the same height, or the list can lose its place |
 | AreaMarker | Naming an area | A 9 px square with 3 px corners, always with the area's name |
 
 ### Messages

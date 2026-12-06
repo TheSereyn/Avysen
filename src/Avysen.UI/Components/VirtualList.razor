@@ -1,0 +1,41 @@
+@typeparam TItem
+@inject IJSRuntime JS
+
+@* A list that draws only the rows in view. Each row is an <li>, and the class goes on the list. *@
+<ul @attributes="Passed" @ref="_list">
+    @* Passed on whole: wrapping each row would hide its key, and rows would be drawn anew as the list scrolls. *@
+    <Virtualize Items="Items" ChildContent="ChildContent" SpacerElement="li" ItemSize="RowHeight" OverscanCount="20" />
+</ul>
+
+@code {
+    private ElementReference _list;
+
+    [Parameter, EditorRequired]
+    public List<TItem> Items { get; set; } = [];
+
+    /// <summary>About how high a row is, in pixels. Rows are measured once drawn, and should be much the same height.</summary>
+    [Parameter, EditorRequired]
+    public float RowHeight { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ChildContent { get; set; } = default!;
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/VirtualList.razor.js"]}");
+                await module.InvokeVoidAsync("sizeSpacers", _list);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The window has gone.
+            }
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -331,6 +331,72 @@ test('restores a backup: the host restarts with the data as it was', { timeout: 
     }
   }
 });
+
+// The sample data comes from a .NET tool, which the machines that check installed apps don't build.
+test('reaches every task in a long list, without it jumping', { timeout: 300_000, skip: installedApp !== undefined }, async () => {
+  const longData = mkdtempSync(path.join(os.tmpdir(), 'avysen-long-'));
+  const tool = path.join(shellFolder, '..', 'tools', 'Avysen.SampleData');
+  execFileSync('dotnet', ['run', '--project', tool, '--', '--data', longData, '--tasks', '2000'], { stdio: 'inherit' });
+
+  const app = await _electron.launch({ executablePath: appExecutable, args: appArgs, cwd: shellFolder, env: { ...env, Avysen__DataDirectory: longData }, timeout: 60_000 });
+  const electronProcess = app.process();
+  try {
+    const page = await appPage(app);
+    await page.locator('h1', { hasText: 'Avysen' }).waitFor({ timeout: 60_000 });
+    await untilInteractive(page);
+    const window = await app.browserWindow(page);
+    // The smallest window, where rows are most likely to differ.
+    await window.evaluate((w) => w.setContentSize(640, 480));
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'All tasks' }).click();
+    await page.locator('.task-row').first().waitFor();
+    await page.waitForTimeout(1_000);
+
+    const counts = await page.locator('.task-group .count').allInnerTexts();
+    const total = counts.reduce((sum, count) => sum + Number(count), 0);
+    assert.ok(total > 1_000, `only ${total} tasks to scroll through`);
+
+    const step = 280;
+    const seen = new Set<string>();
+    let previous = await rowsInView(page);
+    for (;;) {
+      previous.rows.forEach((row) => seen.add(row.task));
+      if (previous.atEnd) {
+        break;
+      }
+
+      await page.evaluate((by) => scrollBy(0, by), step);
+      await page.waitForTimeout(100);
+      const current = await rowsInView(page);
+
+      // What was in the lower half of the window has moved up by one step, and no further.
+      const kept = previous.rows.filter((row) => row.top > step && row.bottom < 480);
+      for (const row of current.atEnd ? [] : kept) {
+        const now = current.rows.find((other) => other.task === row.task);
+        assert.ok(now && Math.abs(row.top - step - now.top) <= 2, `the list jumped after ${seen.size} tasks`);
+      }
+
+      previous = current;
+    }
+
+    assert.equal(seen.size, total);
+  } finally {
+    if (electronProcess.exitCode === null) {
+      await app.evaluate(({ app: electronApp }) => electronApp.quit());
+      await new Promise((resolve) => electronProcess.once('exit', resolve));
+    }
+    rmSync(longData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  }
+});
+
+/** The tasks in view and where they are, and whether the page is scrolled to its end. */
+async function rowsInView(page: Page) {
+  return page.evaluate(() => ({
+    atEnd: innerHeight + scrollY >= document.documentElement.scrollHeight - 1,
+    rows: [...document.querySelectorAll('.task-row')]
+      .map((row) => ({ task: row.querySelector('a')!.getAttribute('href')!, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom }))
+      .filter((row) => row.bottom > 0 && row.top < innerHeight),
+  }));
+}
 
 /**
  * Waits until the page is interactive, using Ctrl+/, which lists the keyboard shortcuts, and Escape,
