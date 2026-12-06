@@ -517,6 +517,8 @@ async function untilInteractive(page: Page): Promise<void> {
   await until(() => shortcuts.evaluate((dialog) => dialog === document.activeElement), 'the keyboard shortcuts to have focus');
   await page.keyboard.press('Escape');
   await shortcuts.waitFor({ state: 'detached' });
+  // Focus goes back to the app a moment later, and keys pressed before then are lost.
+  await until(() => page.evaluate(() => document.activeElement?.classList.contains('app') === true), 'the app to have focus again');
 }
 
 /** The window showing the host's page, once the launch redirect has landed on it. */
