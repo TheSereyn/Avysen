@@ -436,7 +436,7 @@
       "avysen.ui": {
         "type": "Project",
         "dependencies": {
-          "Avysen.Core": "[1.0.0, )"
+          "Avysen.Core": "[0.2.5, )"
         }
       }
     },

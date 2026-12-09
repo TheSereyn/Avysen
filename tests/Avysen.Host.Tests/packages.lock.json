@@ -272,22 +272,22 @@
       "avysen.data": {
         "type": "Project",
         "dependencies": {
-          "Avysen.Core": "[1.0.0, )",
+          "Avysen.Core": "[0.2.5, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.15, )"
         }
       },
       "avysen.host": {
         "type": "Project",
         "dependencies": {
-          "Avysen.Core": "[1.0.0, )",
-          "Avysen.Data": "[1.0.0, )",
-          "Avysen.UI": "[1.0.0, )"
+          "Avysen.Core": "[0.2.5, )",
+          "Avysen.Data": "[0.2.5, )",
+          "Avysen.UI": "[0.2.5, )"
         }
       },
       "avysen.ui": {
         "type": "Project",
         "dependencies": {
-          "Avysen.Core": "[1.0.0, )"
+          "Avysen.Core": "[0.2.5, )"
         }
       },
       "Microsoft.EntityFrameworkCore.Sqlite": {
