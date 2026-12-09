@@ -167,7 +167,7 @@
       "avysen.data": {
         "type": "Project",
         "dependencies": {
-          "Avysen.Core": "[0.1.0, )",
+          "Avysen.Core": "[0.2.5, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.15, )"
         }
       },

@@ -11,40 +11,40 @@
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.internal.assets/10.0.15/microsoft.aspnetcore.app.internal.assets.10.0.15.nupkg",
-    "sha512": "5fb2370bd4807ebbe25b898d599d7324c5e9c98199e5ee124b99abf09764b19aa0c4eda7b3ba43368528017150abe841608230fd20772c9b89ba75073e5dff2b",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.internal.assets/10.0.16/microsoft.aspnetcore.app.internal.assets.10.0.16.nupkg",
+    "sha512": "658bdf2c29e30fca356cf9d060c90387b5a3663c1530650e232d7def8d0e3f77debff7c4e450b21e6d19595a6f214f18bcd75c4ed46f5fe295269c4ebd1af2d1",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.aspnetcore.app.internal.assets.10.0.15.nupkg",
+    "dest-filename": "microsoft.aspnetcore.app.internal.assets.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.linux-x64/10.0.15/microsoft.aspnetcore.app.runtime.linux-x64.10.0.15.nupkg",
-    "sha512": "398f616b0ac01449e1d45d256ca3007174404cc4cf3a83035b06b64b6dc4d0c3e9b722e019c05541e1448775dad81dd23079410d8a6328901ba24ac95da99fa3",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.linux-x64/10.0.16/microsoft.aspnetcore.app.runtime.linux-x64.10.0.16.nupkg",
+    "sha512": "69842046694fb565f8bb2633844a95acf1d8020eea4c032985e7eb46d7c1f3b702d927a4ca44a1e0b63f82a8971e2ff2512933162294c5b83371347a9bc3945c",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.aspnetcore.app.runtime.linux-x64.10.0.15.nupkg",
+    "dest-filename": "microsoft.aspnetcore.app.runtime.linux-x64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.win-arm64/10.0.15/microsoft.aspnetcore.app.runtime.win-arm64.10.0.15.nupkg",
-    "sha512": "c6b1c06c3db87598c0b760568e55ca88fe0219ab5be95c3bd33f245acdf419da505869f533c9cf6543dfc809e9a602dabc77ab230f078b90f71b8a3380c31970",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.win-arm64/10.0.16/microsoft.aspnetcore.app.runtime.win-arm64.10.0.16.nupkg",
+    "sha512": "bcf739afec68d5b62c088d1c7dbc4d74a46405ad725c363dd3b3ade9cc66a5b42ec43b313b35f18a75fab9ba6c022ebadb595b9ffc8175e29a686dd30649130c",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.aspnetcore.app.runtime.win-arm64.10.0.15.nupkg",
+    "dest-filename": "microsoft.aspnetcore.app.runtime.win-arm64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.win-x64/10.0.15/microsoft.aspnetcore.app.runtime.win-x64.10.0.15.nupkg",
-    "sha512": "19b0b506c3ba8ea54e8fb2eb01a806ef1e108bdac5b7bca53841ea5e6670fa4f7378a30096df00e10047b740ba5c383f70df772c1b0bfd65933c46409c4589ee",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.win-x64/10.0.16/microsoft.aspnetcore.app.runtime.win-x64.10.0.16.nupkg",
+    "sha512": "08c7076496a032763811b821b16dc65e81a3e4d55bc6a12928045258f5e7168c99028806ac7b136f474947a8b0244524874d82e43aa1a8dbb5adbd68679eb99f",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.aspnetcore.app.runtime.win-x64.10.0.15.nupkg",
+    "dest-filename": "microsoft.aspnetcore.app.runtime.win-x64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
@@ -301,50 +301,50 @@
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.host.win-arm64/10.0.15/microsoft.netcore.app.host.win-arm64.10.0.15.nupkg",
-    "sha512": "e572e6038545f778fc1afb6787c3ff43d136e2a017efeae1e24dadaec7a36c7b96e8f92fc44ce39e865ec3796fe3ebd1337e39924a04bd359b80c48cf7e471ed",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.host.win-arm64/10.0.16/microsoft.netcore.app.host.win-arm64.10.0.16.nupkg",
+    "sha512": "7a0439071695590dd9e9d97b08b9d32fffa57b0340dd8987a69765353fc1f6589b323825601d1d8538a5c18f0c09a0413c4dfee7130f0a437207d0dd8a0a8bb6",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.netcore.app.host.win-arm64.10.0.15.nupkg",
+    "dest-filename": "microsoft.netcore.app.host.win-arm64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.host.win-x64/10.0.15/microsoft.netcore.app.host.win-x64.10.0.15.nupkg",
-    "sha512": "57c812c49749de9d7aec1e0f6cd349c9372413cf62bfbe13e1a749997d55dddf8aa3c1e65d52d9c42a1825e3633b998447dc261bcdce5681732861b03deefbd8",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.host.win-x64/10.0.16/microsoft.netcore.app.host.win-x64.10.0.16.nupkg",
+    "sha512": "140f0349654427d4a4abcfda1ef26375d7fcff278eb6180d2b410ef36bccabecbdbebee194b003f19037370e88414d24c9617668b7e8db2b7d7992ff53722f64",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.netcore.app.host.win-x64.10.0.15.nupkg",
+    "dest-filename": "microsoft.netcore.app.host.win-x64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.linux-x64/10.0.15/microsoft.netcore.app.runtime.linux-x64.10.0.15.nupkg",
-    "sha512": "024eb2dc412ac0d4ff64be56100a066e3c63bbc322b17a67471611ca74627e8b5a28469d8615a4e7fcf6293bcd6e747202f32aadb376d534a7258e0dc594a1c5",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.linux-x64/10.0.16/microsoft.netcore.app.runtime.linux-x64.10.0.16.nupkg",
+    "sha512": "b4581ec53b743884f3505b4fd80cb8b3a00cc50e41536e4ce29ee23f965577778fa3ba91c7921b3824857962a1dfb890696b259950401bffb160ea7d7aa7d130",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.netcore.app.runtime.linux-x64.10.0.15.nupkg",
+    "dest-filename": "microsoft.netcore.app.runtime.linux-x64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-arm64/10.0.15/microsoft.netcore.app.runtime.win-arm64.10.0.15.nupkg",
-    "sha512": "109d50bf78b21833269c700e547891c035d80864cb3b526ad3e127367a8b87a7d6ba74f95f3d4c640e6fd013d60e3a8652e13d67f574c66dc4f16bc4cc0b5898",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-arm64/10.0.16/microsoft.netcore.app.runtime.win-arm64.10.0.16.nupkg",
+    "sha512": "0513df0402dfec2d3f6eed0a7d57fd6c30b94d251cc7ea0bcb7b81ad220a3d0eede84ef3032520100cac348e8ce716ae4dda8faad4d14731df0ebd48c50b06c6",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.netcore.app.runtime.win-arm64.10.0.15.nupkg",
+    "dest-filename": "microsoft.netcore.app.runtime.win-arm64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.15/microsoft.netcore.app.runtime.win-x64.10.0.15.nupkg",
-    "sha512": "304180911187ac05d8036b7f2e8d260f11fefcee4d2ea8164dc561ef488e6494e9a0e08bfe329f3a00ea6280e2dd6f56727be22f80e1325fb99560bc731b6d4b",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.16/microsoft.netcore.app.runtime.win-x64.10.0.16.nupkg",
+    "sha512": "827548a84efcc434130d8be0b4f997783df862f3133ac344df53059a76130370be5ad7d6f3d64e75a35a4ac038e2ae5d289c3112dc72d562a0561250985c56f4",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.netcore.app.runtime.win-x64.10.0.15.nupkg",
+    "dest-filename": "microsoft.netcore.app.runtime.win-x64.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]

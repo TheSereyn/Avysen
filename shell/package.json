@@ -1,6 +1,6 @@
 {
   "name": "avysen",
-  "version": "0.2.0",
+  "version": "0.2.5",
   "productName": "Avysen",
   "private": true,
   "description": "Avysen's Electron shell: windows and native integration around the .NET host.",

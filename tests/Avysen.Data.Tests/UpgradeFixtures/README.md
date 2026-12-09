@@ -20,3 +20,4 @@ In the release's preparation pull request (see [docs/releasing.md](../../../docs
 | --- | --- |
 | `avysen-0.1.0.db` | The 0.1.0 schema, made with the `v0.1.0` tag's migrations, and four synthetic settings: one plain, one changed, one archived and one deleted. 0.1.0 itself stored no rows. |
 | `avysen-0.2.0.db` | The 0.2.0 schema, made with the `v0.2.0` tag's migrations, and synthetic rows in every table: settings; areas with a sub-area; tasks with a subtask, a timed due date, done, waiting, cancelled and archived ones; task activity of every kind; captures that are new with a link, processed into a task, discarded with spaces and two lines kept as typed; and the capture output linking one to its task. Each table has an archived or deleted row where it can. |
+| `avysen-0.2.5.db` | The 0.2.5 schema, made with the migrations of 0.2.5, and the same rows as `avysen-0.2.0.db`. Each area has a colour, none of them the one that upgrading from 0.2.0 would give it. |
