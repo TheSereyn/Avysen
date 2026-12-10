@@ -62,12 +62,21 @@ export async function addFiles(editor: Editor, files: File[], position?: number)
   return nodes.length;
 }
 
-/** Opens the system's file chooser and adds what is chosen where the selection is. */
+/**
+ * Opens the system's file chooser and adds what is chosen where the selection is. The input is in the page, hidden,
+ * until the chooser closes, so nothing collects it while the chooser is open.
+ */
 export function chooseFiles(editor: Editor) {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.addEventListener('change', () => void addFiles(editor, listOf(input.files)));
+  input.hidden = true;
+  input.addEventListener('change', () => {
+    input.remove();
+    void addFiles(editor, listOf(input.files));
+  });
+  input.addEventListener('cancel', () => input.remove());
+  editor.view.dom.parentElement?.append(input);
   input.click();
 }
 

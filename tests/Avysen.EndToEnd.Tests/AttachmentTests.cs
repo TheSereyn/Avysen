@@ -75,12 +75,16 @@ public class AttachmentTests
         await using var host = await BrowserHost.StartAsync();
         var page = await host.Services.GetRequiredService<PageService>().CreateAsync("Garden");
         await OpenAsync(host, page);
+        // Listening before anything is typed turns on Playwright's interception of the chooser in good time.
+        var chosen = new TaskCompletionSource<IFileChooser>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Page.FileChooser += (_, opened) => chosen.TrySetResult(opened);
         await Editor(host).ClickAsync();
         await host.Page.Keyboard.TypeAsync("/image");
         // The whole list shows the item too, so wait until it is filtered down to it.
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Listbox, new() { Name = "Insert a block" }).GetByRole(AriaRole.Option)).ToHaveTextAsync(["Image or file"]);
 
-        var chooser = await host.Page.RunAndWaitForFileChooserAsync(() => host.Page.Keyboard.PressAsync("Enter"));
+        await host.Page.Keyboard.PressAsync("Enter");
+        var chooser = await chosen.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await chooser.SetFilesAsync([
             new FilePayload { Name = "garden.png", MimeType = "image/png", Buffer = Convert.FromBase64String(Png) },
             new FilePayload { Name = "notes.txt", MimeType = "text/plain", Buffer = "Synthetic notes"u8.ToArray() },
