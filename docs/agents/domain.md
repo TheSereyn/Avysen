@@ -8,7 +8,7 @@ How the engineering skills should use this repository's domain documentation whe
 - **`docs/product.md`** for scope and **`docs/architecture.md`** for the technical design. Until `GLOSSARY.md` exists, take domain terms from these.
 - **`docs/decisions/`**: the decision records that touch the area you're about to work in. When a skill says "ADR" or `docs/adr/`, it means these. Never create `docs/adr/`.
 
-If `GLOSSARY.md` doesn't exist, **proceed silently**. Don't flag its absence or suggest creating it upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates it when terms actually get resolved.
+If `GLOSSARY.md` doesn't exist, **proceed silently**. Don't flag its absence or suggest creating it upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates it once the maintainer has agreed the first term. Until a term is agreed, keep it in `.local/`.
 
 ## File structure
 
@@ -29,7 +29,7 @@ This is a single-context repository:
 
 ## Writing a decision record
 
-Follow `docs/decisions/README.md`: copy `0000-template.md` to the next number, and add the record to the table in that README.
+Draft it in `.local/` until the maintainer approves the decision. Then follow `docs/decisions/README.md`: copy `0000-template.md` to the next number, and add the record to the table in that README.
 
 ## Use the glossary's vocabulary
 

@@ -8,6 +8,7 @@ Avysen is a personal, local-first desktop app for Linux and Windows that will br
 - Document only what is established in this repository or its issues. Do not refer to other projects, private research or private conversations.
 - Use synthetic data only, in tests, fixtures, screenshots and examples. Never commit real personal data, secrets, keys or tokens.
 - Logs must not contain document content or personal data by default.
+- Work in progress is private. Research, prototypes, experiments, plans and drafts go in the session scratchpad or the git-ignored `.local/` folder. They reach an issue, a commit or a pushed branch only when the maintainer approves that item. See `docs/agents/local-work.md`.
 
 ## Stack
 
@@ -65,9 +66,13 @@ Islands hold no application logic, call .NET through JS interop, and never call 
 
 ## Agent skills
 
+### Private work
+
+Skill output starts in the scratchpad or `.local/`, whatever the skill says. See `docs/agents/local-work.md`.
+
 ### Issue tracker
 
-Work is tracked in GitHub Issues, through `gh`. See `docs/agents/issue-tracker.md`.
+Approved work is tracked in GitHub Issues, through `gh`. Drafts stay in `.local/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
