@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { BrowserWindow, Menu, Notification, Tray, app, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, session, shell, type WebPreferences } from 'electron';
 import { channels } from './channels.ts';
+import { folderChooserTitle } from './choosers.ts';
 import { logsDirectory, resolveDataDirectory } from './dataDirectory.ts';
 import { hostExecutable } from './hostExecutable.ts';
 import { HostProcess, describeExit } from './hostProcess.ts';
@@ -98,9 +99,9 @@ if (app.requestSingleInstanceLock()) {
         }
       }
     });
-    // The system's choosers, for the second backup folder and a backup to restore in Settings.
-    ipcMain.handle(channels.chooseFolder, (event) =>
-      choose(event.sender, { title: 'Choose a folder for backups', properties: ['openDirectory', 'createDirectory'] }),
+    // The system's choosers: for the second backup folder or an export's folder, and a backup to restore.
+    ipcMain.handle(channels.chooseFolder, (event, purpose: unknown) =>
+      choose(event.sender, { title: folderChooserTitle(purpose), properties: ['openDirectory', 'createDirectory'] }),
     );
     ipcMain.handle(channels.chooseBackup, (event) =>
       choose(event.sender, {

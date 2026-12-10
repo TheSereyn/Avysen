@@ -149,42 +149,7 @@
     }
 
     /// <summary>"Open tasks in Home and its sub-areas, due today, high priority".</summary>
-    private string Summary
-    {
-        get
-        {
-            var parts = new List<string>
-            {
-                _settings.Status switch
-                {
-                    TaskListStatus.Waiting => "Waiting tasks",
-                    TaskListStatus.Done => "Done tasks",
-                    TaskListStatus.All => "Tasks",
-                    _ => "Open tasks",
-                },
-            };
-            if (_settings.AreaFor(PageArea) is { } areaId)
-            {
-                var name = AreaTree.Find(areaId)?.Area.Name ?? "an area that's gone";
-                parts[0] += _settings.SubAreas ? $" in {name} and its sub-areas" : $" in {name}";
-            }
-            else if (_settings.Area == TaskListEmbed.AnyArea)
-            {
-                parts[0] += " in any area";
-            }
-
-            parts.Add(_settings.Due switch
-            {
-                TaskListDue.Overdue => "overdue",
-                TaskListDue.Today => "due today",
-                TaskListDue.Next7Days => "due in the next 7 days",
-                TaskListDue.NoDate => "with no date",
-                _ => "",
-            });
-            parts.Add(_settings.Priority is { } priority ? priority == Avysen.Core.Tasks.Priority.None ? "no priority" : $"{TaskLabels.Of(priority).ToLowerInvariant()} priority" : "");
-            return string.Join(", ", parts.Where(part => part != ""));
-        }
-    }
+    private string Summary => _settings.Describe(PageArea, areaId => AreaTree.Find(areaId)?.Area.Name);
 
     /// <summary>Writes the settings into the document, through the editor; it then shows the list anew.</summary>
     private async Task ApplyAsync()

@@ -21,6 +21,7 @@
     // Changed since the document was last read to save. Saving stops after a result that says so, until the content is replaced.
     private bool _dirty;
     private bool _saving;
+    private TaskCompletionSource _saved = new();
     private bool _stopped;
     private bool _disposed;
 
@@ -180,6 +181,21 @@
     [JSInvokable]
     public Task Blurred() => SaveNowAsync();
 
+    /// <summary>
+    /// Saves any change now and waits for a save already under way, so what is stored is what the editor shows.
+    /// Gives whether everything is saved.
+    /// </summary>
+    public async Task<bool> SaveAllAsync()
+    {
+        while (_saving)
+        {
+            await _saved.Task;
+        }
+
+        await SaveNowAsync();
+        return Status == DocumentSaveStatus.Saved;
+    }
+
     /// <summary>Saves any change now, rather than waiting, unless saving has stopped.</summary>
     public async Task SaveNowAsync()
     {
@@ -190,6 +206,7 @@
         }
 
         _saving = true;
+        var saved = _saved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await SetStatusAsync(DocumentSaveStatus.Saving);
         var result = DocumentSaveResult.Saved;
         try
@@ -224,15 +241,23 @@
             _saving = false;
         }
 
-        if (result != DocumentSaveResult.Saved)
+        try
         {
-            _dirty = true;
-            _stopped = result == DocumentSaveResult.Stopped;
-        }
+            if (result != DocumentSaveResult.Saved)
+            {
+                _dirty = true;
+                _stopped = result == DocumentSaveResult.Stopped;
+            }
 
-        if (!_disposed)
+            if (!_disposed)
+            {
+                await SetStatusAsync(result == DocumentSaveResult.Saved ? DocumentSaveStatus.Saved : DocumentSaveStatus.NotSaved);
+            }
+        }
+        finally
         {
-            await SetStatusAsync(result == DocumentSaveResult.Saved ? DocumentSaveStatus.Saved : DocumentSaveStatus.NotSaved);
+            // Last, so one waiting in SaveAllAsync sees how this save ended.
+            saved.TrySetResult();
         }
     }
 

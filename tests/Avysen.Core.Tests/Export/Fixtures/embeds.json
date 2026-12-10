@@ -1,0 +1,7 @@
+{"type":"doc","content":[
+{"type":"taskRef","attrs":{"taskId":"0193a1b2-0000-7000-8000-000000000020"}},
+{"type":"taskRef","attrs":{"taskId":"0193a1b2-0000-7000-8000-000000000021"}},
+{"type":"taskQuery","attrs":{"area":"0193a1b2-0000-7000-8000-000000000002","subAreas":true,"status":"open","due":"any","priority":"any"}},
+{"type":"taskQuery","attrs":{"area":"any","subAreas":true,"status":"done","due":"any","priority":"high"}},
+{"type":"taskQuery","attrs":{"area":"this","subAreas":false,"status":"waiting","due":"today","priority":"any"}}
+]}

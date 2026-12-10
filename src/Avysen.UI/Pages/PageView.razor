@@ -7,6 +7,8 @@
 @inject NavigationManager Navigation
 @inject ToastService Toasts
 @inject AttachmentService Attachments
+@inject PageExportService Export
+@inject IJSRuntime JS
 @inject ILogger<PageView> Logger
 
 @if (_loaded && _node is null)
@@ -141,6 +143,7 @@ else if (_node is not null)
                 </form>
 
                 <div class="buttons">
+                    <Button @onclick="ExportAsync">Export to Markdown…</Button>
                     <Button @onclick="ArchiveAsync">Archive</Button>
                     <Button Variant="ButtonVariant.Danger" Icon="IconName.Trash" aria-expanded="@(_confirmingDelete ? "true" : "false")" @onclick="() => _confirmingDelete = true">Delete…</Button>
                 </div>
@@ -431,6 +434,51 @@ else if (_node is not null)
             Logger.LogWarning("A file couldn't be added to a page: {Failure}", exception.GetType().Name);
             Toasts.Show($"“{AttachmentService.CleanName(name)}” couldn't be added. Try again.");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Saves the page, then exports it to Markdown in a folder chosen with the system's chooser. Without the
+    /// desktop app there is no chooser, so it goes in the data directory's exports folder, and the toast says where.
+    /// </summary>
+    private async Task ExportAsync()
+    {
+        if (_node is null)
+        {
+            return;
+        }
+
+        var page = _node.Page;
+        if (_editor is not null && !await _editor.SaveAllAsync())
+        {
+            Toasts.Show($"“{page.Title}” has changes that aren't saved, so it wasn't exported.");
+            return;
+        }
+
+        string? folder;
+        try
+        {
+            folder = await JS.InvokeAsync<string?>("avysen.chooseFolder", "export");
+            if (folder is null)
+            {
+                return;
+            }
+        }
+        catch (JSException)
+        {
+            folder = null;
+        }
+
+        try
+        {
+            var path = await Export.ExportAsync(page, folder);
+            Toasts.Show(folder is null ? $"Exported to {path}, in Avysen's data folder." : $"Exported to {path}.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDocumentException)
+        {
+            // The folder's path isn't logged: it can be personal.
+            Logger.LogWarning("A page couldn't be exported: {Failure}", exception.GetType().Name);
+            Toasts.Show($"“{page.Title}” couldn't be exported. Choose another folder, or try again.");
         }
     }
 
