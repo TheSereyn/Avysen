@@ -24,7 +24,7 @@ public class DocumentSchemaTests
     {
         var document = DocumentSchema.Read(_everyNode);
 
-        await Assert.That(document.Content!.Count).IsEqualTo(11);
+        await Assert.That(document.Content!.Count).IsEqualTo(12);
         await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(DocumentSchema.Write(document)), JsonNode.Parse(_everyNode))).IsTrue();
     }
 

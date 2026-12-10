@@ -46,6 +46,11 @@
       "content": "",
       "group": "block"
     },
+    "callout": {
+      "attrs": {},
+      "content": "block+",
+      "group": "block"
+    },
     "bulletList": {
       "attrs": {},
       "content": "listItem+",

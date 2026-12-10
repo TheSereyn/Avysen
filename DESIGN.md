@@ -57,10 +57,14 @@ Atkinson Hyperlegible Next for everything, falling back to the system font. Size
 | Margin date numeral | 3.25rem | 700 | 0.82 |
 | Page title | 2.375rem, letter spacing -0.02em | 700 | 1.15 |
 | Task title as page heading | 1.875rem | 700 | 1.2 |
-| Section heading | 1.1875rem | 650 | 1.3 |
+| Heading 1 in a document | 1.625rem | 700 | 1.25 |
+| Heading 2 in a document | 1.375rem | 700 | 1.25 |
+| Section heading; heading 3 in a document | 1.1875rem | 650 | 1.3 |
 | Task title in a list | 1.0625rem | 400 | 1.45 |
 | Body, controls | 1rem | 400; 550 for buttons | 1.45 |
 | Supporting text | 0.875rem | 400 | 1.45 |
+
+Code, inline and in code blocks, is in the system's monospace font (`--font-code`), at 0.9em inline and the supporting size in a block.
 
 Sentence case everywhere; no all-capitals labels. Figures that line up, such as times, are tabular. Prose stays under about 70 characters a line.
 
@@ -132,6 +136,19 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 | MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch. Compact, for a list that isn't the page's main one |
 | VirtualList | A list that can be long | Draws only the rows in view. Rows must be much the same height, or the list can lose its place |
 | AreaMarker | Naming an area | A 9 px square with 3 px corners, always with the area's name |
+
+### Documents
+
+A page's content is a document, edited in place with no toolbar. It reads as prose: lines at most 70 characters, blocks 12 px apart, headings 24 px below what comes before them.
+
+- **Text and headings.** Body text at the body size. Three heading levels, at the sizes in Type; the page title is the only `h1`, so a document's heading 1 is an `h2` in code, and so on down.
+- **Lists.** Bulleted and numbered lists indent 24 px. A checklist puts its box where the bullet would be; a ticked item's text is `--muted` and struck through.
+- **Quotes.** A 3 px `--line` rule on the left, the text in `--muted`.
+- **Callouts.** A note a reader shouldn't miss: on `--accent-soft`, with a 3 px `--accent` rule on the left and 8 px corners. It holds any blocks.
+- **Code.** Inline code on `--accent-soft` with marker corners. A code block is on `--sidebar`, with a `--line` border, and wraps long lines rather than widen the page.
+- **Dividers and links.** A divider is a 1 px `--line` rule with 24 px above and below. Links are `--accent` and underlined.
+- **Typing.** Markdown shortcuts make each block and mark: `#`, `##` or `###` and a space for a heading, `-` or `*` for a bulleted list, `1.` for a numbered one, `[ ]` for a checklist, `>` for a quote, three backticks for a code block, `---` for a divider; `**bold**`, `*italic*`, `~~struck~~`, backticks for code and `[text](https://…)` for a link. A callout has no shortcut: it's in the slash menu.
+- **The slash menu.** Typing / at the start of a line or after a space opens a list of the blocks, filtered as more is typed, on `--raised` with the shadow and 12 px corners. The text keeps focus: up and down choose, Enter or Tab inserts, Escape closes. The chosen item is on `--accent` in `--on-accent`. When nothing matches, the list says No blocks match.
 
 ### Messages
 
