@@ -8,4 +8,47 @@
     <ProjectReference Include="..\Avysen.Core\Avysen.Core.csproj" />
   </ItemGroup>
 
+  <!--
+    The editor island (decision 0020): editor/ is bundled with esbuild into wwwroot/editor/, which is
+    served as _content/Avysen.UI/editor/editor.js. Each step runs only when its inputs have changed.
+    The bundle isn't committed. The Flatpak's build has no network and brings editor/node_modules as
+    offline sources, so it sets EditorInstallPackages to false to skip npm ci.
+  -->
+  <PropertyGroup>
+    <EditorFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'editor'))</EditorFolder>
+    <EditorBundle>$(MSBuildThisFileDirectory)wwwroot/editor/editor.js</EditorBundle>
+    <EditorInstallPackages Condition="'$(EditorInstallPackages)' == ''">true</EditorInstallPackages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EditorInput Include="$(EditorFolder)src/**/*.ts" Exclude="$(EditorFolder)src/**/*.test.ts" />
+    <EditorInput Include="$(EditorFolder)build.mjs;$(EditorFolder)package-lock.json" />
+  </ItemGroup>
+
+  <Target Name="InstallEditorPackages"
+          Condition="'$(EditorInstallPackages)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(EditorFolder)package-lock.json"
+          Outputs="$(EditorFolder)node_modules/.package-lock.json">
+    <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(EditorFolder)" />
+    <!-- npm ci leaves the lock file's copy alone when nothing changed, so mark the install as done. -->
+    <Touch Files="$(EditorFolder)node_modules/.package-lock.json" />
+  </Target>
+
+  <Target Name="BuildEditor"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          DependsOnTargets="InstallEditorPackages"
+          BeforeTargets="ResolveProjectStaticWebAssets"
+          Inputs="@(EditorInput)"
+          Outputs="$(EditorBundle)">
+    <Exec Command="node build.mjs" WorkingDirectory="$(EditorFolder)" />
+  </Target>
+
+  <!-- A bundle written during this build wasn't there when wwwroot was globbed, so add it as content. -->
+  <Target Name="IncludeEditorBundle" AfterTargets="BuildEditor" BeforeTargets="ResolveProjectStaticWebAssets">
+    <ItemGroup>
+      <_EditorFile Include="wwwroot/editor/**" />
+      <Content Include="@(_EditorFile)" Exclude="@(Content)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

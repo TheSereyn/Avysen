@@ -82,6 +82,8 @@ test('serves the stylesheets and scripts the page needs, whatever the shell\'s w
   const assets = [...html.matchAll(/(?:href|src)="([^"]+\.(css|js))"/g)].map((match) => ({ url: match[1]!, kind: match[2]! }));
   assert.ok(assets.some((asset) => asset.kind === 'css'));
   assert.ok(assets.some((asset) => asset.url.startsWith('_framework/blazor.web.')));
+  // The editor island is loaded as a module when a page needs it, so the page doesn't link it.
+  assets.push({ url: '_content/Avysen.UI/editor/editor.js', kind: 'js' });
 
   for (const asset of assets) {
     const response = await fetch(new URL(asset.url, `http://127.0.0.1:${port}/`), { headers: { cookie } });
@@ -102,6 +104,9 @@ test('the published host carries the licences of what ships with it', () => {
   ]) {
     assert.ok(existsSync(path.join(path.dirname(executable), 'licences', file)), `No licences/${file}.`);
   }
+
+  // The editor's packages, with the bundle they are in.
+  assert.ok(existsSync(path.join(path.dirname(executable), 'wwwroot', '_content', 'Avysen.UI', 'editor', 'licences.txt')), 'No editor licences.');
 });
 
 test('quits the host cleanly', options, async () => {

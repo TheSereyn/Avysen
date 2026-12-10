@@ -1,6 +1,6 @@
 // Generates the Flatpak build's offline sources from the repository's pins: the .NET SDK in global.json,
-// the NuGet lock files (through a locked restore), and the shell's npm lock file. flatpak-builder
-// downloads and checks these before a build that has no network.
+// the NuGet lock files (through a locked restore), and the editor's and shell's npm lock files.
+// flatpak-builder downloads and checks these before a build that has no network.
 //
 // Run from anywhere, where .NET and the shell's node_modules are installed (the Dev Container or CI):
 //   node packaging/flatpak/generate-sources.mjs
@@ -19,6 +19,7 @@ const arches = [{ flatpak: 'x86_64', dotnet: 'linux-x64', node: 'x64' }];
 mkdirSync(output, { recursive: true });
 write('dotnet-sdk.json', await dotnetSdkSources());
 write('nuget-sources.json', nugetSources());
+write('editor-sources.json', editorSources());
 write('shell-sources.json', shellSources());
 
 function write(name, sources) {
@@ -107,6 +108,47 @@ function nugetSources() {
   return sources;
 }
 
+/** An npm package from a lock file, unpacked where npm would put it under `dest`. */
+function npmArchive(lock, key, dest, onlyArches) {
+  const entry = lock[key];
+  if (entry === undefined) {
+    throw new Error(`${key} is not in the lock file.`);
+  }
+
+  const [algorithm, digest] = entry.integrity.split('-');
+  if (algorithm !== 'sha512') {
+    throw new Error(`${key} has a ${algorithm} integrity, not sha512.`);
+  }
+
+  return {
+    type: 'archive',
+    url: entry.resolved,
+    sha512: Buffer.from(digest, 'base64').toString('hex'),
+    dest: `${dest}/${key}`,
+    ...(onlyArches ? { 'only-arches': onlyArches } : {}),
+  };
+}
+
+/**
+ * What the editor's bundle needs from npm (decision 0020): every package that isn't only for
+ * development, which the bundle is made from, and esbuild with its native binary. TypeScript and the
+ * test tools aren't needed to build.
+ */
+function editorSources() {
+  const lock = JSON.parse(readFileSync(path.join(root, 'editor', 'package-lock.json'), 'utf8')).packages;
+  const sources = Object.keys(lock)
+    .filter((key) => key !== '' && lock[key].dev !== true)
+    .sort()
+    .map((key) => npmArchive(lock, key, 'editor'));
+
+  sources.push(npmArchive(lock, 'node_modules/esbuild', 'editor'));
+  for (const arch of arches) {
+    sources.push(npmArchive(lock, `node_modules/@esbuild/linux-${arch.node}`, 'editor', [arch.flatpak]));
+  }
+
+  return sources;
+}
+
 /**
  * What the shell's build needs from npm (esbuild and its native binary), placed in node_modules as npm
  * would, and the Electron release the shell is pinned to, checked against the checksums the electron
@@ -117,26 +159,7 @@ function shellSources() {
   const lock = JSON.parse(readFileSync(path.join(shell, 'package-lock.json'), 'utf8')).packages;
   const sources = [];
 
-  const npmPackage = (name, onlyArches) => {
-    const entry = lock[`node_modules/${name}`];
-    if (entry === undefined) {
-      throw new Error(`${name} is not in shell/package-lock.json.`);
-    }
-
-    const [algorithm, digest] = entry.integrity.split('-');
-    if (algorithm !== 'sha512') {
-      throw new Error(`${name} has a ${algorithm} integrity, not sha512.`);
-    }
-
-    sources.push({
-      type: 'archive',
-      url: entry.resolved,
-      sha512: Buffer.from(digest, 'base64').toString('hex'),
-      dest: `shell/node_modules/${name}`,
-      ...(onlyArches ? { 'only-arches': onlyArches } : {}),
-    });
-    return entry;
-  };
+  const npmPackage = (name, onlyArches) => sources.push(npmArchive(lock, `node_modules/${name}`, 'shell', onlyArches));
 
   npmPackage('esbuild');
   for (const arch of arches) {

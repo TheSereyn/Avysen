@@ -1,0 +1,251 @@
+[
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@floating-ui/core/-/core-1.8.0.tgz",
+    "sha512": "d02219e62b69b3ff31ec11bc744221b39dc1bc2507d8f0a8a20b5a930453badf80ae6e7cb09a2827402e6612f0d87258211e5c30b34f0524bbdbcb0f868da485",
+    "dest": "editor/node_modules/@floating-ui/core"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@floating-ui/dom/-/dom-1.8.0.tgz",
+    "sha512": "c974abcde1d905365a74b3a57f28429091cd78b2671d19d1227c1d678d0bed989a02dac1c28625b03ad7defe7307552d93b08b7f370e5675555a85c4932ec27a",
+    "dest": "editor/node_modules/@floating-ui/dom"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@floating-ui/utils/-/utils-0.2.12.tgz",
+    "sha512": "1e90a8f2d996ccb55a779b36775f44840cf9ceaaeb43ab3af6a77a9a83cc42f90eb92c034f562045f59256e7387a79eaae0bf7387a6988e18c43ba02d77c88c3",
+    "dest": "editor/node_modules/@floating-ui/utils"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/core/-/core-3.35.2.tgz",
+    "sha512": "e859ddbf43f3d6910c9de554cf0b5ff91a70ad4fba6338d1f4873b24e7522731ec23e43a2c9c13ed0fe14ef92661d6102ebf459c6e05e154943bb1b39ea6a5ab",
+    "dest": "editor/node_modules/@tiptap/core"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-blockquote/-/extension-blockquote-3.35.2.tgz",
+    "sha512": "52af0372e23aa9f4f163fe930086b82a6bb25c962746f8b5a6d876f52bcacefb69ff7af31bb37eeab297fd031e276dd3b79bb16c2c3c774d7f8ac777f22ebed0",
+    "dest": "editor/node_modules/@tiptap/extension-blockquote"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-bold/-/extension-bold-3.35.2.tgz",
+    "sha512": "f2b75801d6c8746e0f1b45e5222744e790da86d17043e0976f71b80847a4c46d0b13dfa46a5aaa7994b6e412eca7d3c916067d53f3b7bd347c03551d323b192c",
+    "dest": "editor/node_modules/@tiptap/extension-bold"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-code/-/extension-code-3.35.2.tgz",
+    "sha512": "4a1a37c54217222b2d848e48a061b4dc7697d71d321e12b0e158cce715bb096a20396aab1c0fb658a052724801f554f99c4f773427de2483467cdae8ae0d2268",
+    "dest": "editor/node_modules/@tiptap/extension-code"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-code-block/-/extension-code-block-3.35.2.tgz",
+    "sha512": "232b01521f1052546b6367130d74e8e84127e028eb371b448abbffcd388fda12a2ddce379b10a1e4862b92a45675bb37c392bec50072fd54bb6b3bd4eea25c80",
+    "dest": "editor/node_modules/@tiptap/extension-code-block"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-document/-/extension-document-3.35.2.tgz",
+    "sha512": "e807275cb36ba58b96ff17b724195bce77e710ef13da09269055e6f1ef2fd8c2c52207c4e9ff08a11274fcb19353b1e178f29d95321dcc4352675435aa18caca",
+    "dest": "editor/node_modules/@tiptap/extension-document"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-hard-break/-/extension-hard-break-3.35.2.tgz",
+    "sha512": "ef72d3cb62a86ccf6c3111129a35fdf32f2ba0298d84bb50e8aef073d1ebeaf22c531dde89463c20dd8abc2ba2b836c8307573b2f97223c8a4c0e5f5d9aadc6c",
+    "dest": "editor/node_modules/@tiptap/extension-hard-break"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-heading/-/extension-heading-3.35.2.tgz",
+    "sha512": "f1dd6f96f61615bef46c4234b9d30a518329a371c3a098572c78185d40ab7c649d3fa2095891981dfe950a0499479ab014e92ce010fca90d94ee6f6aa0236252",
+    "dest": "editor/node_modules/@tiptap/extension-heading"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-horizontal-rule/-/extension-horizontal-rule-3.35.2.tgz",
+    "sha512": "fcc747712b2db1542cb20e4f326f83a301286a4fdf171e7e1fa4896a0f10048bdda685e3d6aa3895f680d1d5c1b4a6a7c643eb5308a3f87552cd14905f0c7179",
+    "dest": "editor/node_modules/@tiptap/extension-horizontal-rule"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-italic/-/extension-italic-3.35.2.tgz",
+    "sha512": "63062a3f6defff9fafc2f22a5a776ee7446253f202052b91d09f94022f94f0fc6d86a557c4e803c05e01aba0e8c9f9d1acff228c7483efda61ecd810e4d5f529",
+    "dest": "editor/node_modules/@tiptap/extension-italic"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-link/-/extension-link-3.35.2.tgz",
+    "sha512": "dc82fb968d4606c930b284b2c801435cb9c0118adbc275a08b7c3e27fe61ea1a576201979383e9fae9b9a8b7f8cc949f29914a785e3c884bc0ec58453baa51b5",
+    "dest": "editor/node_modules/@tiptap/extension-link"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-list/-/extension-list-3.35.2.tgz",
+    "sha512": "4111d11eddff0de7612201f4debd6eeba3fa15b5bcd0e93b9832c305f56f4cc1bf58776d25c9ece45d2909f929d66852e9d8c18e9301ba7593d81ff1e7fcd753",
+    "dest": "editor/node_modules/@tiptap/extension-list"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-paragraph/-/extension-paragraph-3.35.2.tgz",
+    "sha512": "bd5f0b6daa6495d2547037aa859de3d49e61723ab0642dd05a1d9d9110d8dc4596210d44fc0c48cbf3f77a04a5e3f6d42f83461f6860a5ffa56ed00fc53071ba",
+    "dest": "editor/node_modules/@tiptap/extension-paragraph"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-strike/-/extension-strike-3.35.2.tgz",
+    "sha512": "9437618ce214b821186d2119a7a3b421ba88ecdd075d3958e2db45081f77bbccf584405dcafd0017450827d60360779ca60c53e60f349c475ca6be2117dbe9d7",
+    "dest": "editor/node_modules/@tiptap/extension-strike"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-table/-/extension-table-3.35.2.tgz",
+    "sha512": "f7444c0cbffed79856e6c99abb900985ef824dad6ab193ae8c9494703d5f6da74b5fbb0cdb35155bebbf2293e8dde47fd0f37d18e66c8d134ae1088d9527ef40",
+    "dest": "editor/node_modules/@tiptap/extension-table"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extension-text/-/extension-text-3.35.2.tgz",
+    "sha512": "6fd69e854be98ce89d9743a6cc8326a0642dd4d484042b5f1c4e79ddbeadd7d674596508e541a1532795cfb152a8ad36c38e3a9dbf9ee55f6e900e1f7754177b",
+    "dest": "editor/node_modules/@tiptap/extension-text"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/extensions/-/extensions-3.35.2.tgz",
+    "sha512": "d31c63aca10fa1203a3bbbf3792610f0b8bff9f7a98637430ebb54f638f93a095c5b1f4c4a4f5fc7a62509e544f7ddc2d428f4440b5a9e03ff796ae5c3262746",
+    "dest": "editor/node_modules/@tiptap/extensions"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/pm/-/pm-3.35.2.tgz",
+    "sha512": "ee509a67bf5828039e46922256eea06e84cd46c57700c983e72ef3d560309ae75deebba9d1b2bb968fa0911879201cf5fcc091afc40b065a29e50965a4a67a3f",
+    "dest": "editor/node_modules/@tiptap/pm"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@tiptap/suggestion/-/suggestion-3.35.2.tgz",
+    "sha512": "2e441d44afbb4932ac6f847a894be94949abd919710d40ba1455ef18164087652b391fb4403d848d619c0d37274f06c36ee6cddcdb84f020fec9782045927992",
+    "dest": "editor/node_modules/@tiptap/suggestion"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/linkifyjs/-/linkifyjs-4.4.0.tgz",
+    "sha512": "2274dec6fb5b6a2fb673e74454671ce8ee8fd83315222c03f5afe2e3316ba1acce2182ce4ba152566009ee415eba69c2331ebf810a8d0246d4be032e6d5e3e30",
+    "dest": "editor/node_modules/linkifyjs"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/orderedmap/-/orderedmap-2.1.1.tgz",
+    "sha512": "4ef016c62d270ded63febb4c7167088fde3e15f7ba9fbce1a30df7878d122b19ac9a8cece9dcff7be11a8f299fa0570777bb31367f321ccf3cdfdba2c4c395ea",
+    "dest": "editor/node_modules/orderedmap"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-changeset/-/prosemirror-changeset-2.4.7.tgz",
+    "sha512": "c2e2c300ea659dfbb173a5e8f403a245dc88a25ddc7054b762cf63bfed6ef28b27a9d3238262bc0658ed4fbef00c1d26fdceea54ddc03a0e53bb47e8edbb1f62",
+    "dest": "editor/node_modules/prosemirror-changeset"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-commands/-/prosemirror-commands-1.7.2.tgz",
+    "sha512": "aba43ab33c6a76ef5777a11c74ab2a5e086ee6741d653a41e10f72774e1645ceff8edefaddefeb4fad0ec21d0bd46618f93e3aa39ac3fbd944377e9d652e37b7",
+    "dest": "editor/node_modules/prosemirror-commands"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-dropcursor/-/prosemirror-dropcursor-1.8.4.tgz",
+    "sha512": "5662b185c03a6be879a0f49899f17564d790a8f6f261a231a99b0aa9e602c9394fb6b8d480d6872f73fcbd568ed7da2a015d33b9a33f6b1928c191eb0753f74e",
+    "dest": "editor/node_modules/prosemirror-dropcursor"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-gapcursor/-/prosemirror-gapcursor-1.4.1.tgz",
+    "sha512": "a4c7586849e334c4b0975d728c41ad81398b911d3c9bf565f898f8e37d7aee9f5e0771d540a85809ce20987543b0b3ce0df65f8ebfcc9a2aec7726738976d02b",
+    "dest": "editor/node_modules/prosemirror-gapcursor"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-history/-/prosemirror-history-1.5.3.tgz",
+    "sha512": "795c72c9d3310cb0ee77591fb8b8efe9380d7aed20b23a124990bcf2046565ecd46e599f84e8cf3c12365dedbaeb5f44c253bfd2f75e7b28a8ec34135e3f06ac",
+    "dest": "editor/node_modules/prosemirror-history"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-inputrules/-/prosemirror-inputrules-1.7.0.tgz",
+    "sha512": "f28b1b8a3a930fd06d1566ed59bac9e3bcefc30882e3ff98f7ddd5cc22916233f0de32be0a2c6f46516eed4813ea6131a8f9eed7658e87e205f65ebddb5bea84",
+    "dest": "editor/node_modules/prosemirror-inputrules"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-keymap/-/prosemirror-keymap-1.2.3.tgz",
+    "sha512": "e07b9c465a622ddd483d041736a7a8f35046b6463c022e6c98784a5bd8e33ca45cdb0408c64b20ec7975b5323621f4f607f2e05fa6df62f5f1129265eda2982b",
+    "dest": "editor/node_modules/prosemirror-keymap"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.13.tgz",
+    "sha512": "3250cc5868d85da60e78288ed7b8dcc9b9ed08eccf9cdfbded4d3cd3d91ed90b203edc56de7e7fb03e992b224e35480cc3588ff77a216538de2a39d127b2fa91",
+    "dest": "editor/node_modules/prosemirror-model"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-schema-list/-/prosemirror-schema-list-1.6.1.tgz",
+    "sha512": "4222ff4238025abfb7321ba49b8f04e5ddd7082f2554421a9e2c469176d6294cb10941b2e27b557df15aa66330438bf1859c3ef22ef5d7b5b637a152caac967c",
+    "dest": "editor/node_modules/prosemirror-schema-list"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-state/-/prosemirror-state-1.4.4.tgz",
+    "sha512": "ea38981c7d822066c27e7c5d1db5d9d7683248563f7f3fee959137df71ba6cfa8867817e4d7a3d89f891f3a9c01e95a77e836339bde8e444a2ec9f14cf58d71f",
+    "dest": "editor/node_modules/prosemirror-state"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-tables/-/prosemirror-tables-1.8.5.tgz",
+    "sha512": "57fd1c0c2b072877bfb5f5a47829ad84d51c129d4854ede9eafc0df17b7013d3d940b01926281bc37428ada01d7c93e2af834a26d36f381f2860629197eb740f",
+    "dest": "editor/node_modules/prosemirror-tables"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.12.8.tgz",
+    "sha512": "3a6a8ac40aaa673265913ab157755277fea9b801c31293376eb54f1960e3e4ee098be55303ecc520df779d57f2cc263d691a69523fd923be2966acd21dad9712",
+    "dest": "editor/node_modules/prosemirror-transform"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.44.3.tgz",
+    "sha512": "2f06c209a51456820f30872ec77b9a9ffe7687838ad36c11cc5044070e2876981c3202837e717f51929dc79e85ced30211f88dfa0ccb4d8bd8a1a702bad42b87",
+    "dest": "editor/node_modules/prosemirror-view"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/rope-sequence/-/rope-sequence-1.3.4.tgz",
+    "sha512": "513e440ded9cbb613fe8ee22814af93d216cdb79efbee9227161f1e869ce3e51c08a261bccdb824500ae89474725072a29a94b2a5ad82678d8d32486b173505d",
+    "dest": "editor/node_modules/rope-sequence"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/w3c-keyname/-/w3c-keyname-2.2.8.tgz",
+    "sha512": "769a2306136c08d37b4fcd939bb936e80e86f4c2f7364843b27c3d9ff7a8c52465541078084b4843f29308b2361707f76ad6925d1858164422dd29671703ef3d",
+    "dest": "editor/node_modules/w3c-keyname"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/esbuild/-/esbuild-0.28.2.tgz",
+    "sha512": "1ca54b4bc76f208fb1a0a5bd926ab16d12ab9d61177c926bfc56618499a2a880747b4e7740d605a8e068b9330efe4e6c203e0cbc28940afbfc6fd338877db020",
+    "dest": "editor/node_modules/esbuild"
+  },
+  {
+    "type": "archive",
+    "url": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.2.tgz",
+    "sha512": "e314d9af5154992a105b85c85a68addedcd0ad44d933e3773f45d5f3144e298179d177c8ef178ef74fb56d9bcdc3122e7d0f610d0551247e588603d517c03f1d",
+    "dest": "editor/node_modules/@esbuild/linux-x64",
+    "only-arches": [
+      "x86_64"
+    ]
+  }
+]
