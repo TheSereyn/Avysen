@@ -11,6 +11,8 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
+    <!-- bUnit brings 10.0.13, which has CVE-2026-136568 (GHSA-rqwp-67g9-2w53); pinned to the fixed version. -->
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageVersion Include="TUnit" Version="1.90.3" />
   </ItemGroup>
 
