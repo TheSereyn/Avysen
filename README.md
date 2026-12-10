@@ -89,6 +89,8 @@ dotnet test
 
 `dotnet test` runs every .NET test project: Core, Data, UI components, the host and the architecture rules.
 
+`dotnet build` also bundles the document editor in `editor/`, installing its npm packages first when its lock file has changed. The editor's own checks run in `editor/` with `npm test`.
+
 ### The browser development loop
 
 Day to day, run the host on its own and use it in a browser on your machine, with hot reload and the browser's developer tools:

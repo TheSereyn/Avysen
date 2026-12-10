@@ -60,6 +60,16 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
 
+      # Building Avysen.UI bundles the editor island, so Node comes before the .NET build.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: shell/.node-version
+          cache: npm
+          cache-dependency-path: |
+            editor/package-lock.json
+            shell/package-lock.json
+
       - name: Restore
         run: dotnet restore --locked-mode
 
@@ -79,16 +89,22 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release
 
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: shell/.node-version
-          cache: npm
-          cache-dependency-path: shell/package-lock.json
+      # The build installed the editor's packages with npm ci.
+      - name: Test editor
+        working-directory: editor
+        run: npm test
 
       - name: Install shell dependencies
         working-directory: shell
         run: npm ci
+
+      # The Flatpak's build has no network, so its sources are pinned in the repository. They must match the lock files.
+      - name: Check the Flatpak's offline sources are current
+        if: matrix.format
+        run: |
+          node packaging/flatpak/generate-sources.mjs
+          git diff --exit-code -- packaging/flatpak/generated
+          test -z "$(git status --porcelain -- packaging/flatpak/generated)"
 
       - name: Build shell
         working-directory: shell
