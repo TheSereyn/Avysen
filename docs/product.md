@@ -16,7 +16,7 @@ It runs entirely on the user's machine, with no account or server. Data stays lo
 - **Documents with live components.** Pages contain live task lists and task references, and can be readable, wide or full width.
 - **A sensible, lightweight task and project system**, not an enterprise project management suite.
 - **A resident desktop app.** A window appears at once, the app is responsive once loaded, and a tray icon keeps background services running when the window is closed.
-- **Fully offline.** No account, no server, no telemetry. Data stays on the machine.
+- **Local by default.** Fully usable offline, with no account, no server and no telemetry. Data stays on the machine unless the user turns on a connection to a cloud service, which is for after the MVP.
 - **Linux first** (KDE Plasma on Wayland, packaged as a Flatpak), with Windows x64 and Windows arm64 also supported.
 - **AI that helps organise**, running on a small local model, with every change proposed for the user's approval.
 
