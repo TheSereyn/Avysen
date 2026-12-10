@@ -27,13 +27,15 @@ finish-args:
 
 modules:
   # The .NET host, published self-contained for the build's architecture with the SDK global.json pins,
-  # restored in locked mode from a local feed of the packages the lock files name.
+  # restored in locked mode from a local feed of the packages the lock files name. Its build bundles
+  # the editor island with Node, from the editor's packages placed in editor/node_modules.
   - name: avysen-host
     buildsystem: simple
     build-options:
       # The native libraries come prebuilt from Microsoft and Electron: there is no debug info to split.
       no-debuginfo: true
       strip: false
+      append-path: /usr/lib/sdk/node26/bin
       env:
         DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         DOTNET_NOLOGO: '1'
@@ -53,6 +55,7 @@ modules:
         --source "$PWD/nuget-sources"
         -p:RestoreLockedMode=true
         -p:ContinuousIntegrationBuild=true
+        -p:EditorInstallPackages=false
         --output /app/avysen/resources/host
     sources:
       - &repository
@@ -61,6 +64,8 @@ modules:
         skip:
           - .flatpak-builder
           - .nuget
+          - editor/node_modules
+          - src/Avysen.UI/wwwroot/editor
           - build
           - repo
           - shell/node_modules
@@ -69,6 +74,7 @@ modules:
           - TestResults
       - generated/dotnet-sdk.json
       - generated/nuget-sources.json
+      - generated/editor-sources.json
 
   # The Electron shell: the pinned Electron release with the shell, built with esbuild, as its app.
   - name: avysen-shell

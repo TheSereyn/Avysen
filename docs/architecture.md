@@ -103,7 +103,7 @@ Rules:
 
 - No JavaScript UI frameworks, component libraries, grid, calendar or charting libraries. Views are Razor and CSS.
 - Islands contain no application logic and never talk to the database or the host's HTTP surface. They call into .NET through Blazor JS interop, and .NET owns every state change.
-- All TypeScript is bundled with esbuild into files served by the app. No CDN, no runtime downloads, no inline scripts (the Content Security Policy forbids them).
+- All TypeScript is bundled with esbuild into files served by the app. No CDN, no runtime downloads, no inline scripts (the Content Security Policy forbids them). The editor is one bundle, `_content/Avysen.UI/editor/editor.js`, loaded as a module through JS interop, with the licences of the packages in it beside it.
 - npm dependencies are pinned in a lockfile, limited to what is used, and each one needs a decision record.
 
 ## Domain model
@@ -145,6 +145,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Saving sets every record's common fields: a UUID v7 ID from the `TimeProvider` when it is added, the created and updated times, and the next revision. A stale revision raises `RecordConflictException`.
 - Every write is one short transaction. A command that touches several records (for example processing a capture into a task and a page) is a single transaction, and an injected failure part-way leaves nothing half-written.
 - Optimistic concurrency on the revision number. A conflicting edit shows a clear conflict; it never silently overwrites.
+- Every connection runs with `PRAGMA trusted_schema=OFF`, so triggers and views in the database file can't call functions that have side effects. EF Core's connections get it from an interceptor that `AvysenDbContext` adds; the backup and restore checks set it when they open a file.
 - Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views with `IncludingDeleted()` and `IncludingArchived()`.
 - Value objects such as repeat rules, reminder offsets, dashboard layouts and widget settings are EF Core complex types mapped to JSON columns.
 - Migrations run at start-up after an automatic backup. A failed migration restores the database from that backup and reports the error; if the backup itself fails, the database is left as it was and not migrated. The app never wipes data to recover.
@@ -293,7 +294,8 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 1. **Check.** The archive's manifest and checksums are checked before anything changes, and an archive from a schema this version doesn't know is refused. Settings then shows what the backup holds and asks to confirm.
 2. **Back up.** The current data is backed up (`before-restore`).
-3. **Stage.** `RestoreStore` unpacks the database into `restore/` in the data directory and checks it again: checksums, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, the schema version, and the record count of every table against the manifest. A `ready` marker is written last.
+3. **Stage.** `RestoreStore` unpacks the database into `restore/` in the data directory and checks it again: checksums, `PRAGMA integrity_check`, the schema version, the schema itself, `PRAGMA foreign_key_check`, and the record count of every table against the manifest. A `ready` marker is written last.
+   - **The schema.** A backup can be any file the user chooses, so a crafted one could carry extra triggers or views, or altered tables, under a valid migration ID. `ExpectedSchema` builds the schema that migration makes, by migrating an empty in-memory database, and keeps it for the life of the host. Every table, index, trigger and view in the restored database, with its SQL, must match it exactly. SQLite's own tables and indexes (`sqlite_*`, such as `sqlite_stat1` from `PRAGMA optimize`) are left out of the comparison; a trigger or view with such a name is not.
 4. **Restart.** `RestoreService` asks the shell to restart the host through `AppRestart`, which the control channel connects. Without the shell, Settings says to restart Avysen.
 5. **Swap.** As the host starts, before the database is opened, `PendingRestore` deletes the old write-ahead log files, so SQLite can't apply them to the restored database, then moves the staged copy into place. Migrations then run as usual. A staging folder without its marker is removed and ignored.
 
@@ -333,7 +335,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 | Windows 10 and 11, x64 | Per-user NSIS installer | Self-contained `win-x64` host, matching Electron and llama.cpp builds |
 | Windows 10 and 11, arm64 | Per-user NSIS installer | Self-contained `win-arm64` host, matching Electron and llama.cpp builds |
 
-- The Flatpak manifest is `packaging/flatpak/com.thesereyn.Avysen.yml`, on `org.freedesktop.Platform` 26.08 with the Electron base app, built for x86_64. The build has no network: `packaging/flatpak/generate-sources.mjs` pins the .NET SDK from `global.json`, every NuGet package the host's locked restore uses, esbuild and Electron in `packaging/flatpak/generated/`, and CI fails if they are out of date ([0012](decisions/0012-how-the-flatpak-is-built.md)). Inside, Electron lives in `/app/avysen` with the shell in `resources/app` and the self-contained host in `resources/host`, started through zypak.
+- The Flatpak manifest is `packaging/flatpak/com.thesereyn.Avysen.yml`, on `org.freedesktop.Platform` 26.08 with the Electron base app, built for x86_64. The build has no network: `packaging/flatpak/generate-sources.mjs` pins the .NET SDK from `global.json`, every NuGet package the host's locked restore uses, the editor's packages, esbuild and Electron in `packaging/flatpak/generated/`, and CI fails if they are out of date ([0012](decisions/0012-how-the-flatpak-is-built.md), [0020](decisions/0020-editor-packages-and-build.md)). The host's module bundles the editor with the Node SDK extension, from the editor's packages placed in `editor/node_modules`. Inside, Electron lives in `/app/avysen` with the shell in `resources/app` and the self-contained host in `resources/host`, started through zypak.
 - The Windows app ID is also `com.thesereyn.Avysen`. electron-builder builds one per-user NSIS installer per architecture from `packaging/windows/electron-builder.yml`, with the host published self-contained for that architecture in `resources/host`. The installer needs no administrator rights and installs to `%LOCALAPPDATA%\Programs\avysen`.
 - Releases follow [releasing.md](releasing.md): pushing a `vX.Y.Z` tag that matches the version in `Directory.Build.props`, `shell/package.json` and the AppStream metadata builds every package and drafts a GitHub Release with notes from the merged pull requests. The maintainer checks the packages by hand, edits the notes and publishes.
 - The Packages workflow builds the Flatpak and both installers for each release. It installs each installer on its own architecture, runs the shell's smoke test against the installed app, and uninstalls it.
@@ -364,7 +366,7 @@ Use these before considering a library.
 | Test runner | `dotnet test` in Microsoft.Testing.Platform mode (set in `global.json`) |
 | SQL logging without personal data | EF Core's default redaction of inlined values |
 
-**Third-party dependencies:** Tiptap, Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). The Atkinson Hyperlegible Next font and Lucide icons are copied into the repository ([0017](decisions/0017-font-and-icons.md)). Anything else needs a decision record.
+**Third-party dependencies:** Tiptap and the packages it brings ([0020](decisions/0020-editor-packages-and-build.md)), Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). The Atkinson Hyperlegible Next font and Lucide icons are copied into the repository ([0017](decisions/0017-font-and-icons.md)). Anything else needs a decision record.
 
 ## Engineering conventions
 
@@ -401,4 +403,5 @@ Data tests use real SQLite, never an in-memory substitute. Test data is syntheti
 - Day to day, run `Avysen.Host` with `dotnet watch` and open it in a normal browser, using a development-only sign-in. This gives hot reload and browser developer tools.
 - Start Electron only when working on the shell, tray, notifications or packaging. Electron needs a desktop session, which the Dev Container does not provide, so it runs on the desktop without .NET. In the Dev Container, `npm run host` in `shell/` publishes a self-contained Debug host into `shell/host/`. Then, on the desktop, `npm ci` and `npm start` in `shell/` build the shell and open the app with that host. `npm test` (in the Dev Container or CI, after `npm run host`) checks types and runs the shell's tests, which start that published host. The shell starts the host in the host's own folder, where it finds `wwwroot` and `appsettings.json`.
 - The shell's Playwright smoke test (`npm run test:e2e` in `shell/`, after `npm run build` and `npm run host`) drives the real Electron app with `playwright-core`. It needs a display: in the Dev Container and on Linux CI it runs under `xvfb-run`, which the Dev Container image installs with Electron's system libraries.
+- The editor island is built by Avysen.UI's build ([0020](decisions/0020-editor-packages-and-build.md)): `npm ci` in `editor/` when its lock file changes, then esbuild when its sources change, into `wwwroot/editor/` (not committed). So `dotnet build` needs Node, and `dotnet watch` picks up a rebuilt bundle. `npm test` in `editor/` checks types and runs the editor's unit tests with Node's test runner.
 - The VS Code Dev Container is the reference environment. The daily loop needs no GUI inside the container.

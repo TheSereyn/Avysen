@@ -27,3 +27,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0017](0017-font-and-icons.md) | Atkinson Hyperlegible Next and Lucide icons, copied into the repository | Accepted |
 | [0018](0018-base-address-in-the-content-security-policy.md) | The Content Security Policy allows the app's own base address | Accepted |
 | [0019](0019-scripts-beside-components.md) | A script for one component sits beside it | Accepted |
+| [0020](0020-editor-packages-and-build.md) | The editor's packages, and how the editor is built | Proposed |

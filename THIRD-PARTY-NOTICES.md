@@ -10,6 +10,7 @@ Avysen is under the Apache License 2.0. It ships with software from other projec
 | SQLite | Public domain | None needed |
 | Atkinson Hyperlegible Next | SIL Open Font License 1.1 | `wwwroot/_content/Avysen.UI/licences` in the host's folder |
 | Lucide icons | ISC, and MIT for icons from Feather | `wwwroot/_content/Avysen.UI/licences` in the host's folder |
+| Tiptap, ProseMirror and the other packages in the document editor | MIT | `wwwroot/_content/Avysen.UI/editor/licences.txt` in the host's folder, with each package's own text |
 | Electron and Chromium | MIT, with notices for what they include | The licence files beside the Avysen executable |
 
 ## Entity Framework Core and Microsoft.Data.Sqlite

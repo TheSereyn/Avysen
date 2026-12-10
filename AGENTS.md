@@ -106,6 +106,10 @@ node packaging/check-version.mjs             # the version agrees everywhere
 dotnet watch --project src/Avysen.Host       # browser loop on http://localhost:5180
 dotnet run --project tools/Avysen.SampleData -- --data <dir> --tasks 2000   # synthetic data in an empty data directory
 
+# Editor island (in editor/); dotnet build runs npm ci and the bundle when they are out of date
+npm test                                     # type check and unit tests
+npm run build                                # bundle into src/Avysen.UI/wwwroot/editor/
+
 # Shell (in shell/)
 npm ci
 npm run host                                 # publish the self-contained host into shell/host/
@@ -115,7 +119,7 @@ xvfb-run -a npm run test:e2e                 # Playwright smoke test (needs buil
 npm start                                    # open the app (on a desktop, not in the container)
 
 # Package
-node packaging/flatpak/generate-sources.mjs  # refresh the Flatpak's offline sources after dependency changes
+node packaging/flatpak/generate-sources.mjs  # refresh the Flatpak's offline sources after .NET, editor or shell dependency changes
 flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/flatpak/com.thesereyn.Avysen.yml
 dotnet publish src/Avysen.Host -c Release -r win-x64 --self-contained -o artifacts/host/win-x64     # and win-arm64
 (cd shell && npx electron-builder --config ../packaging/windows/electron-builder.yml --win --x64)   # and --arm64, on Windows

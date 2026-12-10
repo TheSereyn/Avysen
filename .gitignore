@@ -42,3 +42,7 @@ shell/host/
 /build/
 /repo/
 *.flatpak
+
+# Editor island (the bundle is built into Avysen.UI's static web assets by dotnet build)
+editor/node_modules/
+src/Avysen.UI/wwwroot/editor/

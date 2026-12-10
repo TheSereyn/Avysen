@@ -121,6 +121,7 @@ public static class AvysenHost
         builder.Services.AddSingleton<IBackupStore>(services => services.GetRequiredService<BackupStore>());
         builder.Services.AddSingleton<BackupService>();
         builder.Services.AddSingleton<ShellNotifications>();
+        builder.Services.AddSingleton<ExpectedSchema>();
         builder.Services.AddSingleton<IRestoreStore, RestoreStore>();
         builder.Services.AddSingleton<AppRestart>();
         builder.Services.AddSingleton<RestoreService>();
