@@ -39,7 +39,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<AreaService>();
         Services.AddSingleton<ITaskStore>(TaskStore);
         Services.AddSingleton<TaskService>();
-        CaptureStore = new MemoryCaptureStore(TaskStore, Time);
+        CaptureStore = new MemoryCaptureStore(TaskStore, Time, PageStore);
         Services.AddSingleton<ICaptureStore>(CaptureStore);
         Services.AddSingleton<CaptureService>();
         Services.AddSingleton<IPageStore>(PageStore);

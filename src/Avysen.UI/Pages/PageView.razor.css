@@ -60,3 +60,8 @@
 .backlinks a:hover {
   text-decoration: underline;
 }
+
+/* The capture the page was made from, as a task shows its own. */
+blockquote {
+  margin: 0;
+}

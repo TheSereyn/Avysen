@@ -1,7 +1,10 @@
+using Avysen.Core.Areas;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Records;
 using Avysen.Core.Tasks;
 using Avysen.Core.Tests.Areas;
+using Avysen.Core.Tests.Pages;
 using Avysen.Core.Tests.Tasks;
 using Avysen.Core.Time;
 using Microsoft.Extensions.Time.Testing;
@@ -11,6 +14,8 @@ namespace Avysen.Core.Tests.Captures;
 public class CaptureServiceTests
 {
     private readonly MemoryTaskStore _taskStore = new();
+    private readonly MemoryAreaStore _areaStore = new();
+    private readonly MemoryPageStore _pageStore = new();
     private readonly MemoryCaptureStore _store;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero));
     private readonly TaskService _tasks;
@@ -19,10 +24,10 @@ public class CaptureServiceTests
     public CaptureServiceTests()
     {
         _time.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Europe/London"));
-        _store = new MemoryCaptureStore(_taskStore);
+        _store = new MemoryCaptureStore(_taskStore, pages: _pageStore);
         var clock = new UserClock(_time);
-        _tasks = new TaskService(_taskStore, new MemoryAreaStore(), clock);
-        _captures = new CaptureService(_store, _tasks, clock);
+        _tasks = new TaskService(_taskStore, _areaStore, clock);
+        _captures = new CaptureService(_store, _tasks, new PageService(_pageStore, _areaStore, _time), clock);
     }
 
     [Test]
@@ -161,6 +166,66 @@ public class CaptureServiceTests
 
         await Assert.That(title.Length).IsEqualTo(WorkTask.TitleMaxLength);
         await Assert.That(title).EndsWith("…");
+    }
+
+    [Test]
+    public async Task A_capture_becomes_a_page_titled_from_its_first_line_with_the_rest_as_paragraphs()
+    {
+        var home = new Area { Name = "Home" };
+        await _areaStore.AddAsync(home);
+        var capture = await _captures.CaptureAsync("\n  Fence repair  \nPosts are rotten at the base.\r\n\nAsk for three quotes.", "https://example.com/fencing");
+
+        var page = await _captures.ProcessIntoPageAsync(capture, CaptureService.SuggestTitle(capture), home.Id);
+
+        var stored = (await _pageStore.FindAsync(page.Id))!;
+        await Assert.That((stored.Title, stored.AreaId, stored.DocumentType)).IsEqualTo(("Fence repair", (Guid?)home.Id, DocumentType.Note));
+        var document = PageService.ReadContent((await _pageStore.FindContentAsync(page.Id))!);
+        await Assert.That(document.Content!.Select(paragraph => paragraph.Content!.Single().Text ?? "")).IsEquivalentTo(
+            ["Posts are rotten at the base.", "Ask for three quotes.", "https://example.com/fencing"]);
+        await Assert.That(document.Content![2].Content!.Single().Marks!.Single().Attrs!["href"].GetString()).IsEqualTo("https://example.com/fencing");
+        await Assert.That(capture.State).IsEqualTo(CaptureState.Processed);
+        await Assert.That(_store.Outputs.Single().Kind).IsEqualTo(CaptureOutputKind.Page);
+        await Assert.That((await _captures.FindOriginAsync(page))!.Id).IsEqualTo(capture.Id);
+        await Assert.That(await _captures.ListInboxAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_one_line_capture_becomes_an_empty_page()
+    {
+        var capture = await _captures.CaptureAsync("Holiday ideas");
+
+        var page = await _captures.ProcessIntoPageAsync(capture, "Holiday ideas", null);
+
+        await Assert.That(PageService.ReadContent((await _pageStore.FindContentAsync(page.Id))!).Content!.Single().Content).IsNull();
+        await Assert.That((await _pageStore.FindAsync(page.Id))!.AreaId).IsNull();
+    }
+
+    [Test]
+    public async Task A_page_for_an_area_that_is_gone_or_with_no_title_saves_nothing()
+    {
+        var capture = await _captures.CaptureAsync("Fence repair");
+
+        await Assert.That(() => _captures.ProcessIntoPageAsync(capture, "Fence repair", Guid.CreateVersion7())).Throws<RuleException>();
+        await Assert.That(() => _captures.ProcessIntoPageAsync(capture, "   ", null)).Throws<RuleException>();
+
+        await Assert.That(capture.State).IsEqualTo(CaptureState.New);
+        await Assert.That(await _pageStore.ListAsync()).IsEmpty();
+        await Assert.That(_store.Outputs).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_failed_save_leaves_the_capture_new_and_one_already_processed_is_refused()
+    {
+        var capture = await _captures.CaptureAsync("Fence repair");
+        _store.FailNextSave = true;
+
+        await Assert.That(() => _captures.ProcessIntoPageAsync(capture, "Fence repair", null)).ThrowsException();
+        await Assert.That(capture.State).IsEqualTo(CaptureState.New);
+        await Assert.That(capture.ProcessedAt).IsNull();
+
+        await _captures.ProcessIntoPageAsync(capture, "Fence repair", null);
+        await Assert.That(() => _captures.ProcessIntoPageAsync(capture, "Fence repair", null)).Throws<RuleException>();
+        await Assert.That(await _pageStore.ListAsync()).HasSingleItem();
     }
 
     private static TaskDetails Details(string title) =>

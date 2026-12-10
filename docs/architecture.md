@@ -161,7 +161,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 
 **Search** is an FTS5 index over titles, page text, task notes and capture text. It is derived data and can be rebuilt at any time.
 
-**Captures** keep their text exactly as typed, with an optional http or https link, in `Captures`. Processing one into a task is a single `SaveChanges`: the task, its first activity entry, the capture's new state (processed) and a `CaptureOutputs` row linking the capture to the task are written together or not at all, which a test checks by failing the last insert. A `CaptureOutputs` row names the produced record's type and ID without a foreign key, so pages and events can be produced the same way later. Processed and discarded captures are kept, so a task's page can show the capture it came from as its origin.
+**Captures** keep their text exactly as typed, with an optional http or https link, in `Captures`. Processing one into a task is a single `SaveChanges`: the task, its first activity entry, the capture's new state (processed) and a `CaptureOutputs` row linking the capture to the task are written together or not at all, which a test checks by failing the last insert. Processing one into a page is the same: the page, its content, the capture's new state and the `CaptureOutputs` row are one `SaveChanges`, also checked by failing the last insert. The page is a Note titled from the capture's first line, with each later line that has text as a paragraph and the link, if any, as a last paragraph linking to it. A `CaptureOutputs` row names the produced record's type (`Task` or `Page`) and ID without a foreign key, so events can be produced the same way later. Processed and discarded captures are kept, so a task's or page's screen can show the capture it came from as its origin.
 
 **Activity log** records task and project status changes, due date changes and moves, with timestamps, and marks AI-originated changes. There is no sync journal or event sourcing. Task entries live in `TaskActivity`, written in the same transaction as the change they describe, with the old and new values as invariant text (a status name, an ISO date with an optional UTC instant, or an area ID).
 
@@ -255,7 +255,7 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 
 **Built-in views:** Inbox, Today, Upcoming, Overdue, Waiting, All tasks; each project's list, board and outline; each area's overview; Archive; Trash.
 
-- Inbox holds unprocessed captures only, not tasks. Each one can be processed into a task, with a title suggested from its first line, an area and a due date, or discarded with undo. Captures can also be added there by typing. Today, Upcoming, Overdue, Waiting and All tasks are task filters defined in `TaskViews` and shown by one `TaskView` component:
+- Inbox holds unprocessed captures only, not tasks. Each one can be processed into a task, with a title suggested from its first line, an area and a due date, or into a page, with a title and an area, or discarded with undo. Captures can also be added there by typing. Today, Upcoming, Overdue, Waiting and All tasks are task filters defined in `TaskViews` and shown by one `TaskView` component:
   - **Today:** open tasks that are overdue or due today.
   - **Upcoming:** open tasks due after today, grouped by due bucket.
   - **Overdue:** open tasks due before today.

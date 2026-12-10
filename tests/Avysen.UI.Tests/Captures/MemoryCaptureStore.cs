@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Records;
 using Avysen.Core.Tasks;
 using Avysen.UI.Tests.Tasks;
@@ -10,7 +11,7 @@ namespace Avysen.UI.Tests.Captures;
 /// A capture store in memory that hands out copies and checks revisions like the real one, and
 /// stamps the created time from <paramref name="time"/> when given one.
 /// </summary>
-internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? time = null) : ICaptureStore
+internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? time = null, IPageStore? pages = null) : ICaptureStore
 {
     private readonly Dictionary<Guid, Capture> _captures = [];
 
@@ -68,6 +69,16 @@ internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? ti
         capture.Revision++;
         _captures[capture.Id] = Copy(capture);
         Outputs.Add(new CaptureOutput { Id = Guid.CreateVersion7(), CaptureId = capture.Id, Kind = CaptureOutputKind.Task, RecordId = task.Id });
+    }
+
+    public async Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, CancellationToken cancellationToken = default)
+    {
+        Fail();
+        Check(capture);
+        await (pages ?? throw new InvalidOperationException("This store was made without pages.")).AddAsync(page, content, cancellationToken);
+        capture.Revision++;
+        _captures[capture.Id] = Copy(capture);
+        Outputs.Add(new CaptureOutput { Id = Guid.CreateVersion7(), CaptureId = capture.Id, Kind = CaptureOutputKind.Page, RecordId = page.Id });
     }
 
     public Task<Capture?> FindOriginAsync(Guid recordId, CancellationToken cancellationToken = default) =>

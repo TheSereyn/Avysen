@@ -1,11 +1,12 @@
+using Avysen.Core.Pages;
 using Avysen.Core.Records;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 
 namespace Avysen.Core.Captures;
 
-/// <summary>Saves captures to the Inbox and processes them into tasks or discards them.</summary>
-public sealed class CaptureService(ICaptureStore store, TaskService tasks, UserClock clock)
+/// <summary>Saves captures to the Inbox and processes them into tasks or pages, or discards them.</summary>
+public sealed class CaptureService(ICaptureStore store, TaskService tasks, PageService pages, UserClock clock)
 {
     /// <summary>Saves text, and an optional link, to the Inbox. The text is kept exactly as typed.</summary>
     public async Task<Capture> CaptureAsync(string text, string? link = null, CancellationToken cancellationToken = default)
@@ -46,6 +47,38 @@ public sealed class CaptureService(ICaptureStore store, TaskService tasks, UserC
         return task;
     }
 
+    /// <summary>
+    /// Creates a page from a new capture and marks the capture processed, in one transaction. The page holds
+    /// the capture's text after its first line, a paragraph to a line, and its link last. The capture stays as
+    /// the page's origin.
+    /// </summary>
+    /// <param name="capture">A new capture.</param>
+    /// <param name="title">The page's title, which <see cref="SuggestTitle"/> gives from the first line.</param>
+    /// <param name="areaId">The Area the page is about, or null for none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="RuleException">The capture isn't new, the title is empty or too long, or the Area is gone; nothing was saved.</exception>
+    /// <exception cref="RecordConflictException">The capture was changed elsewhere; nothing was saved.</exception>
+    public async Task<LibraryPage> ProcessIntoPageAsync(Capture capture, string title, Guid? areaId, CancellationToken cancellationToken = default)
+    {
+        CheckNew(capture);
+        var (page, content) = await pages.PrepareAsync(title, areaId, PageDocument(capture), cancellationToken);
+        await SaveStateAsync(capture, CaptureState.Processed, () => store.ProcessIntoPageAsync(capture, page, content, cancellationToken));
+        return page;
+    }
+
+    /// <summary>A page's content from a capture: each line after the first that has text is a paragraph, then the link.</summary>
+    public static DocumentNode PageDocument(Capture capture)
+    {
+        var lines = capture.Text.Split('\n').Select(line => line.TrimEnd('\r').Trim()).Where(line => line.Length > 0).Skip(1);
+        var paragraphs = lines.Select(line => DocumentSchema.Paragraph(line)).ToList();
+        if (capture.Link is { } link)
+        {
+            paragraphs.Add(DocumentSchema.Paragraph(link, link));
+        }
+
+        return paragraphs.Count > 0 ? new DocumentNode { Type = "doc", Content = paragraphs } : DocumentSchema.Empty();
+    }
+
     /// <summary>Marks a new capture discarded. <see cref="RestoreAsync"/> undoes it.</summary>
     public Task DiscardAsync(Capture capture, CancellationToken cancellationToken = default)
     {
@@ -68,11 +101,16 @@ public sealed class CaptureService(ICaptureStore store, TaskService tasks, UserC
     public Task<Capture?> FindOriginAsync(WorkTask task, CancellationToken cancellationToken = default) =>
         store.FindOriginAsync(task.Id, cancellationToken);
 
-    /// <summary>A title for a task made from the capture: its first line, shortened to fit.</summary>
+    /// <summary>The capture a page was made from, or null if it was made some other way.</summary>
+    public Task<Capture?> FindOriginAsync(LibraryPage page, CancellationToken cancellationToken = default) =>
+        store.FindOriginAsync(page.Id, cancellationToken);
+
+    /// <summary>A title for a task or page made from the capture: its first line, shortened to fit either.</summary>
     public static string SuggestTitle(Capture capture)
     {
         var line = capture.Text.Split('\n').Select(part => part.Trim()).FirstOrDefault(part => part.Length > 0) ?? "";
-        return line.Length <= WorkTask.TitleMaxLength ? line : line[..(WorkTask.TitleMaxLength - 1)].TrimEnd() + "…";
+        var limit = Math.Min(WorkTask.TitleMaxLength, LibraryPage.TitleMaxLength);
+        return line.Length <= limit ? line : line[..(limit - 1)].TrimEnd() + "…";
     }
 
     private static void CheckNew(Capture capture)

@@ -1,3 +1,4 @@
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 
 namespace Avysen.Core.Captures;
@@ -23,6 +24,13 @@ public interface ICaptureStore
     /// </summary>
     /// <exception cref="Records.RecordConflictException">The capture was changed since it was read; nothing was saved.</exception>
     Task ProcessAsync(Capture capture, WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// In one transaction: adds the page and its content, saves the capture's new state and records the page as
+    /// the capture's output.
+    /// </summary>
+    /// <exception cref="Records.RecordConflictException">The capture was changed since it was read; nothing was saved.</exception>
+    Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, CancellationToken cancellationToken = default);
 
     /// <summary>The capture that produced a record, or null if it didn't come from one.</summary>
     Task<Capture?> FindOriginAsync(Guid recordId, CancellationToken cancellationToken = default);

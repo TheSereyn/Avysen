@@ -380,4 +380,22 @@ public class PageScreensTests
 
     private static AngleSharp.Dom.IElement Link<T>(IRenderedComponent<T> screen, string title) where T : Microsoft.AspNetCore.Components.IComponent =>
         screen.FindAll(".page-tree a").Single(link => link.TextContent == title);
+
+    [Test]
+    public async Task A_page_made_from_a_capture_shows_it_as_its_origin()
+    {
+        using var context = new AppTestContext();
+        var capture = await context.Captures.CaptureAsync("Fence repair\nPosts are rotten.", "https://example.com/fencing");
+        var page = await context.Captures.ProcessIntoPageAsync(capture, "Fence repair", null);
+        var other = await context.Pages.CreateAsync("Made here");
+
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+
+        var origin = screen.Find("#origin-heading").ParentElement!;
+        await Assert.That(origin.QuerySelector(".text")!.TextContent).IsEqualTo("Fence repair\nPosts are rotten.");
+        await Assert.That(origin.QuerySelector("a")!.GetAttribute("href")).IsEqualTo("https://example.com/fencing");
+
+        var plain = context.Render<PageView>(parameters => parameters.Add(p => p.Id, other.Id));
+        await Assert.That(plain.FindAll("#origin-heading")).IsEmpty();
+    }
 }
