@@ -55,6 +55,7 @@ public static partial class DocumentSchema
         ["blockquote"] = new("block+", Block),
         ["codeBlock"] = new("text*", Block, Attrs(("language", null, value => IsNull(value) || IsLanguage(value))), Marks: ""),
         ["horizontalRule"] = new("", Block),
+        ["callout"] = new("block+", Block),
         ["bulletList"] = new("listItem+", "block list"),
         ["orderedList"] = new("listItem+", "block list", Attrs(
             ("start", 1, value => IsInt(value, int.MinValue, int.MaxValue)),

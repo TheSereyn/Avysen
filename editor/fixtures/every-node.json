@@ -44,6 +44,7 @@
     { "type": "blockquote", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Sow after the last frost." }] }] },
     { "type": "codeBlock", "attrs": { "language": "c++" }, "content": [{ "type": "text", "text": "rows = 4;" }] },
     { "type": "horizontalRule" },
+    { "type": "callout", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Frost is due on Friday." }] }] },
     {
       "type": "table",
       "content": [

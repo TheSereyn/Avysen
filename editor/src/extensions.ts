@@ -1,4 +1,4 @@
-import type { AnyExtension } from '@tiptap/core';
+import { InputRule, type AnyExtension } from '@tiptap/core';
 import Blockquote from '@tiptap/extension-blockquote';
 import Bold from '@tiptap/extension-bold';
 import Code from '@tiptap/extension-code';
@@ -15,12 +15,16 @@ import Strike from '@tiptap/extension-strike';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import Text from '@tiptap/extension-text';
 import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extensions';
+import { Callout } from './callout.ts';
 import { TaskRef, type EmbedComponents } from './embeds.ts';
+import { SlashMenu } from './slashMenu.ts';
 
 /** What the page tells the editor when it creates it. */
 export interface ExtensionOptions {
   /** The Blazor root component registered for each kind of embed. */
   embeds: EmbedComponents;
+  /** The element the editor is in, which holds its menus. */
+  container?: HTMLElement | null;
 }
 
 /** The extensions every Avysen editor uses. Their node and mark types are the document schema. */
@@ -42,15 +46,33 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
       addAttributes() {
         return { href: { default: null, parseHTML: (element) => element.getAttribute('href') }, title: { default: null } };
       },
+      // [text](https://address) becomes a link, as in Markdown.
+      addInputRules() {
+        return [
+          new InputRule({
+            find: /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i,
+            handler: ({ state, range, match }) => {
+              const [, text, href] = match;
+              if (!text || !href) {
+                return null;
+              }
+
+              state.tr.replaceWith(range.from, range.to, state.schema.text(text, [this.type.create({ href })])).removeStoredMark(this.type);
+            },
+          }),
+        ];
+      },
     }).configure({ openOnClick: false, autolink: true, protocols: [], isAllowedUri: (url) => /^https?:\/\//i.test(url) }),
     Blockquote,
     CodeBlock,
     HorizontalRule,
+    Callout,
     BulletList,
     OrderedList,
     ListItem,
     TaskList,
-    TaskItem.configure({ nested: true }),
+    // A checklist item is page content, not a task, and its box is named by its text.
+    TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => `Checklist item: ${node.textContent || 'empty'}` } }),
     ListKeymap,
     // Without resizing, so columns are never sized by style attributes, which the Content Security Policy blocks.
     Table.configure({ resizable: false }),
@@ -62,5 +84,6 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Dropcursor,
     Gapcursor,
     TrailingNode,
+    SlashMenu.configure({ container: options.container ?? null }),
   ];
 }

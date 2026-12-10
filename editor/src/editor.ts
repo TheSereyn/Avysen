@@ -34,7 +34,7 @@ export interface EditorHandle {
 export function mount(element: HTMLElement, options: MountOptions): EditorHandle {
   const editor = new Editor({
     element,
-    extensions: extensions({ embeds: options.embeds }),
+    extensions: extensions({ embeds: options.embeds, container: element }),
     content: options.content,
     // The Content Security Policy blocks inline style elements, so the editor's styles are in Avysen.UI's CSS.
     injectCSS: false,
