@@ -24,7 +24,7 @@ public class DocumentSchemaTests
     {
         var document = DocumentSchema.Read(_everyNode);
 
-        await Assert.That(document.Content!.Count).IsEqualTo(13);
+        await Assert.That(document.Content!.Count).IsEqualTo(15);
         await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(DocumentSchema.Write(document)), JsonNode.Parse(_everyNode))).IsTrue();
     }
 
@@ -39,11 +39,13 @@ public class DocumentSchemaTests
     }
 
     [Test]
-    public async Task Finds_the_pages_and_areas_it_links_to_and_the_tasks_it_embeds_each_once()
+    public async Task Finds_the_pages_and_areas_it_links_to_and_the_tasks_and_files_it_embeds_each_once()
     {
         var page = Guid.CreateVersion7();
         var area = Guid.CreateVersion7();
         var task = Guid.CreateVersion7();
+        var image = Guid.CreateVersion7();
+        var file = Guid.CreateVersion7();
         var json = $$$"""
             {"type":"doc","content":[
               {"type":"paragraph","content":[
@@ -53,13 +55,16 @@ public class DocumentSchemaTests
                 {"type":"recordLink","attrs":{"kind":"area","id":"{{{area}}}"}},
                 {"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com/","title":null}}],"text":"web"}]},
               {"type":"taskRef","attrs":{"taskId":"{{{task}}}"}},
-              {"type":"blockquote","content":[{"type":"taskRef","attrs":{"taskId":"{{{task}}}"}}]}]}
+              {"type":"blockquote","content":[{"type":"taskRef","attrs":{"taskId":"{{{task}}}"}}]},
+              {"type":"image","attrs":{"id":"{{{image}}}","alt":"Garden"}},
+              {"type":"callout","content":[{"type":"attachment","attrs":{"id":"{{{file}}}","name":"Manual.pdf"}},{"type":"image","attrs":{"id":"{{{image}}}"}}]}]}
             """;
 
         var links = DocumentSchema.LinksOf(DocumentSchema.Read(json));
 
         await Assert.That(links).IsEquivalentTo(
-            [(RecordKind.Page, page, LinkKind.Mention), (RecordKind.Area, area, LinkKind.Mention), (RecordKind.Task, task, LinkKind.Embed)],
+            [(RecordKind.Page, page, LinkKind.Mention), (RecordKind.Area, area, LinkKind.Mention), (RecordKind.Task, task, LinkKind.Embed),
+                (RecordKind.Attachment, image, LinkKind.Embed), (RecordKind.Attachment, file, LinkKind.Embed)],
             CollectionOrdering.Any);
     }
 
@@ -100,6 +105,14 @@ public class DocumentSchemaTests
     [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193a1b2-0000-7000-8000-000000000002"},"content":[{"type":"text","text":"x"}]}]}]}""", "text in a link")]
     [Arguments("""{"type":"doc","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193a1b2-0000-7000-8000-000000000002"}}]}""", "link outside a paragraph")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef"}]}""", "embed without a task")]
+    [Arguments("""{"type":"doc","content":[{"type":"image"}]}""", "image without a file")]
+    [Arguments("""{"type":"doc","content":[{"type":"image","attrs":{"id":"../../avysen.db"}}]}""", "image with a path")]
+    [Arguments("""{"type":"doc","content":[{"type":"image","attrs":{"id":"0193A1B2-0000-7000-8000-000000000004"}}]}""", "image id in capitals")]
+    [Arguments("""{"type":"doc","content":[{"type":"image","attrs":{"id":"0193a1b2-0000-7000-8000-000000000004","src":"https://example.com/a.png"}}]}""", "image with an address")]
+    [Arguments("""{"type":"doc","content":[{"type":"image","attrs":{"id":"0193a1b2-0000-7000-8000-000000000004","alt":null}}]}""", "image text not text")]
+    [Arguments("""{"type":"doc","content":[{"type":"attachment","attrs":{"id":"0193a1b2-0000-7000-8000-000000000005"}}]}""", "file without a name")]
+    [Arguments("""{"type":"doc","content":[{"type":"attachment","attrs":{"id":"0193a1b2-0000-7000-8000-000000000005","name":""}}]}""", "file with an empty name")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"image","attrs":{"id":"0193a1b2-0000-7000-8000-000000000004"}}]}]}""", "image inside text")]
     [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"area":"elsewhere"}}]}""", "task list in an unknown area")]
     [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"area":"0193A1B2-0000-7000-8000-000000000002"}}]}""", "task list area in capitals")]
     [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"subAreas":"yes"}}]}""", "task list sub-areas as text")]

@@ -6,6 +6,7 @@
 @inject AreaTreeState AreaTree
 @inject NavigationManager Navigation
 @inject ToastService Toasts
+@inject AttachmentService Attachments
 @inject ILogger<PageView> Logger
 
 @if (_loaded && _node is null)
@@ -52,6 +53,7 @@ else if (_node is not null)
             <DocumentEditor @key="_content" @ref="_editor" Content="document" Label="Content" Width="shownPage.Width" Save="_save" OnTooLarge="ShowTooLarge"
                             LinkTargets="_linkTargets" FindLinkTargets="FindLinkTargetsAsync" DescribeLinkTarget="DescribeLinkTargetAsync"
                             Embeds="_embeds" PageAreaId="shownPage.AreaId" CreateTask="CreateTaskHereAsync"
+                            AttachFile="AttachFileAsync" FileTooLarge="ShowFileTooLarge"
                             StatusChanged="status => _saveStatus = status" />
         }
 
@@ -410,6 +412,30 @@ else if (_node is not null)
         _creatingTask?.TrySetResult(null);
         _creatingTask = null;
     }
+
+    /// <summary>Stores a file added to the page. The bytes are written and checked before the editor inserts it.</summary>
+    private async Task<Attachment?> AttachFileAsync(Stream content, string name, string type, long size)
+    {
+        try
+        {
+            return await Attachments.AddAsync(content, name, type, size);
+        }
+        catch (AttachmentTooLargeException)
+        {
+            ShowFileTooLarge(name);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JSException or OperationCanceledException)
+        {
+            // Neither the file's name nor the folder's path is logged: either can be personal.
+            Logger.LogWarning("A file couldn't be added to a page: {Failure}", exception.GetType().Name);
+            Toasts.Show($"“{AttachmentService.CleanName(name)}” couldn't be added. Try again.");
+            return null;
+        }
+    }
+
+    private void ShowFileTooLarge(string name) =>
+        Toasts.Show($"“{AttachmentService.CleanName(name)}” is larger than {AttachmentService.MaxSizeText}, so it can't be added.");
 
     private Task SetTypeAsync() => RunAsync(page => Pages.SetTypeAsync(page, _type));
 

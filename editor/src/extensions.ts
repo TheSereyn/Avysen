@@ -15,6 +15,7 @@ import Strike from '@tiptap/extension-strike';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import Text from '@tiptap/extension-text';
 import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extensions';
+import { Attachment, Attachments, Image, type StoredAttachment } from './attachments.ts';
 import { Callout } from './callout.ts';
 import { TaskQuery, TaskRef, type EmbedComponents, type EmbedContext } from './embeds.ts';
 import { LinkPicker } from './linkPicker.ts';
@@ -37,6 +38,12 @@ export interface ExtensionOptions {
   findLinkTargets?: ((query: string) => Promise<LinkTarget[]>) | null;
   /** Describes a link target the editor wasn't told of. */
   describeLinkTarget?: ((kind: LinkKind, id: string) => Promise<LinkTarget | null>) | null;
+  /** Stores a pasted, dropped or chosen file; without it, files can't be added. */
+  uploadFile?: ((file: File) => Promise<StoredAttachment | null>) | null;
+  /** Says a file is too large to add, without sending it. */
+  refuseFile?: ((file: File) => void) | null;
+  /** The largest file that may be added, in bytes. */
+  maxFileSize?: number;
 }
 
 /** The extensions every Avysen editor uses. Their node and mark types are the document schema. */
@@ -101,6 +108,9 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     TableRow,
     TableHeader,
     TableCell,
+    Image,
+    Attachment,
+    Attachments.configure({ upload: options.uploadFile ?? null, refuse: options.refuseFile ?? null, maxSize: options.maxFileSize ?? 0 }),
     TaskRef.configure({ component: options.embeds.taskRef ?? null, createTask: options.createTask ?? null }),
     TaskQuery.configure({ component: options.embeds.taskQuery ?? null, context: () => options.embedContext ?? {} }),
     UndoRedo,

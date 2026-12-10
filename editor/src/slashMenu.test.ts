@@ -28,7 +28,8 @@ test('the menu offers every block in the schema', () => {
     .filter((type) => type.spec.group?.split(' ').includes('block'))
     .map((type) => type.name)
     .filter((name) => !notYetInTheMenu.includes(name));
-  const offered = slashItems.map((item) => item.id.replace(/^heading\d$/, 'heading'));
+  // One item adds a file, which shows as an image or a download by what it is.
+  const offered = slashItems.flatMap((item) => (item.id === 'file' ? ['image', 'attachment'] : [item.id.replace(/^heading\d$/, 'heading')]));
 
   assert.deepEqual([...new Set(offered)].sort(), blocks.sort());
   assert.ok(notYetInTheMenu.every((name) => !offered.includes(name)), 'a block that is in the menu should come off the list above');
@@ -45,4 +46,13 @@ test('the task embeds are offered only where the page can show them and make tas
   assert.equal(item('taskQuery')?.available?.(none), false);
   assert.equal(item('taskRef')?.available?.(both), true);
   assert.equal(item('taskQuery')?.available?.(both), true);
+});
+
+test('images and files are offered only where the page can store them', () => {
+  const editorWith = (upload: unknown) =>
+    ({ extensionManager: { extensions: [{ name: 'attachments', options: { upload, refuse: null, maxSize: 1 } }] } }) as unknown as Editor;
+  const item = slashItems.find((candidate) => candidate.id === 'file');
+
+  assert.equal(item?.available?.(editorWith(null)), false);
+  assert.equal(item?.available?.(editorWith(async () => null)), true);
 });

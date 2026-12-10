@@ -81,6 +81,17 @@
     [Parameter]
     public Func<RecordKind, Guid, Task<LinkTarget?>>? DescribeLinkTarget { get; set; }
 
+    /// <summary>
+    /// Stores a pasted, dropped or chosen file, given its bytes, name, the type it came with and its size, and
+    /// gives the attachment, or null if it wasn't stored. Without it, files can't be added.
+    /// </summary>
+    [Parameter]
+    public Func<Stream, string, string, long, Task<Attachment?>>? AttachFile { get; set; }
+
+    /// <summary>A file, by its name, was larger than <see cref="AttachmentService.MaxSize"/>, so it wasn't sent.</summary>
+    [Parameter]
+    public EventCallback<string> FileTooLarge { get; set; }
+
     public DocumentSaveStatus Status { get; private set; } = DocumentSaveStatus.Saved;
 
     /// <summary>The document as the editor has it now.</summary>
@@ -138,6 +149,32 @@
     [JSInvokable]
     public async Task<string?> CreateTaskHere() =>
         CreateTask is not null && await CreateTask() is { } taskId ? taskId.ToString("D") : null;
+
+    /// <summary>
+    /// The island sends a file as a stream, so its size isn't bound by a message's; the attachment it gives
+    /// back is stored and checked, ready for the island to insert.
+    /// </summary>
+    [JSInvokable]
+    public async Task<EditorAttachment?> AttachFileFor(IJSStreamReference content, string name, string type, long size)
+    {
+        if (AttachFile is null)
+        {
+            return null;
+        }
+
+        if (size > AttachmentService.MaxSize)
+        {
+            await FileTooLarge.InvokeAsync(name);
+            return null;
+        }
+
+        await using var stream = await content.OpenReadStreamAsync(AttachmentService.MaxSize);
+        return await AttachFile(stream, name, type, size) is { } attachment ? EditorAttachment.From(attachment) : null;
+    }
+
+    /// <summary>The island found a file too large to send.</summary>
+    [JSInvokable]
+    public Task RefuseFile(string name) => FileTooLarge.InvokeAsync(name);
 
     /// <summary>The island says the editor has lost focus.</summary>
     [JSInvokable]
@@ -248,7 +285,7 @@
 
         try
         {
-            _listener = Save is null && FindLinkTargets is null && CreateTask is null ? null : DotNetObjectReference.Create(this);
+            _listener = Save is null && FindLinkTargets is null && CreateTask is null && AttachFile is null ? null : DotNetObjectReference.Create(this);
             _shownAreaId = PageAreaId;
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
             _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new
@@ -261,6 +298,7 @@
                 links = FindLinkTargets is not null,
                 embedContext = new { pageAreaId = PageAreaId?.ToString("D") },
                 tasks = CreateTask is not null,
+                maxFileSize = AttachFile is null ? (long?)null : AttachmentService.MaxSize,
             });
         }
         catch (JSDisconnectedException)

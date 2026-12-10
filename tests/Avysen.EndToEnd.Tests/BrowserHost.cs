@@ -48,6 +48,9 @@ internal sealed class BrowserHost : IAsyncDisposable
 
     public IServiceProvider Services => _app.Services;
 
+    /// <summary>The host's data directory, made for this test.</summary>
+    public string DataDirectory => _dataDirectory;
+
     /// <summary>Everything the host has logged, at every level.</summary>
     public CapturedLogs Logs { get; }
 

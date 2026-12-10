@@ -82,7 +82,7 @@ public class DocumentBlockTests
         var menu = Menu(host);
         await Assertions.Expect(menu).ToBeVisibleAsync();
         await Assertions.Expect(menu.GetByRole(AriaRole.Option)).ToHaveTextAsync(
-            ["Text", "Heading 1", "Heading 2", "Heading 3", "Bulleted list", "Numbered list", "Checklist", "Quote", "Code block", "Callout", "Create task here", "Task list", "Divider"]);
+            ["Text", "Heading 1", "Heading 2", "Heading 3", "Bulleted list", "Numbered list", "Checklist", "Quote", "Code block", "Callout", "Create task here", "Task list", "Image or file", "Divider"]);
         await Assertions.Expect(menu.GetByRole(AriaRole.Option, new() { Name = "Text" })).ToHaveAttributeAsync("aria-selected", "true");
 
         // The text keeps focus, and says which option is chosen.

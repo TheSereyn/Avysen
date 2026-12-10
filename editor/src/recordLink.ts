@@ -33,7 +33,7 @@ declare module '@tiptap/core' {
   }
 }
 
-const recordId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const recordId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const key = (kind: string, id: string) => `${kind}:${id}`;
 

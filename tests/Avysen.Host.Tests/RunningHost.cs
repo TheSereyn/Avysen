@@ -32,6 +32,9 @@ internal sealed class RunningHost : IAsyncDisposable
 
     public string DataDirectory { get; }
 
+    /// <summary>The host's services, to set up what a test needs through the app's own services.</summary>
+    public IServiceProvider Services => _app.Services;
+
     public static Task<RunningHost> StartAsync(params string[] args) => StartAsync(NewDataDirectory(), args);
 
     /// <summary>Starts the host on a data directory the test owns, which is left in place after disposal.</summary>

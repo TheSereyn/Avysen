@@ -66,6 +66,8 @@
         }
       ]
     },
+    { "type": "image", "attrs": { "id": "0193a1b2-0000-7000-8000-000000000004", "alt": "The garden in spring" } },
+    { "type": "attachment", "attrs": { "id": "0193a1b2-0000-7000-8000-000000000005", "name": "Boiler manual.pdf" } },
     { "type": "taskRef", "attrs": { "taskId": "0193a1b2-0000-7000-8000-000000000002" } },
     { "type": "taskQuery", "attrs": { "area": "0193a1b2-0000-7000-8000-000000000003", "subAreas": false, "status": "done", "due": "next7Days", "priority": "high" } },
     { "type": "paragraph" }

@@ -334,3 +334,29 @@
 .document-editor ::deep .record-link:is([data-state="deleted"], [data-state="missing"]) {
     text-decoration: line-through;
 }
+
+/* An image added to the page: as wide as the text at most, never stretched. */
+.document-editor ::deep .attachment-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+}
+
+.document-editor ::deep .attachment-image.ProseMirror-selectednode {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Any other file: its name, to download, in a frame like an embed's. */
+.document-editor ::deep .attachment {
+    padding: var(--space-8) var(--space-12);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+}
+
+.document-editor ::deep .attachment.ProseMirror-selectednode {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+}

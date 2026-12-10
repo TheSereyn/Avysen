@@ -30,6 +30,8 @@ public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options, T
 
     public DbSet<Core.Pages.RecordLink> Links => Set<Core.Pages.RecordLink>();
 
+    public DbSet<Core.Attachments.Attachment> Attachments => Set<Core.Attachments.Attachment>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         var stamps = RecordStamps.Apply(ChangeTracker, timeProvider.GetUtcNow());
