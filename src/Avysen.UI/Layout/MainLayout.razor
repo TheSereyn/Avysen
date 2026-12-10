@@ -1,7 +1,8 @@
 @inherits LayoutComponentBase
 
-@* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. *@
-<div class="app" tabindex="-1" @ref="_frame" @onkeydown="OnKeyDown">
+@* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. It says when the
+   page has become interactive, which browser tests wait for. *@
+<div class="app" tabindex="-1" data-interactive="@(RendererInfo.IsInteractive ? "true" : null)" @ref="_frame" @onkeydown="OnKeyDown">
     @* An open dialog makes everything behind it inert, so focus stays in the dialog. *@
     <div class="app-body" inert="@DialogOpen">
         <Sidebar OnNewTask="NewTaskFromButton" OnShowShortcuts="ShowHelpFromButton" @ref="_sidebar" />

@@ -116,13 +116,13 @@ Rules:
 | Container | Optional level inside a project, typed Group or Objective | Belongs to one project, optional parent container. At most two container levels, in either order. Name, type, order, optional target date. Progress derived from the tasks beneath it. The type is a label only in the MVP. Stored in its own self-referencing table, separate from tasks. |
 | Task (`WorkTask` in code) | A single action | Optional project (directly or in any of its containers), or an Area, or neither. Status: to do, in progress, waiting, done, cancelled. Priority, due date, optional due time, repeat rule. |
 | Subtask | Smaller step under a task | A task with a parent task; one level only. A parent cannot be completed while subtasks are open unless the user confirms completing them all. |
-| Page | A document or a dashboard | One tree of pages (parent optional). Optional context: the Area or Project it is about. Kind: document or dashboard. Document type label. |
+| Page (`LibraryPage` in code) | A document or a dashboard | One tree of pages (parent optional, no cycles). Title. Optional context: the Area or Project it is about. Kind: document or dashboard. Document type (Note, Reference, Meeting, Journal or Decision) and width (readable, wide or full), stored as fixed numbers. |
 | Event | Appointment in time | Timed (start, end, time zone) or all-day (dates). Optional repeat rule. Optional links to tasks, projects and pages. |
 | Work block | Time set aside for a task | Belongs to one task. Timed only. Moving it never changes the task's due date. |
 | Tag | Lightweight label | Many-to-many with tasks, projects and pages. |
 | Link | Relationship between two records | Source, target, kind (mention, embed, related). Mostly maintained automatically from page content. |
 
-The domain task type is named `WorkTask` to avoid clashing with `System.Threading.Tasks.Task`.
+The domain task type is named `WorkTask` to avoid clashing with `System.Threading.Tasks.Task`, and the page type `LibraryPage` to avoid clashing with the `Page` component every screen is drawn in.
 
 **Ownership and lifecycle**
 
@@ -132,6 +132,8 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Archive is a reversible visibility flag, separate from status. Delete moves to trash; trash empties after 30 days or on request.
 - Archiving or deleting an Area does the same to its sub-areas, in one transaction. A toast then offers Undo, which brings back exactly the areas that changed with it, in one transaction; sub-areas that were already archived or deleted stay so. Sibling Areas sort by name in natural order.
 - Tasks in an archived or deleted Area are hidden from every view built on the task filter, but the tasks themselves aren't changed: the filter checks the area's state when it queries. Restoring the area brings its tasks back exactly as they were. A task opened by its link names its archived or deleted area.
+- Archiving or deleting a page does the same to the pages beneath it, in one transaction, with the same Undo as for Areas. A move that would put a page inside itself or a page beneath it is refused. A page made inside another takes its Area. Sibling pages sort by title in natural order.
+- Archiving or deleting an Area never changes the pages about it. They stay in the page tree, and a page opened names its area's state, as a task does.
 - Removing an embed or a link never deletes the target record.
 
 **Common fields on every record:** ID (UUID v7, generated locally), created and updated times, revision number, archived flag, deleted time.
@@ -402,7 +404,7 @@ Use these before considering a library.
 | End to end, shell | Playwright's Electron support | Start-up, tray, close to tray, single instance, notifications, quick capture |
 | Release checks | Manual checklist | Flatpak on KDE Wayland, Windows installers, sleep and resume, upgrade from the previous version |
 
-`tests/Avysen.EndToEnd.Tests` starts the host in-process for each test, in the Development environment so it serves static web assets from the build, and signs a Chromium page in through `/launch`. Its own test pages are added through `AvysenHost.Create`'s `configure` hook and `RouteAssemblies`, so they are never reachable in the app. Playwright installs Chromium on the first run.
+`tests/Avysen.EndToEnd.Tests` starts the host in-process for each test, in the Development environment so it serves static web assets from the build, and signs a Chromium page in through `/launch`. Its own test pages are added through `AvysenHost.Create`'s `configure` hook and `RouteAssemblies`, so they are never reachable in the app. A test waits for `data-interactive` on the app's frame, which the layout sets once the circuit is live, before it acts on a page. Playwright installs Chromium on the first run.
 
 Data tests use real SQLite, never an in-memory substitute. Test data is synthetic. `tools/Avysen.SampleData` fills a data directory with realistic synthetic data, up to the full test dataset, by calling the application services as a user would while moving its clock through six months of history. There is no coverage percentage gate, but critical paths must be tested. These tests are required for the MVP:
 

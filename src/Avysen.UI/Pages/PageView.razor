@@ -1,0 +1,292 @@
+@page "/pages/{Id:guid}"
+@implements IDisposable
+@inject PageService Pages
+@inject AreaService Areas
+@inject AreaTreeState AreaTree
+@inject NavigationManager Navigation
+@inject ToastService Toasts
+
+@if (_loaded && _node is null)
+{
+    <PageTitle>Page not found · Avysen</PageTitle>
+    <Page>
+        <PageHeader Title="Page not found" />
+        <p>This page has been archived, deleted or never existed. <a href="pages">See all pages</a>.</p>
+    </Page>
+}
+else if (_node is not null)
+{
+    var shownPage = _node.Page;
+    <PageTitle>@shownPage.Title · Avysen</PageTitle>
+    <Page>
+        <PageHeader Title="@shownPage.Title">
+            <Breadcrumbs>
+                <a href="pages">Pages</a>
+                @foreach (var ancestor in PageService.AncestorsOf(shownPage.Id, _tree))
+                {
+                    <span aria-hidden="true">/</span>
+                    <a href="@($"pages/{ancestor.Id}")">@ancestor.Title</a>
+                }
+            </Breadcrumbs>
+            <TitleField>
+                <TextInput id="page-title" aria-label="Title" maxlength="@LibraryPage.TitleMaxLength"
+                           @bind-Value="_title" @bind-Value:after="RenameAsync" />
+            </TitleField>
+        </PageHeader>
+
+        @if (_error is not null)
+        {
+            <Message Kind="MessageKind.Error" Actions="@(_conflict ? ReloadButton : null)">@_error</Message>
+        }
+
+        <Section Heading="Pages inside" Id="sub-pages-heading">
+            <PageTree Nodes="_node.Children" OnMove="MoveInTreeAsync" />
+            <QuickAdd Id="sub-page-title" Label="New page inside" Placeholder="Add a page inside this one" ButtonText="Create"
+                      MaxLength="LibraryPage.TitleMaxLength" @bind-Value="_subPageTitle" OnAdd="CreateSubPageAsync" />
+        </Section>
+
+        <Section Heading="Manage">
+            <div class="manage">
+                <form class="line" @onsubmit="SetAreaAsync">
+                    <Field Label="Area" For="page-area" Hint="@AreaHint">
+                        <Select @bind-Value="_areaId">
+                            <option value="">No area</option>
+                            @if (_hiddenArea is not null)
+                            {
+                                <option value="@_hiddenArea.Id">@_hiddenArea.Name (@HiddenAreaState)</option>
+                            }
+                            @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+                            {
+                                <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
+                            }
+                        </Select>
+                    </Field>
+                    <Button Type="submit">Set area</Button>
+                </form>
+
+                <form class="line" @onsubmit="MoveAsync">
+                    <Field Label="Move into" For="page-parent">
+                        <Select @bind-Value="_parent">
+                            <option value="">Top level</option>
+                            @foreach (var target in _moveTargets)
+                            {
+                                <option value="@target.Page.Id">@(new string(' ', target.Depth * 2))@target.Page.Title</option>
+                            }
+                        </Select>
+                    </Field>
+                    <Button Type="submit">Move</Button>
+                </form>
+
+                <div class="buttons">
+                    <Button @onclick="ArchiveAsync">Archive</Button>
+                    <Button Variant="ButtonVariant.Danger" Icon="IconName.Trash" aria-expanded="@(_confirmingDelete ? "true" : "false")" @onclick="() => _confirmingDelete = true">Delete…</Button>
+                </div>
+            </div>
+
+            @if (_confirmingDelete)
+            {
+                var inside = PageService.Flatten(_node.Children).Count();
+                <Message role="group" aria-labelledby="confirm-delete-text">
+                    <ChildContent>
+                        <p id="confirm-delete-text">
+                            Move @shownPage.Title@(inside > 0 ? $" and the {inside} page{(inside == 1 ? "" : "s")} inside it" : "") to the trash?
+                        </p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Danger" Small @onclick="DeleteAsync">Delete</Button>
+                        <Button Small @onclick="() => _confirmingDelete = false">Cancel</Button>
+                    </Actions>
+                </Message>
+            }
+        </Section>
+    </Page>
+}
+
+@code {
+    private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
+
+    private IReadOnlyList<PageNode> _tree = [];
+    private PageNode? _node;
+    private IReadOnlyList<PageNode> _moveTargets = [];
+    private Area? _hiddenArea;
+    private bool _loaded;
+
+    // The page as its fields last showed it, so a change saved since resets them and other edits stay.
+    private (string Title, Guid? AreaId, Guid? ParentId)? _shown;
+    private string _title = "";
+    private string _areaId = "";
+    private string _parent = "";
+    private string _subPageTitle = "";
+    private string? _error;
+    private bool _conflict;
+    private bool _confirmingDelete;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override void OnInitialized() => AreaTree.Changed += OnAreasChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await AreaTree.EnsureLoadedAsync();
+        await ReloadAsync();
+    }
+
+    /// <summary>Archived or deleted, for the area the page is about when the area tree doesn't show it.</summary>
+    private string HiddenAreaState => _hiddenArea?.DeletedAt is null ? "archived" : "deleted";
+
+    private string? AreaHint => _hiddenArea is null ? null : $"This page's area is {HiddenAreaState}. The page stays as it is.";
+
+    private async Task ReloadAsync()
+    {
+        _error = null;
+        _conflict = false;
+        _confirmingDelete = false;
+        await ShowAsync(resetFields: true);
+    }
+
+    /// <summary>Reads the page and the tree again. What's being typed or chosen stays, unless <paramref name="resetFields"/>.</summary>
+    private async Task ShowAsync(bool resetFields)
+    {
+        var shown = _node?.Page.Id == Id ? _shown : null;
+        _tree = await Pages.GetTreeAsync();
+        _node = PageService.Flatten(_tree).FirstOrDefault(node => node.Page.Id == Id);
+        _loaded = true;
+        if (_node is not { Page: var page })
+        {
+            return;
+        }
+
+        if (resetFields || page.Title != shown?.Title)
+        {
+            _title = page.Title;
+        }
+
+        if (resetFields || page.AreaId != shown?.AreaId)
+        {
+            _areaId = page.AreaId?.ToString() ?? "";
+        }
+
+        if (resetFields || page.ParentId != shown?.ParentId)
+        {
+            _parent = page.ParentId?.ToString() ?? "";
+        }
+
+        _shown = (page.Title, page.AreaId, page.ParentId);
+
+        // An archived or deleted area isn't in the tree, so it is named here rather than shown as "No area".
+        _hiddenArea = page.AreaId is { } areaId && AreaTree.Find(areaId) is null ? await Areas.FindAsync(areaId) : null;
+        _moveTargets = await Pages.GetMoveTargetsAsync(page);
+    }
+
+    private Task RenameAsync() =>
+        _node is not null && _title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, _title));
+
+    private Task SetAreaAsync() => RunAsync(page => Pages.SetAreaAsync(page, Guid.TryParse(_areaId, out var areaId) ? areaId : null));
+
+    private Task MoveAsync() => RunAsync(page => Pages.MoveAsync(page, Guid.TryParse(_parent, out var parentId) ? parentId : null));
+
+    private async Task MoveInTreeAsync(PageMove move)
+    {
+        try
+        {
+            await Pages.MoveAsync(move.Page, move.ParentId);
+            _error = null;
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (RecordConflictException)
+        {
+            _error = $"“{move.Page.Title}” was changed somewhere else, so it wasn't moved. The pages below are the latest.";
+        }
+
+        await ShowAsync(resetFields: false);
+    }
+
+    private async Task CreateSubPageAsync()
+    {
+        if (_node is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Pages.CreateAsync(_subPageTitle, _node.Page.Id);
+            _subPageTitle = "";
+            _error = null;
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+
+        await ShowAsync(resetFields: false);
+    }
+
+    private Task ArchiveAsync() => RunAsync(page => OfferUndoAsync(page, Pages.ArchiveAsync(page), "archived", "unarchived"), leavesPage: true);
+
+    private Task DeleteAsync() => RunAsync(page => OfferUndoAsync(page, Pages.DeleteAsync(page), "moved to the trash", "restored"), leavesPage: true);
+
+    /// <summary>
+    /// Waits for an archive or delete, then offers to undo it in a toast. The toast outlives this
+    /// page, so it reports its own outcome rather than this page's error area.
+    /// </summary>
+    private async Task OfferUndoAsync(LibraryPage page, Task<PageUndo> action, string done, string undone)
+    {
+        var undo = await action;
+        Toasts.Show($"“{page.Title}” {done}", "Undo", async () =>
+        {
+            try
+            {
+                await Pages.UndoAsync(undo);
+            }
+            catch (RecordConflictException)
+            {
+                Toasts.Show($"“{page.Title}” was changed somewhere else, so it wasn't {undone}.");
+            }
+        });
+    }
+
+    private async Task RunAsync(Func<LibraryPage, Task> action, bool leavesPage = false)
+    {
+        if (_node is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await action(_node.Page);
+            _error = null;
+            _conflict = false;
+            if (leavesPage)
+            {
+                Navigation.NavigateTo("pages");
+                return;
+            }
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (RecordConflictException)
+        {
+            _error = "This page was changed somewhere else since you opened it, so your change wasn't saved. Reload to see the latest.";
+            _conflict = true;
+            return;
+        }
+
+        await ShowAsync(resetFields: false);
+    }
+
+    private void OnAreasChanged() => InvokeAsync(async () =>
+    {
+        await ShowAsync(resetFields: false);
+        StateHasChanged();
+    });
+
+    public void Dispose() => AreaTree.Changed -= OnAreasChanged;
+}

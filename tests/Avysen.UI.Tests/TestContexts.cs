@@ -2,6 +2,7 @@ using System.Globalization;
 using Avysen.Core.Areas;
 using Avysen.Core.Backups;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
@@ -12,6 +13,7 @@ using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
 using Avysen.UI.Tests.Backups;
 using Avysen.UI.Tests.Captures;
+using Avysen.UI.Tests.Pages;
 using Avysen.UI.Tests.Tasks;
 using Avysen.UI.Toasts;
 using Bunit;
@@ -38,6 +40,8 @@ internal sealed class AppTestContext : BunitContext
         CaptureStore = new MemoryCaptureStore(TaskStore, Time);
         Services.AddSingleton<ICaptureStore>(CaptureStore);
         Services.AddSingleton<CaptureService>();
+        Services.AddSingleton<IPageStore>(PageStore);
+        Services.AddSingleton<PageService>();
         Services.AddSingleton<ISettingsStore>(SettingsStore);
         Services.AddSingleton<SettingsService>();
         Services.AddSingleton<CaptureShortcutService>();
@@ -54,6 +58,8 @@ internal sealed class AppTestContext : BunitContext
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
         JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
+        // Getting the renderer builds the services, so this comes after every one is added.
+        Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero));
@@ -63,6 +69,8 @@ internal sealed class AppTestContext : BunitContext
     public MemoryTaskStore TaskStore { get; } = new();
 
     public MemoryCaptureStore CaptureStore { get; }
+
+    public MemoryPageStore PageStore { get; } = new();
 
     public MemorySettingsStore SettingsStore { get; } = new();
 
@@ -79,6 +87,8 @@ internal sealed class AppTestContext : BunitContext
     public TaskService Tasks => Services.GetRequiredService<TaskService>();
 
     public CaptureService Captures => Services.GetRequiredService<CaptureService>();
+
+    public PageService Pages => Services.GetRequiredService<PageService>();
 
     public string CurrentUri => Services.GetRequiredService<NavigationManager>().Uri;
 

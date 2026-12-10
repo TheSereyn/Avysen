@@ -92,6 +92,9 @@ Sentence case everywhere; no all-capitals labels. Figures that line up, such as 
 ```
 
 - The sidebar is 232 px wide; below 900 px it becomes a 58 px rail of icons, whose labels show beside them on hover and focus. The area tree gives way to one Areas link.
+- Pages have one sidebar link, Pages, after All tasks and before Areas. The sidebar never shows the page tree, which can be thousands of pages long: the Pages screen does.
+- The page tree is a list of title links in the row size, each level indented 24 px beneath its page, sorted by title. A page dragged onto another is dropped inside it, and the page under the pointer shows a dashed `--accent` outline on `--accent-soft`. While a page inside another is dragged, a dashed line saying "Move to the top level" shows beneath the tree; it comes after the tree so nothing moves under the pointer. Moving by keyboard is the Move into list on the page itself. A page's own Pages inside section shows its part of the tree, without the top-level line.
+- A page's title is a field that reads as a heading, as a task's is, with the content beneath it. The page's area, place in the tree, Archive and Delete are in Manage at the end of the page. An Area's page lists the pages about it, when there are any.
 - The margin is 148 px wide, its text aligned right, ending 24 px from the line; below 1000 px it is 100 px. With text so large that even that doesn't fit, what's in the margin moves above the content it belongs to. These widths are in ems in code, so larger text counts as a narrower window.
 - The line is 2 px wide in `--line`, and runs the full height of the page, including beyond the window when it scrolls. Rings are 22 px with a 2.5 px border, centred on the line, filled with `--ground` so the line doesn't show through.
 - Content starts 36 px after the line and is at most 760 px wide. Views that need width, such as a board or a calendar, can use all of it with a 72 px margin.
