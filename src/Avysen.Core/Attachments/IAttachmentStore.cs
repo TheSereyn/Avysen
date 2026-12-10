@@ -16,7 +16,31 @@ public interface IAttachmentStore
 
     /// <summary>Opens a stored file to read, or returns null when it isn't there.</summary>
     Stream? OpenRead(string hash);
+
+    /// <summary>Every attachment record.</summary>
+    Task<IReadOnlyList<Attachment>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The attachments some page's content refers to, whether or not the page is in the trash.</summary>
+    Task<IReadOnlySet<Guid>> ListUsedAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The files in the attachments folder, and those still being written, with when each was last written.</summary>
+    IReadOnlyList<AttachmentFile> ListFiles();
+
+    /// <summary>
+    /// Removes attachment records in one transaction, except any a page has come to refer to meanwhile. Gives how many
+    /// were removed.
+    /// </summary>
+    Task<int> RemoveUnusedAsync(IReadOnlyCollection<Attachment> attachments, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes files, each only if it is still last written before <paramref name="writtenBefore"/>, so one written
+    /// again meanwhile, by an upload of the same bytes, is kept. Gives how many were removed.
+    /// </summary>
+    int RemoveFiles(IReadOnlyCollection<AttachmentFile> files, DateTimeOffset writtenBefore);
 }
+
+/// <summary>A file in the attachments folder: its name, whether it is still being written, and when it was last written.</summary>
+public sealed record AttachmentFile(string Name, bool Incoming, DateTimeOffset WrittenAt);
 
 /// <summary>Bytes written to the attachments folder: their SHA-256, size, and first bytes.</summary>
 public sealed record StoredFile(string Hash, long Size, byte[] Header);

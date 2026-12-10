@@ -1,12 +1,13 @@
 using System.Security.Cryptography;
 using Avysen.Core.Attachments;
+using Avysen.Core.Pages;
 using Avysen.Data.Database;
 using Avysen.Data.Records;
 using Microsoft.EntityFrameworkCore;
 
 namespace Avysen.Data.Attachments;
 
-public sealed class AttachmentStore(IDbContextFactory<AvysenDbContext> contextFactory, AttachmentFolder folder) : IAttachmentStore
+public sealed class AttachmentStore(IDbContextFactory<AvysenDbContext> contextFactory, AttachmentFolder folder, TimeProvider time) : IAttachmentStore
 {
     private const int BufferSize = 81920;
 
@@ -35,6 +36,9 @@ public sealed class AttachmentStore(IDbContextFactory<AvysenDbContext> contextFa
             {
                 throw new IOException("An attachment didn't read back as it was written.");
             }
+
+            // Written now, even when the bytes were already there, so cleaning up leaves it for a day.
+            File.SetLastWriteTimeUtc(final, time.GetUtcNow().UtcDateTime);
 
             return new StoredFile(hash, size, header);
         }
@@ -69,6 +73,77 @@ public sealed class AttachmentStore(IDbContextFactory<AvysenDbContext> contextFa
             return null;
         }
     }
+
+    public async Task<IReadOnlyList<Attachment>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Attachments.IgnoreQueryFilters().AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlySet<Guid>> ListUsedAsync(CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var used = await context.Links.IgnoreQueryFilters()
+            .Where(link => link.TargetKind == RecordKind.Attachment)
+            .Select(link => link.TargetId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return used.ToHashSet();
+    }
+
+    public IReadOnlyList<AttachmentFile> ListFiles()
+    {
+        // Only files named as attachments are: anything else in the folder isn't Avysen's to remove.
+        var stored = Directory.Exists(folder.Path)
+            ? Directory.EnumerateFiles(folder.Path)
+                .Where(path => AttachmentFolder.IsHash(Path.GetFileName(path)))
+                .Select(path => new AttachmentFile(Path.GetFileName(path), Incoming: false, WrittenAt(path)))
+            : [];
+        var incoming = Directory.Exists(folder.IncomingPath)
+            ? Directory.EnumerateFiles(folder.IncomingPath).Select(path => new AttachmentFile(Path.GetFileName(path), Incoming: true, WrittenAt(path)))
+            : [];
+        return [.. stored, .. incoming];
+    }
+
+    public async Task<int> RemoveUnusedAsync(IReadOnlyCollection<Attachment> attachments, CancellationToken cancellationToken = default)
+    {
+        if (attachments.Count == 0)
+        {
+            return 0;
+        }
+
+        var ids = attachments.Select(attachment => attachment.Id).ToList();
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Attachments.IgnoreQueryFilters()
+            .Where(attachment => ids.Contains(attachment.Id)
+                && !context.Links.IgnoreQueryFilters().Any(link => link.TargetKind == RecordKind.Attachment && link.TargetId == attachment.Id))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public int RemoveFiles(IReadOnlyCollection<AttachmentFile> files, DateTimeOffset writtenBefore)
+    {
+        var removed = 0;
+        foreach (var file in files)
+        {
+            var path = file.Incoming ? Path.Combine(folder.IncomingPath, Path.GetFileName(file.Name)) : folder.PathOf(file.Name);
+            try
+            {
+                if (File.Exists(path) && WrittenAt(path) < writtenBefore)
+                {
+                    File.Delete(path);
+                    removed++;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Open elsewhere, or not ours to remove: the next cleanup tries again.
+            }
+        }
+
+        return removed;
+    }
+
+    private static DateTimeOffset WrittenAt(string path) => new(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
 
     private static async Task<(string Hash, long Size, byte[] Header)> CopyAsync(Stream content, string path, long maxBytes, CancellationToken cancellationToken)
     {

@@ -20,6 +20,7 @@ using Avysen.Data.Tasks;
 using Avysen.Host.Attachments;
 using Avysen.Host.Backups;
 using Avysen.Host.ControlChannel;
+using Avysen.Host.Housekeeping;
 using Avysen.Host.Logging;
 using Avysen.Host.Security;
 using Avysen.Host.Storage;
@@ -156,6 +157,7 @@ public static class AvysenHost
         builder.Services.AddSingleton(AttachmentFolder.InDirectory(dataDirectory));
         builder.Services.AddSingleton<IAttachmentStore, AttachmentStore>();
         builder.Services.AddSingleton<AttachmentService>();
+        builder.Services.AddSingleton<AttachmentCleanup>();
         builder.Services.AddSingleton<InboxChanges>();
         builder.Services.AddScoped<AreaTreeState>();
         builder.Services.AddScoped<TaskChanges>();
@@ -163,6 +165,7 @@ public static class AvysenHost
         builder.Services.AddScoped<ToastService>();
         builder.Services.AddHostedService<DatabaseStartup>();
         builder.Services.AddHostedService<BackupScheduler>();
+        builder.Services.AddHostedService<HousekeepingService>();
         builder.Services.AddSingleton(appInfo);
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents(options =>
