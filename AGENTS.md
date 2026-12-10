@@ -63,6 +63,20 @@ Islands hold no application logic, call .NET through JS interop, and never call 
 - Work from an issue. Read its acceptance criteria and the parent slice issue before starting. If the criteria are unclear or wrong, say so before building.
 - Only build the infrastructure the current issue needs. Unfinished navigation stays hidden; no placeholder screens.
 
+## Agent skills
+
+### Issue tracker
+
+Work is tracked in GitHub Issues, through `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Existing labels are used where they fit, with three added for triage. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context, with decision records in `docs/decisions/`. See `docs/agents/domain.md`.
+
 ## Testing
 
 - Add tests at every layer a change touches: TUnit for Core and Data, bUnit for components, Playwright for workflows.
