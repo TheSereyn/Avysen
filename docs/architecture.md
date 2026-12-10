@@ -211,6 +211,21 @@ Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder
 - Text undo does not undo task changes. Ticking a task inside a page is a normal task command.
 - Pasted HTML is converted into the editor schema, which drops scripts and unknown markup.
 
+**How embeds work** (proven in #140; `tests/Avysen.EndToEnd.Tests` covers each point):
+
+- **Mounting.** Each embed component is registered with `RegisterForJavaScript<T>(identifier)` on the circuit's root components. `DocumentEditor` passes the island the identifier for each embed node. The island's node view makes a frame, `div.embed` with `contenteditable=false`, holding `div.embed-content`. It calls `Blazor.rootComponents.add(content, identifier, parameters)` and keeps what it returns. The parameters are the node's settings as JSON, such as `{ taskId }`. Embed components share the circuit's scoped services with the page, so `TaskChanges` reaches them like any other task list.
+- **Updating.** A change to the node's settings calls `setParameters` on the same component. ProseMirror ignores whatever the component renders (`ignoreMutation`) and leaves events inside it to it (`stopEvent`).
+- **Lifecycle.** Deleting, undo, redo, cut, paste and moving all make a new node view, and the old one's component is disposed. So a component holds nothing that must outlive its node; it reads what it shows from services. Destroying the editor disposes every embed in it.
+- **Keyboard.** The arrow keys select an embed as a whole, like any atom. Enter on a selected embed moves focus to the first control in it, Tab moves on through the component, and Escape returns focus to the text with the embed selected.
+- **Dragging.** Only the frame starts a drag. Pressing on it selects the embed alone, and a drag that starts inside the component is cancelled. With a wider selection around the embed, Chromium would drag that selection, serialised with inline styles, which the Content Security Policy reports. Cut and paste move an embed by keyboard.
+- **Content Security Policy.** The editor and every extension the slice uses run under the current policy with no violations, tables included. What to avoid, and the way round each:
+  - Tiptap's injected style element: the editor is created with `injectCSS: false`, and its styles are in Avysen.UI's CSS.
+  - Column resizing in tables, which writes widths into `style` attributes when a table is copied: tables are created with `resizable: false`.
+  - Inline styles from a native drag of a selection: drags start only from an embed's frame, as above.
+  - The table's minimum widths, the drop cursor and Tiptap's hidden spans are set through the CSSOM, which the policy allows. Copying serialises in a detached document, so it reports nothing.
+- **Undo.** Edits less than half a second apart are one step to undo, which is ProseMirror's default. Text undo never undoes a task change, since tasks change only through services.
+- **Typing.** Typing, selection across an embed and IME composition beside one work as in plain text.
+
 **Editor features:** paragraphs, three heading levels, bold, italic, strike, inline code, links; bulleted, numbered and checklist lists (a checklist item is page content, not a task); quote, code block, callout, divider; simple tables without merged cells; images and attachments by paste, drag or picker; internal links with `[[` or `@`; backlinks in the page footer; slash commands for every block and embed; Markdown shortcuts; page width (readable, wide, full).
 
 **Built-in document types:** Note, Reference, Meeting, Journal, Decision. A type is a label plus a starter template.
@@ -366,7 +381,7 @@ Use these before considering a library.
 | Test runner | `dotnet test` in Microsoft.Testing.Platform mode (set in `global.json`) |
 | SQL logging without personal data | EF Core's default redaction of inlined values |
 
-**Third-party dependencies:** Tiptap and the packages it brings ([0020](decisions/0020-editor-packages-and-build.md)), Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). The Atkinson Hyperlegible Next font and Lucide icons are copied into the repository ([0017](decisions/0017-font-and-icons.md)). Anything else needs a decision record.
+**Third-party dependencies:** Tiptap and the packages it brings ([0020](decisions/0020-editor-packages-and-build.md)), Electron, electron-builder, llama.cpp, Playwright (`playwright-core` for the shell's smoke test), TUnit, bUnit, Playwright for .NET ([0021](decisions/0021-browser-tests-with-playwright-for-dotnet.md)), esbuild, and the TypeScript compiler with Node types for checking the shell ([0009](decisions/0009-typescript-tooling-for-the-shell.md)). The Atkinson Hyperlegible Next font and Lucide icons are copied into the repository ([0017](decisions/0017-font-and-icons.md)). Anything else needs a decision record.
 
 ## Engineering conventions
 
@@ -383,9 +398,11 @@ Use these before considering a library.
 | Domain and services | TUnit | Rules, state changes, recurrence, filters, date boundaries with a fake clock |
 | Data | TUnit with a temporary SQLite file per test | Migrations, transactions, concurrency conflicts, search, backup and restore round trips |
 | Components | bUnit | Razor component behaviour without a browser |
-| End to end, UI | Playwright for .NET against the host in Chromium | Core workflows, editor embeds, drag and drop, keyboard paths |
+| End to end, UI | Playwright for .NET against the host in Chromium ([0021](decisions/0021-browser-tests-with-playwright-for-dotnet.md)) | Core workflows, editor embeds, drag and drop, keyboard paths, Content Security Policy violations |
 | End to end, shell | Playwright's Electron support | Start-up, tray, close to tray, single instance, notifications, quick capture |
 | Release checks | Manual checklist | Flatpak on KDE Wayland, Windows installers, sleep and resume, upgrade from the previous version |
+
+`tests/Avysen.EndToEnd.Tests` starts the host in-process for each test, in the Development environment so it serves static web assets from the build, and signs a Chromium page in through `/launch`. Its own test pages are added through `AvysenHost.Create`'s `configure` hook and `RouteAssemblies`, so they are never reachable in the app. Playwright installs Chromium on the first run.
 
 Data tests use real SQLite, never an in-memory substitute. Test data is synthetic. `tools/Avysen.SampleData` fills a data directory with realistic synthetic data, up to the full test dataset, by calling the application services as a user would while moving its clock through six months of history. There is no coverage percentage gate, but critical paths must be tested. These tests are required for the MVP:
 

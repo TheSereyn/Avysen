@@ -21,6 +21,7 @@ using Avysen.Host.Storage;
 using Avysen.UI;
 using Avysen.UI.Areas;
 using Avysen.UI.Captures;
+using Avysen.UI.Layout;
 using Avysen.UI.Settings;
 using Avysen.UI.Tasks;
 using Avysen.UI.Toasts;
@@ -61,7 +62,14 @@ public static class AvysenHost
 
     private const string LaunchSecretVariable = "Avysen__LaunchSecret";
 
-    public static WebApplication Create(string[] args)
+    public static WebApplication Create(string[] args) => Create(args, configure: null);
+
+    /// <summary>
+    /// Builds the host, letting <paramref name="configure"/> add to it before it is built. Only tests
+    /// use this: end-to-end tests add their own pages, through <see cref="RouteAssemblies"/>, and the
+    /// components those pages use.
+    /// </summary>
+    public static WebApplication Create(string[] args, Action<WebApplicationBuilder>? configure)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -147,6 +155,8 @@ public static class AvysenHost
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
+        configure?.Invoke(builder);
+
         var app = builder.Build();
 
         app.UseMiddleware<LocalRequestGuard>();
@@ -162,7 +172,8 @@ public static class AvysenHost
         app.MapStaticAssets();
         // LocalRequestGuard sends the whole Content-Security-Policy, including frame-ancestors.
         app.MapRazorComponents<App>()
-            .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null);
+            .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null)
+            .AddAdditionalAssemblies([.. app.Services.GetService<RouteAssemblies>()?.Assemblies ?? []]);
 
         return app;
     }

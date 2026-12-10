@@ -1,0 +1,23 @@
+/* The editor's own elements are made by the island, not Blazor, so these rules reach them with ::deep. */
+
+.document-editor ::deep .ProseMirror {
+    outline: none;
+}
+
+/* A live embed: a frame the editor owns, around a component Blazor renders. The frame is where an
+   embed is selected and dragged from. */
+.document-editor ::deep .embed {
+    padding: var(--space-4) var(--space-12);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    cursor: grab;
+}
+
+.document-editor ::deep .embed-content {
+    cursor: auto;
+}
+
+.document-editor ::deep .embed.selected {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+}

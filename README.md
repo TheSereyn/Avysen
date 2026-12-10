@@ -87,7 +87,7 @@ dotnet build
 dotnet test
 ```
 
-`dotnet test` runs every .NET test project: Core, Data, UI components, the host and the architecture rules.
+`dotnet test` runs every .NET test project: Core, Data, UI components, the host, the architecture rules, and the end-to-end tests in Chromium. The first run downloads Chromium for Playwright.
 
 `dotnet build` also bundles the document editor in `editor/`, installing its npm packages first when its lock file has changed. The editor's own checks run in `editor/` with `npm test`.
 

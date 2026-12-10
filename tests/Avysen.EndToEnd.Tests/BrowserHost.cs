@@ -1,0 +1,94 @@
+using System.Security.Cryptography;
+using Avysen.Host;
+using Avysen.UI.Layout;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Playwright;
+
+namespace Avysen.EndToEnd.Tests;
+
+/// <summary>
+/// The host running in this process with a data directory of its own, and a browser page signed in
+/// to it as the app's window is. The test pages in this assembly are added to the app, so they are
+/// reachable only here. The host runs in the Development environment, which serves the static web
+/// assets from the build rather than a published folder.
+/// </summary>
+internal sealed class BrowserHost : IAsyncDisposable
+{
+    private readonly WebApplication _app;
+    private readonly string _dataDirectory;
+    private readonly IBrowserContext _context;
+
+    private BrowserHost(WebApplication app, string dataDirectory, IBrowserContext context, IPage page, ContentSecurityViolations violations)
+    {
+        _app = app;
+        _dataDirectory = dataDirectory;
+        _context = context;
+        Page = page;
+        Violations = violations;
+    }
+
+    public IPage Page { get; }
+
+    public IBrowserContext Context => _context;
+
+    /// <summary>The task a test is about, for tests that have one.</summary>
+    public Guid TaskId { get; set; }
+
+    /// <summary>Every Content Security Policy violation the page has reported.</summary>
+    public ContentSecurityViolations Violations { get; }
+
+    public IServiceProvider Services => _app.Services;
+
+    public static async Task<BrowserHost> StartAsync()
+    {
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "avysen-e2e", Guid.NewGuid().ToString("N"));
+        var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var app = AvysenHost.Create(
+            [
+                "--environment=Development",
+                $"--{AvysenHost.LaunchSecretKey}={launchSecret}",
+                $"--Avysen:DataDirectory={dataDirectory}",
+            ],
+            builder =>
+            {
+                builder.Services.AddSingleton(new RouteAssemblies([typeof(BrowserHost).Assembly]));
+                builder.Services.AddScoped<TestPages.MountedEmbeds>();
+                builder.Services.Configure<CircuitOptions>(options =>
+                    options.RootComponents.RegisterForJavaScript<TestPages.TestTaskEmbed>(TestPages.TestTaskEmbed.Identifier));
+            });
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
+
+        var context = await Browser.Current.NewContextAsync(new BrowserNewContextOptions { BaseURL = address });
+        var page = await context.NewPageAsync();
+        var violations = await ContentSecurityViolations.WatchAsync(page);
+        await page.GotoAsync($"/launch?secret={launchSecret}");
+        return new BrowserHost(app, dataDirectory, context, page, violations);
+    }
+
+    /// <summary>Goes to a page and waits until Blazor has made it interactive.</summary>
+    public async Task OpenAsync(string path)
+    {
+        await Page.GotoAsync(path);
+        await Page.WaitForFunctionAsync("() => document.querySelector('[data-interactive]') !== null");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _context.DisposeAsync();
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_dataDirectory))
+        {
+            Directory.Delete(_dataDirectory, recursive: true);
+        }
+    }
+}
