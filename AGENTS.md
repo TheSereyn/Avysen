@@ -9,6 +9,16 @@ Avysen is a personal, local-first desktop app for Linux and Windows that will br
 - Use synthetic data only, in tests, fixtures, screenshots and examples. Never commit real personal data, secrets, keys or tokens.
 - Logs must not contain document content or personal data by default.
 
+## Private work
+
+Work in progress stays private until the maintainer approves it.
+
+- Put disposable files, such as temporary scripts and command output, in a temporary folder outside the repository.
+- Put research, prototypes, plans, drafts and rejected ideas worth keeping in `.local/`, which git ignores. Never force-add it.
+- An item reaches an issue, a comment, a tracked file or a pushed branch only when the maintainer approves that item. Approving one does not approve the next.
+- Approval to build an issue covers its commits, branch and pull request.
+- Write a clean version for the public: the decision, the reason and the acceptance criteria. Do not quote or link to private notes.
+
 ## Stack
 
 - C# 14 on .NET 10 LTS. Nullable on, warnings as errors, file-scoped namespaces, central package management with lock files, SDK pinned in `global.json`.
@@ -61,6 +71,8 @@ Islands hold no application logic, call .NET through JS interop, and never call 
 - Work is delivered in vertical slices. Each slice is a GitHub milestone with a parent issue holding its acceptance scenarios; sub-issues are the units of work.
 - Every slice ends with an installable app: Flatpak and Windows x64 and arm64 installers, upgrading the previous slice's data safely.
 - Work from an issue. Read its acceptance criteria and the parent slice issue before starting. If the criteria are unclear or wrong, say so before building.
+- Create a work item from the Work item template, as a sub-issue of its slice and in its milestone. Give it one `type:` label and the `area:` labels that apply. Bugs use the Bug template and the `bug` label instead of a `type:` label.
+- Add `needs-decision` to an issue that is blocked on the maintainer.
 - Only build the infrastructure the current issue needs. Unfinished navigation stays hidden; no placeholder screens.
 
 ## Testing

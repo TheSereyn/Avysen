@@ -9,6 +9,11 @@
       "Read(./**/*.p12)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)"
+    ],
+    "ask": [
+      "Bash(gh issue comment *)",
+      "Bash(gh issue create *)",
+      "Bash(git push *)"
     ]
   }
 }
