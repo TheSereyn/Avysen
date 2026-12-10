@@ -1,14 +1,27 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject TimeProvider Time
 
 @* The document editor island (decision 0003): Tiptap edits the text in the browser, and Blazor
-   components mounted inside it show live embeds. *@
+   components mounted inside it show live embeds. Given Save, it saves the document about a second
+   after typing stops, when it loses focus, and before it goes. *@
 <div @ref="_element" class="document-editor"></div>
 
 @code {
+    /// <summary>How long after the last change the document is saved.</summary>
+    public static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1);
+
     private ElementReference _element;
     private IJSObjectReference? _module;
     private IJSObjectReference? _editor;
+    private DotNetObjectReference<DocumentEditor>? _listener;
+    private ITimer? _timer;
+
+    // Changed since the document was last read to save. Saving stops after a result that says so, until the content is replaced.
+    private bool _dirty;
+    private bool _saving;
+    private bool _stopped;
+    private bool _disposed;
 
     /// <summary>The document to open, in the editor's JSON form, or null for an empty one.</summary>
     [Parameter]
@@ -26,16 +39,137 @@
     [Parameter]
     public EventCallback OnReady { get; set; }
 
+    /// <summary>
+    /// Saves the document, given as UTF-8 JSON, and says what happened. Without it, the editor doesn't save.
+    /// It is called again only once the last call has finished.
+    /// </summary>
+    [Parameter]
+    public Func<ReadOnlyMemory<byte>, Task<DocumentSaveResult>>? Save { get; set; }
+
+    /// <summary>The document has grown larger than a page can hold, so it can't be saved until it is shorter.</summary>
+    [Parameter]
+    public EventCallback OnTooLarge { get; set; }
+
+    [Parameter]
+    public EventCallback<DocumentSaveStatus> StatusChanged { get; set; }
+
+    public DocumentSaveStatus Status { get; private set; } = DocumentSaveStatus.Saved;
+
     /// <summary>The document as the editor has it now.</summary>
     public async Task<JsonElement> GetContentAsync() =>
         _editor is null ? throw new InvalidOperationException("The editor isn't ready.") : await _editor.InvokeAsync<JsonElement>("getContent");
 
-    /// <summary>Replaces the document, without adding to the editor's undo history.</summary>
+    /// <summary>Replaces the document, without adding to the editor's undo history. It counts as saved.</summary>
     public async Task SetContentAsync(JsonElement content)
     {
         if (_editor is not null)
         {
             await _editor.InvokeVoidAsync("setContent", content);
+            _dirty = false;
+            _stopped = false;
+            await SetStatusAsync(DocumentSaveStatus.Saved);
+        }
+    }
+
+    /// <summary>The island says the document has changed.</summary>
+    [JSInvokable]
+    public async Task Changed()
+    {
+        _dirty = true;
+        if (_stopped || Save is null)
+        {
+            return;
+        }
+
+        _timer ??= Time.CreateTimer(_ => InvokeAsync(SaveNowAsync), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _timer.Change(SaveDelay, Timeout.InfiniteTimeSpan);
+        if (!_saving)
+        {
+            await SetStatusAsync(DocumentSaveStatus.Unsaved);
+        }
+    }
+
+    /// <summary>The island says the editor has lost focus.</summary>
+    [JSInvokable]
+    public Task Blurred() => SaveNowAsync();
+
+    /// <summary>Saves any change now, rather than waiting, unless saving has stopped.</summary>
+    public async Task SaveNowAsync()
+    {
+        _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        if (!_dirty || _stopped || _saving || Save is null || _editor is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        await SetStatusAsync(DocumentSaveStatus.Saving);
+        var result = DocumentSaveResult.Saved;
+        try
+        {
+            // A change made while saving is saved straight after.
+            while (_dirty && result == DocumentSaveResult.Saved)
+            {
+                _dirty = false;
+                var json = await ReadContentAsync();
+                if (json is null)
+                {
+                    result = DocumentSaveResult.Failed;
+                    await OnTooLarge.InvokeAsync();
+                }
+                else
+                {
+                    result = await Save(json.Value);
+                }
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page has gone, and what was typed since the last save with it.
+            result = DocumentSaveResult.Failed;
+        }
+        catch (JSException)
+        {
+            result = DocumentSaveResult.Failed;
+        }
+        finally
+        {
+            _saving = false;
+        }
+
+        if (result != DocumentSaveResult.Saved)
+        {
+            _dirty = true;
+            _stopped = result == DocumentSaveResult.Stopped;
+        }
+
+        if (!_disposed)
+        {
+            await SetStatusAsync(result == DocumentSaveResult.Saved ? DocumentSaveStatus.Saved : DocumentSaveStatus.NotSaved);
+        }
+    }
+
+    /// <summary>The document as UTF-8 JSON, read as a stream so its size isn't limited by a message's; null if it is too large.</summary>
+    private async Task<ReadOnlyMemory<byte>?> ReadContentAsync()
+    {
+        await using var reference = await _editor!.InvokeAsync<IJSStreamReference>("getContentBytes");
+        if (reference.Length > DocumentSchema.MaxBytes)
+        {
+            return null;
+        }
+
+        await using var stream = await reference.OpenReadStreamAsync(DocumentSchema.MaxBytes);
+        using var buffer = new MemoryStream((int)reference.Length);
+        await stream.CopyToAsync(buffer);
+        return buffer.ToArray();
+    }
+
+    private async Task SetStatusAsync(DocumentSaveStatus status)
+    {
+        if (Status != status)
+        {
+            Status = status;
+            await StatusChanged.InvokeAsync(status);
         }
     }
 
@@ -48,8 +182,9 @@
 
         try
         {
+            _listener = Save is null ? null : DotNetObjectReference.Create(this);
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
-            _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new { content = Content, embeds = Embeds, label = Label });
+            _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new { content = Content, embeds = Embeds, label = Label, listener = _listener });
         }
         catch (JSDisconnectedException)
         {
@@ -61,8 +196,12 @@
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+        _timer?.Dispose();
         try
         {
+            // What was typed in the last second is saved before the editor goes, such as when leaving the page.
+            await SaveNowAsync();
             if (_editor is not null)
             {
                 await _editor.InvokeVoidAsync("destroy");
@@ -78,5 +217,7 @@
         {
             // The page has gone, and the editor with it.
         }
+
+        _listener?.Dispose();
     }
 }

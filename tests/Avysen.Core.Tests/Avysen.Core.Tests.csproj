@@ -10,6 +10,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The schema the editor island and the host must both match, and a document in the editor's form. -->
+    <None Include="..\..\editor\schema.json" Link="Pages\schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\editor\fixtures\every-node.json" Link="Pages\every-node.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Avysen.Core\Avysen.Core.csproj" />
   </ItemGroup>
 

@@ -10,13 +10,14 @@ Avysen is a personal, local-first desktop app for Linux and Windows. Today it ca
 - **Inbox.** Turn captures into tasks, or discard them.
 - **Tasks.** Status, priority, due date and time, notes and subtasks, in Today, Upcoming, Overdue, Waiting and All tasks views.
 - **Areas.** Group tasks into nested areas, each with a colour.
+- **Pages.** Write pages in one nested tree; they save as you type.
 - **Backups.** Every day, before an upgrade and on demand, with restore in Settings.
 
 Everything stays on your machine, in a SQLite database. There's no account, no server and no telemetry.
 
 ## What's planned
 
-In order: documents with live tasks inside them, projects with boards, a calendar with reminders, optional AI capture on a local model, and search and dashboards. None of these exist yet. The [product scope](docs/product.md) describes the app they lead to, and the [milestones](https://github.com/TheSereyn/Avysen/milestones) show progress.
+In order: the rest of documents (formatting, links, live tasks and attachments), projects with boards, a calendar with reminders, optional AI capture on a local model, and search and dashboards. None of these exist yet. The [product scope](docs/product.md) describes the app they lead to, and the [milestones](https://github.com/TheSereyn/Avysen/milestones) show progress.
 
 ## Install
 

@@ -1,10 +1,12 @@
 @page "/pages/{Id:guid}"
 @implements IDisposable
+@using Microsoft.Extensions.Logging
 @inject PageService Pages
 @inject AreaService Areas
 @inject AreaTreeState AreaTree
 @inject NavigationManager Navigation
 @inject ToastService Toasts
+@inject ILogger<PageView> Logger
 
 @if (_loaded && _node is null)
 {
@@ -19,7 +21,7 @@ else if (_node is not null)
     var shownPage = _node.Page;
     <PageTitle>@shownPage.Title · Avysen</PageTitle>
     <Page>
-        <PageHeader Title="@shownPage.Title">
+        <PageHeader Title="@shownPage.Title" Summary="@(_document is null ? null : SaveStatusLine)">
             <Breadcrumbs>
                 <a href="pages">Pages</a>
                 @foreach (var ancestor in PageService.AncestorsOf(shownPage.Id, _tree))
@@ -37,6 +39,18 @@ else if (_node is not null)
         @if (_error is not null)
         {
             <Message Kind="MessageKind.Error" Actions="@(_conflict ? ReloadButton : null)">@_error</Message>
+        }
+
+        @if (_contentError is not null)
+        {
+            <Message Kind="MessageKind.Error" Actions="ContentErrorActions">@_contentError</Message>
+        }
+
+        @if (_document is { } document)
+        {
+            @* Made anew for other content, so that what is typed always saves to the content it was typed in. *@
+            <DocumentEditor @key="_content" @ref="_editor" Content="document" Label="Content" Save="_save" OnTooLarge="ShowTooLarge"
+                            StatusChanged="status => _saveStatus = status" />
         }
 
         <Section Heading="Pages inside" Id="sub-pages-heading">
@@ -105,6 +119,36 @@ else if (_node is not null)
 @code {
     private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
 
+    private RenderFragment SaveStatusLine => @<span role="status" class="save-status">@(_saveStatus switch
+    {
+        DocumentSaveStatus.Saved => "Saved",
+        DocumentSaveStatus.NotSaved => "Not saved",
+        _ => "Saving…",
+    })</span>;
+
+    private RenderFragment? ContentErrorActions => _contentAction switch
+    {
+        ContentAction.Reload => @<Button Small @onclick="ReloadContentAsync">Reload</Button>,
+        ContentAction.TryAgain => @<Button Small @onclick="() => _editor?.SaveNowAsync() ?? Task.CompletedTask">Try again</Button>,
+        _ => null,
+    };
+
+    private enum ContentAction
+    {
+        None,
+        Reload,
+        TryAgain,
+    }
+
+    private PageContent? _content;
+    private JsonElement? _document;
+    private Func<ReadOnlyMemory<byte>, Task<DocumentSaveResult>>? _save;
+    private DocumentEditor? _editor;
+    private DocumentSaveStatus _saveStatus;
+    private string? _contentError;
+    private ContentAction _contentAction;
+    private bool _disposed;
+
     private IReadOnlyList<PageNode> _tree = [];
     private PageNode? _node;
     private IReadOnlyList<PageNode> _moveTargets = [];
@@ -130,6 +174,83 @@ else if (_node is not null)
     {
         await AreaTree.EnsureLoadedAsync();
         await ReloadAsync();
+        if (_node is not null && _content?.Id != Id)
+        {
+            await ReloadContentAsync();
+        }
+    }
+
+    /// <summary>Opens the page's content as stored, replacing what the editor has.</summary>
+    private async Task ReloadContentAsync()
+    {
+        if (_node is null)
+        {
+            return;
+        }
+
+        var content = await Pages.GetContentAsync(_node.Page);
+        _contentError = null;
+        _contentAction = ContentAction.None;
+        _saveStatus = DocumentSaveStatus.Saved;
+        try
+        {
+            PageService.ReadContent(content);
+            using var json = JsonDocument.Parse(content.Json);
+            _document = json.RootElement.Clone();
+        }
+        catch (InvalidDocumentException exception)
+        {
+            // Nothing is shown that could be saved over it.
+            Logger.LogWarning("A page's stored content couldn't be opened: {Reason}", exception.Message);
+            _document = null;
+            _contentError = "This page's content can't be opened, because it isn't in a form this version of Avysen can read. Nothing has been changed.";
+        }
+
+        _content = content;
+        _save = json => SaveContentAsync(content, json);
+    }
+
+    /// <summary>Saves what the editor has. Its outcome is shown only while the page shows the same content.</summary>
+    private async Task<DocumentSaveResult> SaveContentAsync(PageContent content, ReadOnlyMemory<byte> json)
+    {
+        try
+        {
+            await Pages.SaveContentAsync(content, json);
+            ShowContentError(content, null, ContentAction.None);
+            return DocumentSaveResult.Saved;
+        }
+        catch (InvalidDocumentException exception)
+        {
+            // The reason names the rule, never the content.
+            Logger.LogWarning("A page's content was refused: {Reason}", exception.Message);
+            ShowContentError(content, "This page's latest changes weren't saved, because the editor gave Avysen something it doesn't accept. They're still here: copy what you need, then reload.", ContentAction.Reload);
+            return DocumentSaveResult.Stopped;
+        }
+        catch (RecordConflictException)
+        {
+            ShowContentError(content, "This page was changed somewhere else since you opened it, so what you've typed since wasn't saved. It's still here: copy what you need, then reload to see the latest.", ContentAction.Reload);
+            return DocumentSaveResult.Stopped;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogError(exception, "Saving a page's content failed.");
+            ShowContentError(content, "This page's latest changes couldn't be saved. Avysen tries again when you next type, or you can try now.", ContentAction.TryAgain);
+            return DocumentSaveResult.Failed;
+        }
+    }
+
+    private void ShowTooLarge() => ShowContentError(_content, "This page is longer than a page can hold, so the latest changes aren't saved. Shorten it and they will be.", ContentAction.None);
+
+    private void ShowContentError(PageContent? content, string? error, ContentAction action)
+    {
+        if (_disposed || content is null || content != _content || (error == _contentError && action == _contentAction))
+        {
+            return;
+        }
+
+        _contentError = error;
+        _contentAction = action;
+        StateHasChanged();
     }
 
     /// <summary>Archived or deleted, for the area the page is about when the area tree doesn't show it.</summary>
@@ -288,5 +409,9 @@ else if (_node is not null)
         StateHasChanged();
     });
 
-    public void Dispose() => AreaTree.Changed -= OnAreasChanged;
+    public void Dispose()
+    {
+        _disposed = true;
+        AreaTree.Changed -= OnAreasChanged;
+    }
 }

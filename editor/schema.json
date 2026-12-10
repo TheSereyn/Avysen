@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "nodes": {
+    "paragraph": {
+      "attrs": {},
+      "content": "inline*",
+      "group": "block"
+    },
+    "doc": {
+      "attrs": {},
+      "content": "block+",
+      "group": ""
+    },
+    "text": {
+      "attrs": {},
+      "content": "",
+      "group": "inline"
+    },
+    "hardBreak": {
+      "attrs": {},
+      "content": "",
+      "group": "inline"
+    },
+    "heading": {
+      "attrs": {
+        "level": 1
+      },
+      "content": "inline*",
+      "group": "block"
+    },
+    "blockquote": {
+      "attrs": {},
+      "content": "block+",
+      "group": "block"
+    },
+    "codeBlock": {
+      "attrs": {
+        "language": null
+      },
+      "content": "text*",
+      "group": "block",
+      "marks": ""
+    },
+    "horizontalRule": {
+      "attrs": {},
+      "content": "",
+      "group": "block"
+    },
+    "bulletList": {
+      "attrs": {},
+      "content": "listItem+",
+      "group": "block list"
+    },
+    "orderedList": {
+      "attrs": {
+        "start": 1,
+        "type": null
+      },
+      "content": "listItem+",
+      "group": "block list"
+    },
+    "listItem": {
+      "attrs": {},
+      "content": "paragraph block*",
+      "group": ""
+    },
+    "taskList": {
+      "attrs": {},
+      "content": "taskItem+",
+      "group": "block list"
+    },
+    "taskItem": {
+      "attrs": {
+        "checked": false
+      },
+      "content": "paragraph block*",
+      "group": ""
+    },
+    "table": {
+      "attrs": {},
+      "content": "tableRow+",
+      "group": "block"
+    },
+    "tableRow": {
+      "attrs": {},
+      "content": "(tableCell | tableHeader)*",
+      "group": ""
+    },
+    "tableHeader": {
+      "attrs": {
+        "colspan": 1,
+        "rowspan": 1,
+        "colwidth": null,
+        "align": null
+      },
+      "content": "block+",
+      "group": ""
+    },
+    "tableCell": {
+      "attrs": {
+        "colspan": 1,
+        "rowspan": 1,
+        "colwidth": null,
+        "align": null
+      },
+      "content": "block+",
+      "group": ""
+    },
+    "taskRef": {
+      "attrs": {
+        "taskId": null
+      },
+      "content": "",
+      "group": "block"
+    }
+  },
+  "marks": {
+    "link": {
+      "attrs": {
+        "href": null,
+        "title": null
+      }
+    },
+    "bold": {
+      "attrs": {}
+    },
+    "italic": {
+      "attrs": {}
+    },
+    "strike": {
+      "attrs": {}
+    },
+    "code": {
+      "attrs": {}
+    }
+  }
+}

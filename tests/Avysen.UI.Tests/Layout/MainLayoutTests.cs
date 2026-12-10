@@ -32,7 +32,7 @@ public class MainLayoutTests
 
         var nav = layout.Find("nav");
         await Assert.That(nav.GetAttribute("aria-label")).IsEqualTo("Main");
-        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Inbox", "Today", "Upcoming", "Overdue", "Waiting", "All tasks", "Areas", "Settings"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(nav.QuerySelectorAll("a").Select(link => link.TextContent.Trim())).IsEquivalentTo(["Inbox", "Today", "Upcoming", "Overdue", "Waiting", "All tasks", "Pages", "Areas", "Settings"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]
