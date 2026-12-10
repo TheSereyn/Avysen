@@ -433,9 +433,23 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     await page.getByLabel('Due date').fill(localDate(new Date()));
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByText('Saved').waitFor();
+    await page.goto(`${origin}/pages`);
+    await untilInteractive(page);
+    await page.getByLabel('New page').fill(longWord);
+    await page.getByRole('button', { name: 'Create' }).click();
+    await page.locator('.page-tree a', { hasText: longWord }).click();
+    await page.waitForURL(/\/pages\/.+/);
+    const pagePath = new URL(page.url()).pathname;
+    await page.getByLabel('Area').selectOption({ label: longWord });
+    await page.getByRole('button', { name: 'Set area' }).click();
+    // The area's page lists the page once the area is saved, and the long title is one more thing that must fit.
+    await until(async () => {
+      await page.goto(origin + areaPath);
+      return page.locator('.pages a', { hasText: longWord }).waitFor({ timeout: 2_000 }).then(() => true, () => false);
+    }, 'the page to be listed on its area');
 
     const paths = pageRoutes().map((route) => {
-      const path = route.replace('/areas/{Id:guid}', areaPath).replace('/tasks/{Id:guid}', taskPath);
+      const path = route.replace('/areas/{Id:guid}', areaPath).replace('/tasks/{Id:guid}', taskPath).replace('/pages/{Id:guid}', pagePath);
       assert.ok(!path.includes('{'), `this test doesn't know what to put in ${route}`);
       return path;
     });

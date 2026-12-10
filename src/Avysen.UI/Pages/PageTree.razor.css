@@ -11,6 +11,8 @@ ul ul {
 a {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   min-height: var(--control-height);
   padding-inline: var(--space-4);
   border-radius: var(--radius);
