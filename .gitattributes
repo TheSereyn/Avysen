@@ -8,3 +8,6 @@
 
 # Fonts.
 *.woff2 binary
+
+# Expected Markdown exports, which Avysen writes with LF endings on every platform.
+tests/Avysen.Core.Tests/Export/Fixtures/*.md text eol=lf

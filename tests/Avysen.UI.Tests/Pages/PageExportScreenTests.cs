@@ -20,8 +20,9 @@ public class PageExportScreenTests
         await layout.Find("button:contains('Export to Markdown…')").ClickAsync(new());
 
         await Assert.That(chooser.Invocations.Count).IsEqualTo(1);
-        await Assert.That(Encoding.UTF8.GetString(context.ExportStore.Files["/home/someone/Notes/Garden plan.md"])).IsEqualTo("# Garden plan\n");
-        await Assert.That(layout.Find(".toast").TextContent).Contains("Exported to /home/someone/Notes/Garden plan.md.");
+        var path = Path.Combine("/home/someone/Notes", "Garden plan.md");
+        await Assert.That(Encoding.UTF8.GetString(context.ExportStore.Files[path])).IsEqualTo("# Garden plan\n");
+        await Assert.That(layout.Find(".toast").TextContent).Contains($"Exported to {path}.");
     }
 
     [Test]
@@ -34,8 +35,9 @@ public class PageExportScreenTests
 
         await layout.Find("button:contains('Export to Markdown…')").ClickAsync(new());
 
-        await Assert.That(context.ExportStore.Files.Keys).IsEquivalentTo(["/data/exports/Garden plan.md"]);
-        await Assert.That(layout.Find(".toast").TextContent).Contains("Exported to /data/exports/Garden plan.md, in Avysen's data folder.");
+        var path = Path.Combine(context.ExportStore.DefaultFolder, "Garden plan.md");
+        await Assert.That(context.ExportStore.Files.Keys).IsEquivalentTo([path]);
+        await Assert.That(layout.Find(".toast").TextContent).Contains($"Exported to {path}, in Avysen's data folder.");
     }
 
     [Test]
