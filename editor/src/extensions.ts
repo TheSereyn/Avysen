@@ -18,6 +18,7 @@ import { Attachment, Attachments, Image, type StoredAttachment } from './attachm
 import { Callout } from './callout.ts';
 import { TaskQuery, TaskRef, type EmbedComponents, type EmbedContext } from './embeds.ts';
 import { LinkPicker } from './linkPicker.ts';
+import { PasteCleanup } from './paste.ts';
 import { RecordLink, type LinkKind, type LinkTarget } from './recordLink.ts';
 import { SlashMenu } from './slashMenu.ts';
 import { SimpleTable, SimpleTableCell, SimpleTableHeader, TableKeys, TableRow } from './tables.ts';
@@ -110,6 +111,7 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     TableKeys,
     Image,
     Attachment,
+    PasteCleanup,
     Attachments.configure({ upload: options.uploadFile ?? null, refuse: options.refuseFile ?? null, maxSize: options.maxFileSize ?? 0 }),
     TaskRef.configure({ component: options.embeds.taskRef ?? null, createTask: options.createTask ?? null }),
     TaskQuery.configure({ component: options.embeds.taskQuery ?? null, context: () => options.embedContext ?? {} }),
