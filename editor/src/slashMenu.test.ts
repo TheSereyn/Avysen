@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getSchema, type Editor } from '@tiptap/core';
 import { extensions } from './extensions.ts';
-import { filterSlashItems, slashItems } from './slashMenu.ts';
+import { filterSlashItems, slashItems, tableItems } from './slashMenu.ts';
 
 const titles = (query: string) => filterSlashItems(query).map((item) => item.title);
 
@@ -11,7 +11,8 @@ test('with nothing typed, the menu lists every block', () => {
 });
 
 test('typing filters by the start of the title, a word in it, or a keyword, ignoring case', () => {
-  assert.deepEqual(titles('head'), ['Heading 1', 'Heading 2', 'Heading 3']);
+  // Header row is offered only inside a table, where its actions come first.
+  assert.deepEqual(titles('head'), ['Header row', 'Heading 1', 'Heading 2', 'Heading 3']);
   assert.deepEqual(titles('H2'), ['Heading 2']);
   assert.deepEqual(titles('list'), ['Bulleted list', 'Numbered list', 'Task list']);
   assert.deepEqual(titles('todo'), ['Checklist']);
@@ -19,8 +20,8 @@ test('typing filters by the start of the title, a word in it, or a keyword, igno
   assert.deepEqual(titles('nothing like this'), []);
 });
 
-// Tables join the menu with their own issue (#145).
-const notYetInTheMenu = ['table'];
+// Every block is in the menu now.
+const notYetInTheMenu: string[] = [];
 
 test('the menu offers every block in the schema', () => {
   const schema = getSchema(extensions());
@@ -29,7 +30,9 @@ test('the menu offers every block in the schema', () => {
     .map((type) => type.name)
     .filter((name) => !notYetInTheMenu.includes(name));
   // One item adds a file, which shows as an image or a download by what it is.
-  const offered = slashItems.flatMap((item) => (item.id === 'file' ? ['image', 'attachment'] : [item.id.replace(/^heading\d$/, 'heading')]));
+  const offered = slashItems
+    .filter((item) => !tableItems.includes(item))
+    .flatMap((item) => (item.id === 'file' ? ['image', 'attachment'] : [item.id.replace(/^heading\d$/, 'heading')]));
 
   assert.deepEqual([...new Set(offered)].sort(), blocks.sort());
   assert.ok(notYetInTheMenu.every((name) => !offered.includes(name)), 'a block that is in the menu should come off the list above');
@@ -46,6 +49,22 @@ test('the task embeds are offered only where the page can show them and make tas
   assert.equal(item('taskQuery')?.available?.(none), false);
   assert.equal(item('taskRef')?.available?.(both), true);
   assert.equal(item('taskQuery')?.available?.(both), true);
+});
+
+test('a table is offered outside a table, and ways to change it only inside one', () => {
+  const editorIn = (table: boolean) => ({ isActive: (name: string) => table && name === 'table' }) as unknown as Editor;
+  const table = slashItems.find((item) => item.id === 'table');
+
+  assert.equal(table?.available?.(editorIn(false)), true);
+  assert.equal(table?.available?.(editorIn(true)), false);
+  assert.ok(tableItems.length > 0);
+  assert.ok(tableItems.every((item) => item.available?.(editorIn(true)) === true && item.available?.(editorIn(false)) === false));
+  assert.deepEqual(filterSlashItems('row', tableItems).map((item) => item.title), ['Add row below', 'Add row above', 'Delete row', 'Header row']);
+  assert.deepEqual(filterSlashItems('column', tableItems).map((item) => item.title), ['Add column right', 'Add column left', 'Delete column']);
+  // Each action that has keys shows them.
+  assert.deepEqual(tableItems.map((item) => item.detail), [
+    'Alt+Shift+↓', 'Alt+Shift+↑', 'Alt+Shift+→', 'Alt+Shift+←', 'Alt+Shift+Backspace', 'Alt+Shift+Delete', undefined, undefined,
+  ]);
 });
 
 test('images and files are offered only where the page can store them', () => {
