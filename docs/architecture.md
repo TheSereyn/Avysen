@@ -145,6 +145,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 - Saving sets every record's common fields: a UUID v7 ID from the `TimeProvider` when it is added, the created and updated times, and the next revision. A stale revision raises `RecordConflictException`.
 - Every write is one short transaction. A command that touches several records (for example processing a capture into a task and a page) is a single transaction, and an injected failure part-way leaves nothing half-written.
 - Optimistic concurrency on the revision number. A conflicting edit shows a clear conflict; it never silently overwrites.
+- Every connection runs with `PRAGMA trusted_schema=OFF`, so triggers and views in the database file can't call functions that have side effects. EF Core's connections get it from an interceptor that `AvysenDbContext` adds; the backup and restore checks set it when they open a file.
 - Soft delete and archive use EF Core named query filters, switched off one at a time for the Trash and Archive views with `IncludingDeleted()` and `IncludingArchived()`.
 - Value objects such as repeat rules, reminder offsets, dashboard layouts and widget settings are EF Core complex types mapped to JSON columns.
 - Migrations run at start-up after an automatic backup. A failed migration restores the database from that backup and reports the error; if the backup itself fails, the database is left as it was and not migrated. The app never wipes data to recover.
@@ -293,7 +294,8 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 1. **Check.** The archive's manifest and checksums are checked before anything changes, and an archive from a schema this version doesn't know is refused. Settings then shows what the backup holds and asks to confirm.
 2. **Back up.** The current data is backed up (`before-restore`).
-3. **Stage.** `RestoreStore` unpacks the database into `restore/` in the data directory and checks it again: checksums, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, the schema version, and the record count of every table against the manifest. A `ready` marker is written last.
+3. **Stage.** `RestoreStore` unpacks the database into `restore/` in the data directory and checks it again: checksums, `PRAGMA integrity_check`, the schema version, the schema itself, `PRAGMA foreign_key_check`, and the record count of every table against the manifest. A `ready` marker is written last.
+   - **The schema.** A backup can be any file the user chooses, so a crafted one could carry extra triggers or views, or altered tables, under a valid migration ID. `ExpectedSchema` builds the schema that migration makes, by migrating an empty in-memory database, and keeps it for the life of the host. Every table, index, trigger and view in the restored database, with its SQL, must match it exactly. SQLite's own tables and indexes (`sqlite_*`, such as `sqlite_stat1` from `PRAGMA optimize`) are left out of the comparison; a trigger or view with such a name is not.
 4. **Restart.** `RestoreService` asks the shell to restart the host through `AppRestart`, which the control channel connects. Without the shell, Settings says to restart Avysen.
 5. **Swap.** As the host starts, before the database is opened, `PendingRestore` deletes the old write-ahead log files, so SQLite can't apply them to the restored database, then moves the staged copy into place. Migrations then run as usual. A staging folder without its marker is removed and ignored.
 

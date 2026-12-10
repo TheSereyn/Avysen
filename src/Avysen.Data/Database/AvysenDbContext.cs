@@ -62,6 +62,9 @@ public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options, T
         }
     }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.AddInterceptors(UntrustedSchema.Instance);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AvysenDbContext).Assembly);

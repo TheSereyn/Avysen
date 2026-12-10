@@ -17,6 +17,9 @@ namespace Avysen.Data.Tests.Backups;
 
 public class RestoreStoreTests
 {
+    // Shared like the host's, so the expected schemas are built once for the whole class.
+    private static readonly ExpectedSchema _expectedSchema = new(TimeProvider.System);
+
     [Test]
     public async Task Restores_a_backup_into_a_clean_data_directory_with_every_record_and_file()
     {
@@ -65,6 +68,82 @@ public class RestoreStoreTests
         var colours = (await new AreaStore(current).ListAsync()).Select(area => area.Colour).ToList();
         await Assert.That(colours).IsNotEmpty();
         await Assert.That(colours.Distinct().Count()).IsEqualTo(colours.Count);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(ReleasedVersions))]
+    public async Task Accepts_an_untouched_backup_from_every_released_version(string version)
+    {
+        using var old = new TemporaryDatabase();
+        Directory.CreateDirectory(old.DataDirectory);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", $"avysen-{version}.db"), old.Location.DatabasePath);
+        var backup = await old.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        using var current = await BackupStoreTests.MigratedAsync();
+
+        await RestoreStore(current).StageAsync(backup.Path);
+
+        await Assert.That(PendingRestore(current).Apply()).IsTrue();
+    }
+
+    public static IEnumerable<string> ReleasedVersions() =>
+        Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures"), "avysen-*.db")
+            .Select(path => Path.GetFileNameWithoutExtension(path)["avysen-".Length..])
+            .Order(StringComparer.Ordinal);
+
+    [Test]
+    public async Task Accepts_a_backup_with_statistics_that_sqlite_keeps_for_itself()
+    {
+        using var source = await BackupStoreTests.MigratedAsync();
+        await FillAsync(source);
+        // ANALYZE writes sqlite_stat1, as PRAGMA optimize can in a database in daily use.
+        TemporaryDatabase.Execute(source.Location.DatabasePath, "ANALYZE;");
+        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        using var clean = await BackupStoreTests.MigratedAsync();
+
+        await RestoreStore(clean).StageAsync(backup.Path);
+
+        await Assert.That(PendingRestore(clean).Apply()).IsTrue();
+    }
+
+    [Test]
+    [Arguments("CREATE TRIGGER \"Clear notes\" AFTER UPDATE ON Tasks BEGIN UPDATE Tasks SET Notes = NULL; END;")]
+    [Arguments("CREATE VIEW \"Every title\" AS SELECT Title FROM Tasks;")]
+    [Arguments("ALTER TABLE Tasks ADD COLUMN Extra TEXT;")]
+    [Arguments("CREATE INDEX \"IX_Tasks_Extra\" ON Tasks (Title, Notes);")]
+    public async Task Refuses_a_backup_whose_schema_was_changed_before_anything_changes(string change)
+    {
+        using var source = await BackupStoreTests.MigratedAsync();
+        await FillAsync(source);
+        TemporaryDatabase.Execute(source.Location.DatabasePath, change);
+        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        using var clean = await BackupStoreTests.MigratedAsync();
+        LetGo(clean);
+        var before = await HashAsync(clean.Location.DatabasePath);
+
+        var exception = await Assert.That(() => RestoreStore(clean).StageAsync(backup.Path)).Throws<BackupException>();
+
+        await Assert.That(exception!.Message).IsEqualTo("This backup can't be restored. Its database isn't laid out the way Avysen makes one, so it may have been changed outside Avysen.");
+        await Assert.That(Directory.Exists(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName))).IsFalse();
+        await Assert.That(PendingRestore(clean).Apply()).IsFalse();
+        await Assert.That(await HashAsync(clean.Location.DatabasePath)).IsEquivalentTo(before);
+    }
+
+    [Test]
+    public async Task Refuses_a_trigger_named_like_one_of_sqlites_own_objects()
+    {
+        using var folder = new TemporaryFolder();
+        using var clean = await BackupStoreTests.MigratedAsync();
+        // SQLite won't make a name that starts with sqlite_, but a file can be edited to hold one.
+        var path = await RepackAsync(folder, clean, manifest => manifest, database => TemporaryDatabase.Execute(database, """
+            CREATE TRIGGER "Placeholder" AFTER UPDATE ON Tasks BEGIN UPDATE Tasks SET Notes = NULL; END;
+            PRAGMA writable_schema = ON;
+            UPDATE sqlite_schema SET name = 'sqlite_hidden' WHERE name = 'Placeholder';
+            PRAGMA writable_schema = OFF;
+            """));
+
+        await Assert.That(() => RestoreStore(clean).StageAsync(path)).Throws<BackupException>();
+
+        await Assert.That(Directory.Exists(Path.Combine(clean.DataDirectory, Data.Backups.PendingRestore.FolderName))).IsFalse();
     }
 
     [Test]
@@ -199,7 +278,7 @@ public class RestoreStoreTests
     }
 
     private static RestoreStore RestoreStore(TemporaryDatabase database) =>
-        new(database.Location, database, NullLogger<RestoreStore>.Instance);
+        new(database.Location, database, _expectedSchema, NullLogger<RestoreStore>.Instance);
 
     /// <summary>Closes the pooled connections to one database, leaving those of tests running alongside.</summary>
     private static void LetGo(TemporaryDatabase database)

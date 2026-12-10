@@ -27,8 +27,7 @@ internal static class DatabaseSnapshot
     /// <exception cref="InvalidDataException">The file isn't a sound SQLite database.</exception>
     public static async Task CheckIntegrityAsync(string databasePath, CancellationToken cancellationToken)
     {
-        await using var connection = Open(databasePath, readOnly: true);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
         var result = await ScalarAsync(connection, "PRAGMA integrity_check", cancellationToken);
         if (!string.Equals(result, "ok", StringComparison.Ordinal))
         {
@@ -40,8 +39,7 @@ internal static class DatabaseSnapshot
     /// <exception cref="InvalidDataException">Some row refers to a row that isn't there.</exception>
     public static async Task CheckReferencesAsync(string databasePath, CancellationToken cancellationToken)
     {
-        await using var connection = Open(databasePath, readOnly: true);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA foreign_key_check";
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -54,8 +52,7 @@ internal static class DatabaseSnapshot
     /// <summary>The number of rows in each table, by table name, leaving out SQLite's and EF Core's own tables.</summary>
     public static async Task<SortedDictionary<string, long>> CountRecordsAsync(string databasePath, CancellationToken cancellationToken)
     {
-        await using var connection = Open(databasePath, readOnly: true);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
 
         var tables = new List<string>();
         await using (var command = connection.CreateCommand())
@@ -82,12 +79,64 @@ internal static class DatabaseSnapshot
     /// <summary>The last migration applied to the database, or null if EF Core never migrated it.</summary>
     public static async Task<string?> SchemaVersionAsync(string databasePath, CancellationToken cancellationToken)
     {
-        await using var connection = Open(databasePath, readOnly: true);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
         var exists = await ScalarAsync(connection, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{MigrationsTable}'", cancellationToken);
         return exists == "0"
             ? null
             : await ScalarAsync(connection, $"SELECT MigrationId FROM \"{MigrationsTable}\" ORDER BY MigrationId DESC LIMIT 1", cancellationToken);
+    }
+
+    /// <summary>
+    /// The tables, indexes, triggers and views in a database, with the SQL that made them, sorted by
+    /// type and name. SQLite's own tables and indexes, such as <c>sqlite_stat1</c> that
+    /// <c>PRAGMA optimize</c> can add, are left out; a trigger or view with such a name is not.
+    /// </summary>
+    public static async Task<IReadOnlyList<SchemaObject>> ReadSchemaAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
+        return await ReadSchemaAsync(connection, cancellationToken);
+    }
+
+    /// <inheritdoc cref="ReadSchemaAsync(string, CancellationToken)"/>
+    public static async Task<IReadOnlyList<SchemaObject>> ReadSchemaAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT type, name, tbl_name, sql FROM sqlite_schema
+            WHERE NOT (type IN ('table', 'index') AND name LIKE 'sqlite\_%' ESCAPE '\')
+            ORDER BY type, name
+            """;
+        var objects = new List<SchemaObject>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            objects.Add(new SchemaObject(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetString(3)));
+        }
+
+        return objects;
+    }
+
+    /// <summary>Opens a database read-only, with its schema untrusted.</summary>
+    private static async Task<SqliteConnection> OpenAsync(string path, CancellationToken cancellationToken)
+    {
+        var connection = Open(path, readOnly: true);
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = Database.UntrustedSchema.Pragma;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
     }
 
     private static SqliteConnection Open(string path, bool readOnly = false) =>
@@ -106,3 +155,6 @@ internal static class DatabaseSnapshot
         return value is null or DBNull ? null : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 }
+
+/// <summary>One table, index, trigger or view, as <c>sqlite_schema</c> lists it.</summary>
+internal sealed record SchemaObject(string Type, string Name, string Table, string? Sql);

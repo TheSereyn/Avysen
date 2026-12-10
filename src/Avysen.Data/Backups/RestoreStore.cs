@@ -9,7 +9,11 @@ namespace Avysen.Data.Backups;
 /// Checks backup archives and stages one in <c>restore/</c> in the data directory, to be swapped in
 /// by <see cref="PendingRestore"/> when the host next starts (decision 0016).
 /// </summary>
-public sealed partial class RestoreStore(DatabaseLocation location, IDbContextFactory<AvysenDbContext> contextFactory, ILogger<RestoreStore> logger) : IRestoreStore
+public sealed partial class RestoreStore(
+    DatabaseLocation location,
+    IDbContextFactory<AvysenDbContext> contextFactory,
+    ExpectedSchema expectedSchema,
+    ILogger<RestoreStore> logger) : IRestoreStore
 {
     public async Task<BackupDetails> CheckAsync(string archivePath, CancellationToken cancellationToken = default)
     {
@@ -74,17 +78,22 @@ public sealed partial class RestoreStore(DatabaseLocation location, IDbContextFa
         }
     }
 
-    /// <summary>Checks the unpacked database as SQLite sees it: sound, with no broken references, and holding what the manifest says.</summary>
+    /// <summary>
+    /// Checks the unpacked database as SQLite sees it: sound, with exactly the schema its migration
+    /// makes, no broken references, and holding what the manifest says.
+    /// </summary>
     private async Task CheckStagedAsync(string database, BackupManifest manifest, CancellationToken cancellationToken)
     {
         try
         {
             await DatabaseSnapshot.CheckIntegrityAsync(database, cancellationToken);
-            await DatabaseSnapshot.CheckReferencesAsync(database, cancellationToken);
             if (await DatabaseSnapshot.SchemaVersionAsync(database, cancellationToken) != manifest.SchemaVersion)
             {
                 throw new InvalidDataException("The database's schema isn't the one its manifest says.");
             }
+
+            await CheckSchemaObjectsAsync(database, manifest.SchemaVersion!, cancellationToken);
+            await DatabaseSnapshot.CheckReferencesAsync(database, cancellationToken);
 
             var counts = await DatabaseSnapshot.CountRecordsAsync(database, cancellationToken);
             if (counts.Count != manifest.Records.Count || counts.Any(count => !manifest.Records.TryGetValue(count.Key, out var expected) || expected != count.Value))
@@ -99,6 +108,20 @@ public sealed partial class RestoreStore(DatabaseLocation location, IDbContextFa
         }
     }
 
+    /// <summary>Refuses a database whose tables, indexes, triggers or views differ from those its migration makes.</summary>
+    private async Task CheckSchemaObjectsAsync(string database, string migrationId, CancellationToken cancellationToken)
+    {
+        var expected = await expectedSchema.ForMigrationAsync(migrationId, cancellationToken);
+        var actual = await DatabaseSnapshot.ReadSchemaAsync(database, cancellationToken);
+        var differences = actual.Except(expected).Count() + expected.Except(actual).Count();
+        if (differences > 0)
+        {
+            // Object names come from the file, so only the count is logged.
+            LogSchemaDiffers(differences);
+            throw new BackupException("This backup can't be restored. Its database isn't laid out the way Avysen makes one, so it may have been changed outside Avysen.");
+        }
+    }
+
     private BackupException Refused(string message)
     {
         LogRefused(message);
@@ -110,6 +133,9 @@ public sealed partial class RestoreStore(DatabaseLocation location, IDbContextFa
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refused to restore a backup: {Reason}")]
     private partial void LogRefused(string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refused to restore a backup: {Count} schema object(s) differ from those its migration makes.")]
+    private partial void LogSchemaDiffers(int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read a backup to restore.")]
     private partial void LogUnreadable(Exception exception);
