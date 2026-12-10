@@ -89,7 +89,8 @@ internal static class DatabaseSnapshot
     /// <summary>
     /// The tables, indexes, triggers and views in a database, with the SQL that made them, sorted by
     /// type and name. SQLite's own tables and indexes, such as <c>sqlite_stat1</c> that
-    /// <c>PRAGMA optimize</c> can add, are left out; a trigger or view with such a name is not.
+    /// <c>PRAGMA optimize</c> can add, are left out; a trigger or view with such a name is not. Line
+    /// endings in the SQL are normalised.
     /// </summary>
     public static async Task<IReadOnlyList<SchemaObject>> ReadSchemaAsync(string databasePath, CancellationToken cancellationToken)
     {
@@ -114,7 +115,9 @@ internal static class DatabaseSnapshot
                 reader.GetString(0),
                 reader.GetString(1),
                 reader.GetString(2),
-                reader.IsDBNull(3) ? null : reader.GetString(3)));
+                // EF Core writes migration SQL with the line endings of the platform that ran it, so a
+                // database migrated on Windows has the same schema as one migrated on Linux.
+                reader.IsDBNull(3) ? null : reader.GetString(3).ReplaceLineEndings("\n")));
         }
 
         return objects;

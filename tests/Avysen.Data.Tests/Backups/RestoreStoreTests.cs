@@ -106,6 +106,26 @@ public class RestoreStoreTests
     }
 
     [Test]
+    public async Task Accepts_a_backup_migrated_on_another_platform()
+    {
+        using var folder = new TemporaryFolder();
+        using var clean = await BackupStoreTests.MigratedAsync();
+        // Migrated on Windows, EF Core's SQL has CRLF line endings; here it has LF, or the other way round.
+        var path = await RepackAsync(folder, clean, manifest => manifest, database => TemporaryDatabase.Execute(database, """
+            PRAGMA writable_schema = ON;
+            UPDATE sqlite_schema SET sql = CASE
+                WHEN instr(sql, char(13)) > 0 THEN replace(sql, char(13) || char(10), char(10))
+                ELSE replace(sql, char(10), char(13) || char(10)) END
+            WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\_%' ESCAPE '\';
+            PRAGMA writable_schema = OFF;
+            """));
+
+        await RestoreStore(clean).StageAsync(path);
+
+        await Assert.That(PendingRestore(clean).Apply()).IsTrue();
+    }
+
+    [Test]
     [Arguments("CREATE TRIGGER \"Clear notes\" AFTER UPDATE ON Tasks BEGIN UPDATE Tasks SET Notes = NULL; END;")]
     [Arguments("CREATE VIEW \"Every title\" AS SELECT Title FROM Tasks;")]
     [Arguments("ALTER TABLE Tasks ADD COLUMN Extra TEXT;")]
