@@ -23,11 +23,18 @@ internal sealed class MemoryPageStore : IPageStore
     public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_pages.TryGetValue(id, out var page) ? Copy(page) : null);
 
-    public Task AddAsync(LibraryPage page, CancellationToken cancellationToken = default)
+    public Task AddAsync(LibraryPage page, PageContent? content = null, CancellationToken cancellationToken = default)
     {
         page.Id = Guid.CreateVersion7();
         page.Revision = 1;
         _pages[page.Id] = Copy(page);
+        if (content is not null)
+        {
+            content.Id = page.Id;
+            content.Revision = 1;
+            _contents[page.Id] = Copy(content);
+        }
+
         return Task.CompletedTask;
     }
 

@@ -7,7 +7,11 @@
     <PageHeader Title="Pages" />
 
     <QuickAdd Id="new-page-title" Label="New page" Placeholder="Add a page" ButtonText="Create" MaxLength="LibraryPage.TitleMaxLength"
-              @bind-Value="_newTitle" OnAdd="CreateAsync" />
+              @bind-Value="_newTitle" OnAdd="CreateAsync">
+        <Extra>
+            <PageTypeSelect id="new-page-type" @bind-Value="_newType" />
+        </Extra>
+    </QuickAdd>
 
     @if (_error is not null)
     {
@@ -27,6 +31,7 @@
 @code {
     private IReadOnlyList<PageNode> _tree = [];
     private string _newTitle = "";
+    private DocumentType _newType;
     private string? _error;
 
     protected override async Task OnInitializedAsync() => _tree = await Pages.GetTreeAsync();
@@ -35,7 +40,7 @@
     {
         try
         {
-            await Pages.CreateAsync(_newTitle);
+            await Pages.CreateAsync(_newTitle, type: _newType);
             _newTitle = "";
             _error = null;
         }

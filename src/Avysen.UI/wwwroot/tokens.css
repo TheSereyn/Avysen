@@ -82,6 +82,7 @@
   --margin-width-wide-page: 4.5rem;
   --margin-line: 2px;
   --content-width: 47.5rem;
+  --content-width-wide: 75rem;
 
   /* Motion */
   --quick: 150ms;

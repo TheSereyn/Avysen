@@ -21,9 +21,17 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
             .OrderBy(page => page.Title, AreaService.NameOrder)
             .ToList();
 
-    /// <summary>Creates a page, at the top level or under another page. A page made under another is about the same Area.</summary>
-    public async Task<LibraryPage> CreateAsync(string title, Guid? parentId = null, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Creates a page, at the top level or under another page, with its type's starter template as its content.
+    /// A page made under another is about the same Area.
+    /// </summary>
+    public async Task<LibraryPage> CreateAsync(string title, Guid? parentId = null, DocumentType type = DocumentType.Note, CancellationToken cancellationToken = default)
     {
+        if (!Enum.IsDefined(type))
+        {
+            throw new RuleException("That isn't a document type.");
+        }
+
         Guid? areaId = null;
         if (parentId is { } id)
         {
@@ -32,8 +40,11 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
             areaId = parent.AreaId;
         }
 
-        var created = new LibraryPage { Title = ValidTitle(title), ParentId = parentId, AreaId = areaId };
-        await store.AddAsync(created, cancellationToken);
+        var created = new LibraryPage { Title = ValidTitle(title), ParentId = parentId, AreaId = areaId, DocumentType = type };
+        var content = DocumentTemplates.For(type) is { } template
+            ? new PageContent { SchemaVersion = DocumentSchema.Version, Json = DocumentSchema.Write(template) }
+            : null;
+        await store.AddAsync(created, content, cancellationToken);
         return created;
     }
 
@@ -43,6 +54,42 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
         var previous = page.Title;
         page.Title = validTitle;
         await SaveOrRevertAsync([page], () => page.Title = previous, cancellationToken);
+    }
+
+    /// <summary>Sets the page's document type. The type is a label: the page's content stays as it is.</summary>
+    public async Task SetTypeAsync(LibraryPage page, DocumentType type, CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(type))
+        {
+            throw new RuleException("That isn't a document type.");
+        }
+
+        if (type == page.DocumentType)
+        {
+            return;
+        }
+
+        var previous = page.DocumentType;
+        page.DocumentType = type;
+        await SaveOrRevertAsync([page], () => page.DocumentType = previous, cancellationToken);
+    }
+
+    /// <summary>Sets how wide the page's content is drawn.</summary>
+    public async Task SetWidthAsync(LibraryPage page, PageWidth width, CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(width))
+        {
+            throw new RuleException("That isn't a page width.");
+        }
+
+        if (width == page.Width)
+        {
+            return;
+        }
+
+        var previous = page.Width;
+        page.Width = width;
+        await SaveOrRevertAsync([page], () => page.Width = previous, cancellationToken);
     }
 
     /// <summary>Sets the Area the page is about, or none. The Area must be live, unless it is the one the page already has.</summary>

@@ -18,6 +18,24 @@
   background: none;
 }
 
+/* A choice on the line, such as a type, is as quiet as the field until it is used. */
+.quick-add ::deep select {
+  flex: none;
+  width: auto;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--muted);
+}
+
+.quick-add ::deep select:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.quick-add ::deep select:focus-visible {
+  color: var(--text);
+}
+
 /* The button shows while the line is in use. It stays in the tab order. */
 .quick-add ::deep button {
   opacity: 0;

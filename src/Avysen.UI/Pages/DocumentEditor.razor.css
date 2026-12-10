@@ -36,6 +36,14 @@
     max-width: 70ch;
 }
 
+.document-editor.wide ::deep .ProseMirror {
+    max-width: var(--content-width-wide);
+}
+
+.document-editor.full ::deep .ProseMirror {
+    max-width: none;
+}
+
 .document-editor ::deep .ProseMirror [contenteditable="false"] {
     white-space: normal;
 }

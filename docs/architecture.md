@@ -230,7 +230,7 @@ Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder
 
 **Editor features:** paragraphs, three heading levels, bold, italic, strike, inline code, links; bulleted, numbered and checklist lists (a checklist item is page content, not a task); quote, code block, callout, divider; simple tables without merged cells; images and attachments by paste, drag or picker; internal links with `[[` or `@`; backlinks in the page footer; slash commands for every block and embed; Markdown shortcuts; page width (readable, wide, full).
 
-**Built-in document types:** Note, Reference, Meeting, Journal, Decision. A type is a label plus a starter template.
+**Built-in document types:** Note, Reference, Meeting, Journal, Decision. A type is a label plus a starter template. `DocumentTemplates` in Core holds the templates; a new page of a type other than Note is stored with its template as its first content, in the same transaction as the page. Changing a page's type changes its label only.
 
 ## Views, filters and dashboards
 

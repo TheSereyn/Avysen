@@ -40,3 +40,24 @@ public enum PageWidth
     Wide = 1,
     Full = 2,
 }
+
+public static class PageLabels
+{
+    public static string Of(DocumentType type) => type switch
+    {
+        DocumentType.Note => "Note",
+        DocumentType.Reference => "Reference",
+        DocumentType.Meeting => "Meeting",
+        DocumentType.Journal => "Journal",
+        DocumentType.Decision => "Decision",
+        _ => type.ToString(),
+    };
+
+    public static string Of(PageWidth width) => width switch
+    {
+        PageWidth.Readable => "Readable",
+        PageWidth.Wide => "Wide",
+        PageWidth.Full => "Full width",
+        _ => width.ToString(),
+    };
+}
