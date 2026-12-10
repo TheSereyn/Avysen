@@ -133,6 +133,48 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
         await store.UpdateAsync(pages, cancellationToken);
     }
 
+    /// <summary>A page's content as stored, or an empty document if it has never been saved.</summary>
+    public async Task<PageContent> GetContentAsync(LibraryPage page, CancellationToken cancellationToken = default) =>
+        await store.FindContentAsync(page.Id, cancellationToken)
+            ?? new PageContent { Id = page.Id, SchemaVersion = DocumentSchema.Version, Json = DocumentSchema.Write(DocumentSchema.Empty()) };
+
+    /// <summary>Reads stored content strictly and checks it, as a document saved now would be.</summary>
+    /// <exception cref="InvalidDocumentException">It was written by a newer version of Avysen, or isn't a document the schema allows.</exception>
+    public static DocumentNode ReadContent(PageContent content) =>
+        content.SchemaVersion > DocumentSchema.Version
+            ? throw new InvalidDocumentException("The content was written by a newer version of Avysen.")
+            : DocumentSchema.Read(content.Json);
+
+    /// <summary>
+    /// Checks a document from the editor and saves it as the page's content. The pages and Areas it links
+    /// to and the tasks it embeds are recorded as links in the same transaction.
+    /// </summary>
+    /// <exception cref="InvalidDocumentException">The document breaks the schema; nothing was saved.</exception>
+    /// <exception cref="RecordConflictException">The content was saved elsewhere since it was read; nothing was saved.</exception>
+    public async Task SaveContentAsync(PageContent content, ReadOnlyMemory<byte> json, CancellationToken cancellationToken = default)
+    {
+        var document = DocumentSchema.Read(json.Span);
+        var links = DocumentSchema.LinksOf(document)
+            .Select(link => new RecordLink { SourceKind = RecordKind.Page, SourceId = content.Id, TargetKind = link.Kind, TargetId = link.Id, Kind = link.Link })
+            .ToList();
+        var (previousJson, previousVersion) = (content.Json, content.SchemaVersion);
+        content.Json = DocumentSchema.Write(document);
+        content.SchemaVersion = DocumentSchema.Version;
+        try
+        {
+            await store.SaveContentAsync(content, links, cancellationToken);
+        }
+        catch
+        {
+            (content.Json, content.SchemaVersion) = (previousJson, previousVersion);
+            throw;
+        }
+    }
+
+    /// <summary>The links from a page, such as those its content makes.</summary>
+    public Task<IReadOnlyList<RecordLink>> GetLinksFromAsync(LibraryPage page, CancellationToken cancellationToken = default) =>
+        store.ListLinksFromAsync(RecordKind.Page, page.Id, cancellationToken);
+
     /// <summary>The pages, at every depth, beneath the page with <paramref name="id"/>.</summary>
     public static IEnumerable<LibraryPage> DescendantsOf(Guid id, IReadOnlyCollection<LibraryPage> pages)
     {

@@ -1,0 +1,138 @@
+using System.Text;
+using Avysen.Core.Pages;
+using Avysen.Core.Records;
+using Avysen.Data.Areas;
+using Avysen.Data.Pages;
+using Microsoft.EntityFrameworkCore;
+
+namespace Avysen.Data.Tests.Pages;
+
+public class PageContentStoreTests
+{
+    [Test]
+    public async Task Saves_the_content_and_its_links_and_reads_them_back()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("Notes");
+        var garden = await pages.CreateAsync("Garden");
+        var content = await pages.GetContentAsync(page);
+
+        await pages.SaveContentAsync(content, LinkingTo(garden.Id, "Read about the garden"));
+
+        var stored = (await store.FindContentAsync(page.Id))!;
+        await Assert.That(stored.Revision).IsEqualTo(1);
+        await Assert.That(stored.Json).Contains("Read about the garden");
+        await Assert.That(stored.CreatedAt).IsEqualTo(database.Time.GetUtcNow());
+        var link = (await store.ListLinksFromAsync(RecordKind.Page, page.Id)).Single();
+        await Assert.That((link.TargetKind, link.TargetId, link.Kind)).IsEqualTo((RecordKind.Page, garden.Id, LinkKind.Mention));
+        await Assert.That(link.Id.Version).IsEqualTo(7);
+    }
+
+    [Test]
+    public async Task Saving_again_replaces_the_links_and_leaves_other_pages_links_alone()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("Notes");
+        var other = await pages.CreateAsync("Other");
+        var garden = await pages.CreateAsync("Garden");
+        var shed = await pages.CreateAsync("Shed");
+        var content = await pages.GetContentAsync(page);
+        await pages.SaveContentAsync(content, LinkingTo(garden.Id, "garden"));
+        await pages.SaveContentAsync(await pages.GetContentAsync(other), LinkingTo(garden.Id, "garden"));
+
+        await pages.SaveContentAsync(content, LinkingTo(shed.Id, "shed"));
+
+        await Assert.That((await store.ListLinksFromAsync(RecordKind.Page, page.Id)).Select(link => link.TargetId)).IsEquivalentTo([shed.Id]);
+        await Assert.That((await store.ListLinksFromAsync(RecordKind.Page, other.Id)).Select(link => link.TargetId)).IsEquivalentTo([garden.Id]);
+    }
+
+    [Test]
+    public async Task A_save_that_fails_part_way_leaves_the_content_and_links_as_they_were()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("Notes");
+        var other = await pages.CreateAsync("Other");
+        var garden = await pages.CreateAsync("Garden");
+        var content = await pages.GetContentAsync(page);
+        await pages.SaveContentAsync(content, LinkingTo(garden.Id, "garden"));
+        await pages.SaveContentAsync(await pages.GetContentAsync(other), LinkingTo(garden.Id, "garden"));
+        var othersLink = (await store.ListLinksFromAsync(RecordKind.Page, other.Id)).Single();
+        var before = (await store.FindContentAsync(page.Id))!.Json;
+
+        // A new link whose ID another page's link already has fails on the last insert, after the
+        // content has been updated and the page's old links deleted.
+        content.Json = "changed";
+        var clash = new RecordLink { Id = othersLink.Id, SourceKind = RecordKind.Page, SourceId = page.Id, TargetKind = RecordKind.Area, TargetId = garden.Id };
+
+        await Assert.That(() => store.SaveContentAsync(content, [clash])).Throws<DbUpdateException>();
+
+        await Assert.That((await store.FindContentAsync(page.Id))!.Json).IsEqualTo(before);
+        await Assert.That((await store.ListLinksFromAsync(RecordKind.Page, page.Id)).Select(link => link.TargetId)).IsEquivalentTo([garden.Id]);
+        await Assert.That(content.Revision).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_save_that_meets_a_newer_version_saves_nothing()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("Notes");
+        var garden = await pages.CreateAsync("Garden");
+        var mine = await pages.GetContentAsync(page);
+        var theirs = await pages.GetContentAsync(page);
+        await pages.SaveContentAsync(theirs, LinkingTo(garden.Id, "theirs"));
+        await pages.SaveContentAsync(theirs, LinkingTo(garden.Id, "theirs again"));
+        mine = (await store.FindContentAsync(page.Id))!;
+        mine.Revision = 1;
+
+        await Assert.That(() => pages.SaveContentAsync(mine, LinkingTo(garden.Id, "mine"))).Throws<RecordConflictException>();
+
+        await Assert.That((await store.FindContentAsync(page.Id))!.Json).Contains("theirs again");
+    }
+
+    [Test]
+    public async Task Two_first_saves_of_one_page_conflict_rather_than_overwrite()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("Notes");
+        var garden = await pages.CreateAsync("Garden");
+        var mine = await pages.GetContentAsync(page);
+        var theirs = await pages.GetContentAsync(page);
+        await pages.SaveContentAsync(theirs, LinkingTo(garden.Id, "theirs"));
+
+        await Assert.That(() => pages.SaveContentAsync(mine, LinkingTo(garden.Id, "mine"))).Throws<RecordConflictException>();
+
+        await Assert.That((await store.FindContentAsync(page.Id))!.Json).Contains("theirs");
+        await Assert.That(mine.Revision).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Content_needs_its_page()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (_, store) = Services(database);
+
+        await Assert.That(() => store.SaveContentAsync(new PageContent { Id = Guid.CreateVersion7(), Json = "{}", SchemaVersion = 1 }, []))
+            .Throws<DbUpdateException>();
+    }
+
+    private static (PageService Pages, PageStore Store) Services(TemporaryDatabase database)
+    {
+        var store = new PageStore(database);
+        return (new PageService(store, new AreaStore(database), database.Time), store);
+    }
+
+    private static ReadOnlyMemory<byte> LinkingTo(Guid pageId, string text) => Encoding.UTF8.GetBytes(
+        $$$"""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"avysen:page/{{{pageId}}}","title":null}}],"text":"{{{text}}}"}]}]}""");
+
+    private static async Task<TemporaryDatabase> MigratedDatabaseAsync()
+    {
+        var database = new TemporaryDatabase();
+        await database.CreateMigrator().MigrateAsync();
+        return database;
+    }
+}

@@ -1,0 +1,69 @@
+{
+  "type": "doc",
+  "content": [
+    { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Planting plan" }] },
+    {
+      "type": "paragraph",
+      "content": [
+        { "type": "text", "text": "Plain, " },
+        { "type": "text", "marks": [{ "type": "bold" }], "text": "bold" },
+        { "type": "text", "text": ", " },
+        { "type": "text", "marks": [{ "type": "italic" }, { "type": "strike" }], "text": "italic struck" },
+        { "type": "text", "text": ", " },
+        { "type": "text", "marks": [{ "type": "code" }], "text": "code" },
+        { "type": "hardBreak" },
+        { "type": "text", "marks": [{ "type": "link", "attrs": { "href": "https://example.com/seeds", "title": null } }], "text": "a web link" },
+        { "type": "text", "text": " and " },
+        { "type": "text", "marks": [{ "type": "link", "attrs": { "href": "avysen:page/0193a1b2-0000-7000-8000-000000000001", "title": null } }], "text": "a page" }
+      ]
+    },
+    { "type": "heading", "attrs": { "level": 3 }, "content": [{ "type": "text", "text": "Lists" }] },
+    {
+      "type": "bulletList",
+      "content": [
+        {
+          "type": "listItem",
+          "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Beans" }] },
+            {
+              "type": "orderedList",
+              "attrs": { "start": 3, "type": null },
+              "content": [{ "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Runner" }] }] }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "taskList",
+      "content": [
+        { "type": "taskItem", "attrs": { "checked": true }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Dig the bed" }] }] },
+        { "type": "taskItem", "attrs": { "checked": false }, "content": [{ "type": "paragraph" }] }
+      ]
+    },
+    { "type": "blockquote", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Sow after the last frost." }] }] },
+    { "type": "codeBlock", "attrs": { "language": "c++" }, "content": [{ "type": "text", "text": "rows = 4;" }] },
+    { "type": "horizontalRule" },
+    {
+      "type": "table",
+      "content": [
+        {
+          "type": "tableRow",
+          "content": [
+            { "type": "tableHeader", "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null, "align": null }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Crop" }] }] },
+            { "type": "tableHeader", "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null, "align": "right" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Rows" }] }] }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "content": [
+            { "type": "tableCell", "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null, "align": null }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Beans" }] }] },
+            { "type": "tableCell", "attrs": { "colspan": 1, "rowspan": 1, "colwidth": [120], "align": null }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "4" }] }] }
+          ]
+        }
+      ]
+    },
+    { "type": "taskRef", "attrs": { "taskId": "0193a1b2-0000-7000-8000-000000000002" } },
+    { "type": "paragraph" }
+  ]
+}

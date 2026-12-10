@@ -19,3 +19,8 @@
   flex-wrap: wrap;
   gap: var(--space-8);
 }
+
+.save-status {
+  color: var(--muted);
+  font-size: var(--size-small);
+}

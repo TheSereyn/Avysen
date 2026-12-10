@@ -58,6 +58,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
         JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
+        Editor = new TestEditor(JSInterop);
         // Getting the renderer builds the services, so this comes after every one is added.
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
@@ -71,6 +72,8 @@ internal sealed class AppTestContext : BunitContext
     public MemoryCaptureStore CaptureStore { get; }
 
     public MemoryPageStore PageStore { get; } = new();
+
+    public TestEditor Editor { get; }
 
     public MemorySettingsStore SettingsStore { get; } = new();
 

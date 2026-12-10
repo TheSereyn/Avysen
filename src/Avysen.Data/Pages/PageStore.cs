@@ -1,4 +1,5 @@
 using Avysen.Core.Pages;
+using Avysen.Core.Records;
 using Avysen.Data.Database;
 using Avysen.Data.Records;
 using Microsoft.EntityFrameworkCore;
@@ -31,5 +32,54 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         context.Pages.UpdateRange(pages);
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<PageContent?> FindContentAsync(Guid pageId, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.PageContents.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(content => content.Id == pageId, cancellationToken);
+    }
+
+    public async Task SaveContentAsync(PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var adding = content.Revision == 0;
+        if (adding)
+        {
+            context.PageContents.Add(content);
+        }
+        else
+        {
+            context.PageContents.Update(content);
+        }
+
+        // The links found in content are derived from it, so the old ones go and the new ones take their place.
+        var found = await context.Links.IgnoreQueryFilters()
+            .Where(link => link.SourceKind == RecordKind.Page && link.SourceId == content.Id && (link.Kind == LinkKind.Mention || link.Kind == LinkKind.Embed))
+            .ToListAsync(cancellationToken);
+        context.Links.RemoveRange(found);
+        context.Links.AddRange(links);
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (adding)
+        {
+            // Someone else saved the page's first content since it was read as empty.
+            await using var check = await contextFactory.CreateDbContextAsync(cancellationToken);
+            if (await check.PageContents.IgnoreQueryFilters().AnyAsync(stored => stored.Id == content.Id, cancellationToken))
+            {
+                throw new RecordConflictException(nameof(PageContent), content.Id, exception);
+            }
+
+            throw;
+        }
+    }
+
+    public async Task<IReadOnlyList<RecordLink>> ListLinksFromAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Links.AsNoTracking().Where(link => link.SourceKind == kind && link.SourceId == id).ToListAsync(cancellationToken);
     }
 }

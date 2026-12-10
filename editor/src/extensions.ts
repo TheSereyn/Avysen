@@ -35,8 +35,14 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Italic,
     Strike,
     Code,
-    // Links open from the app's own handler, never by a click inside the editor, and only to the web.
-    Link.configure({ openOnClick: false, autolink: true, protocols: [], isAllowedUri: (url) => /^https?:\/\//i.test(url) }),
+    // Links open from the app's own handler, never by a click inside the editor, and only to the web. A link
+    // keeps only its address and title: the target and rel it renders with come from the options, never from
+    // pasted markup, so the host can refuse anything else.
+    Link.extend({
+      addAttributes() {
+        return { href: { default: null, parseHTML: (element) => element.getAttribute('href') }, title: { default: null } };
+      },
+    }).configure({ openOnClick: false, autolink: true, protocols: [], isAllowedUri: (url) => /^https?:\/\//i.test(url) }),
     Blockquote,
     CodeBlock,
     HorizontalRule,

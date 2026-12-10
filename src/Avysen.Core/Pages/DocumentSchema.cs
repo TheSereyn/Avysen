@@ -1,0 +1,374 @@
+using System.Collections.Frozen;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace Avysen.Core.Pages;
+
+/// <summary>
+/// The node and mark types a page's content may hold, with their attributes, and how a document is
+/// read, checked and written. The editor island mirrors this schema: <see cref="Describe"/> and the
+/// island's own description must both match <c>editor/schema.json</c>, and a test on each side fails
+/// when they don't. The island isn't trusted, so every document is checked whole before it's saved,
+/// and stored ones again when they're opened. A document that breaks a rule is refused, never repaired.
+/// </summary>
+public static partial class DocumentSchema
+{
+    /// <summary>The version documents are written in now. Change it with a migration of stored content.</summary>
+    public const int Version = 1;
+
+    /// <summary>The largest document, as UTF-8 JSON.</summary>
+    public const int MaxBytes = 2 * 1024 * 1024;
+
+    /// <summary>How deeply nodes may nest, counting the document itself.</summary>
+    public const int MaxDepth = 40;
+
+    public const int MaxHrefLength = 2048;
+
+    public const int MaxTitleLength = 1000;
+
+    private const string Block = "block";
+    private const string Inline = "inline";
+
+    private static readonly JsonSerializerOptions _readOptions = new(JsonSerializerOptions.Strict)
+    {
+        // Each level of nodes is an object and an array; marks and attributes add a few more.
+        MaxDepth = (2 * MaxDepth) + 8,
+    };
+
+    private static readonly JsonSerializerOptions _writeOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        // Stored, never put into HTML, so text needn't be escaped beyond what JSON needs.
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static readonly FrozenDictionary<string, NodeSpec> _nodes = new Dictionary<string, NodeSpec>
+    {
+        ["doc"] = new("block+", ""),
+        ["paragraph"] = new("inline*", Block),
+        ["text"] = new("", Inline),
+        ["hardBreak"] = new("", Inline),
+        ["heading"] = new("inline*", Block, Attrs(("level", 1, value => IsInt(value, 1, 3)))),
+        ["blockquote"] = new("block+", Block),
+        ["codeBlock"] = new("text*", Block, Attrs(("language", null, value => IsNull(value) || IsLanguage(value))), Marks: ""),
+        ["horizontalRule"] = new("", Block),
+        ["bulletList"] = new("listItem+", "block list"),
+        ["orderedList"] = new("listItem+", "block list", Attrs(
+            ("start", 1, value => IsInt(value, int.MinValue, int.MaxValue)),
+            ("type", null, value => IsNull(value) || IsOneOf(value, "1", "a", "A", "i", "I")))),
+        ["listItem"] = new("paragraph block*", ""),
+        ["taskList"] = new("taskItem+", "block list"),
+        ["taskItem"] = new("paragraph block*", "", Attrs(("checked", false, value => value.ValueKind is JsonValueKind.True or JsonValueKind.False))),
+        ["table"] = new("tableRow+", Block),
+        ["tableRow"] = new("(tableCell | tableHeader)*", ""),
+        ["tableHeader"] = new("block+", "", CellAttrs()),
+        ["tableCell"] = new("block+", "", CellAttrs()),
+        ["taskRef"] = new("", Block, Attrs(("taskId", null, value => value.ValueKind == JsonValueKind.String && Guid.TryParseExact(value.GetString(), "D", out _)))),
+    }.ToFrozenDictionary();
+
+    private static readonly FrozenDictionary<string, MarkSpec> _marks = new Dictionary<string, MarkSpec>
+    {
+        ["link"] = new(Attrs(
+            ("href", null, IsHref),
+            ("title", null, value => IsNull(value) || IsString(value, 0, MaxTitleLength)))),
+        ["bold"] = new(Attrs()),
+        ["italic"] = new(Attrs()),
+        ["strike"] = new(Attrs()),
+        ["code"] = new(Attrs()),
+    }.ToFrozenDictionary();
+
+    // Each node's content expression, as a pattern over its children's types, each followed by a space.
+    private static readonly FrozenDictionary<string, Regex> _contentPatterns =
+        _nodes.ToFrozenDictionary(node => node.Key, node => ContentPattern(node.Value.Content));
+
+    /// <summary>Reads a document, checks it whole, and returns it.</summary>
+    /// <exception cref="InvalidDocumentException">It isn't strict JSON, is too large or too deep, or breaks the schema.</exception>
+    public static DocumentNode Read(ReadOnlySpan<byte> json)
+    {
+        if (json.Length > MaxBytes)
+        {
+            throw new InvalidDocumentException("The document is larger than a page can hold.");
+        }
+
+        DocumentNode? document;
+        try
+        {
+            document = JsonSerializer.Deserialize<DocumentNode>(json, _readOptions);
+        }
+        catch (JsonException exception)
+        {
+            // The message names a position in the document, never its text.
+            throw new InvalidDocumentException("The document isn't strict JSON in the editor's form.", exception);
+        }
+
+        if (document is null || document.Type != "doc")
+        {
+            throw new InvalidDocumentException("A document must start with a doc node.");
+        }
+
+        Check(document, parent: null, depth: 1);
+        return document;
+    }
+
+    /// <summary>Reads a stored document, as <see cref="Read(ReadOnlySpan{byte})"/>.</summary>
+    public static DocumentNode Read(string json) => Read(System.Text.Encoding.UTF8.GetBytes(json));
+
+    /// <summary>Writes a checked document in the form it is stored in.</summary>
+    public static string Write(DocumentNode document) => JsonSerializer.Serialize(document, _writeOptions);
+
+    /// <summary>An empty document: one empty paragraph, as the editor makes one.</summary>
+    public static DocumentNode Empty() => new() { Type = "doc", Content = [new DocumentNode { Type = "paragraph" }] };
+
+    /// <summary>The records a document links to or embeds, each once.</summary>
+    public static IReadOnlyList<(RecordKind Kind, Guid Id, LinkKind Link)> LinksOf(DocumentNode document)
+    {
+        var links = new HashSet<(RecordKind, Guid, LinkKind)>();
+        var pending = new Stack<DocumentNode>([document]);
+        while (pending.TryPop(out var node))
+        {
+            if (node.Type == "taskRef" && node.Attrs?.GetValueOrDefault("taskId") is { ValueKind: JsonValueKind.String } taskId)
+            {
+                links.Add((RecordKind.Task, Guid.Parse(taskId.GetString()!), LinkKind.Embed));
+            }
+
+            foreach (var mark in node.Marks ?? [])
+            {
+                if (mark.Type == "link" && mark.Attrs?.GetValueOrDefault("href") is { ValueKind: JsonValueKind.String } href
+                    && RecordHref().Match(href.GetString()!) is { Success: true } match)
+                {
+                    var kind = match.Groups["kind"].Value == "page" ? RecordKind.Page : RecordKind.Area;
+                    links.Add((kind, Guid.Parse(match.Groups["id"].Value), LinkKind.Mention));
+                }
+            }
+
+            foreach (var child in node.Content ?? [])
+            {
+                pending.Push(child);
+            }
+        }
+
+        return [.. links];
+    }
+
+    /// <summary>
+    /// The schema as data: each node's attributes with their defaults, content expression and groups, and
+    /// each mark's attributes. The editor island describes its own schema the same way, and both must
+    /// equal <c>editor/schema.json</c>.
+    /// </summary>
+    public static JsonObject Describe()
+    {
+        var nodes = new JsonObject();
+        foreach (var (name, spec) in _nodes)
+        {
+            var node = new JsonObject
+            {
+                ["attrs"] = DescribeAttrs(spec.Attrs),
+                ["content"] = spec.Content,
+                ["group"] = spec.Group,
+            };
+            if (spec.Marks is not null)
+            {
+                node["marks"] = spec.Marks;
+            }
+
+            nodes[name] = node;
+        }
+
+        var marks = new JsonObject();
+        foreach (var (name, spec) in _marks)
+        {
+            marks[name] = new JsonObject { ["attrs"] = DescribeAttrs(spec.Attrs) };
+        }
+
+        return new JsonObject { ["version"] = Version, ["nodes"] = nodes, ["marks"] = marks };
+    }
+
+    private static void Check(DocumentNode node, NodeSpec? parent, int depth)
+    {
+        if (depth > MaxDepth)
+        {
+            throw new InvalidDocumentException($"Nodes may nest at most {MaxDepth} deep.");
+        }
+
+        if (!_nodes.TryGetValue(node.Type, out var spec))
+        {
+            throw new InvalidDocumentException("The document has a node of an unknown type.");
+        }
+
+        CheckAttrs(node.Attrs, spec.Attrs, "node");
+        if (node.Type == "text")
+        {
+            if (string.IsNullOrEmpty(node.Text))
+            {
+                throw new InvalidDocumentException("A text node must have text.");
+            }
+        }
+        else if (node.Text is not null)
+        {
+            throw new InvalidDocumentException("Only a text node may have text.");
+        }
+
+        CheckMarks(node, spec, parent);
+
+        var children = node.Content ?? [];
+        var types = string.Concat(children.Select(child => child.Type + " "));
+        if (!_contentPatterns[node.Type].IsMatch(types))
+        {
+            throw new InvalidDocumentException("A node holds content its type doesn't allow.");
+        }
+
+        foreach (var child in children)
+        {
+            Check(child, spec, depth + 1);
+        }
+    }
+
+    private static void CheckMarks(DocumentNode node, NodeSpec spec, NodeSpec? parent)
+    {
+        if (node.Marks is not { Count: > 0 } marks)
+        {
+            return;
+        }
+
+        if (spec.Group != Inline || parent?.Marks == "")
+        {
+            throw new InvalidDocumentException("Marks are allowed only on text where its block allows them.");
+        }
+
+        if (marks.Select(mark => mark.Type).Distinct().Count() != marks.Count)
+        {
+            throw new InvalidDocumentException("A mark may appear only once on a node.");
+        }
+
+        foreach (var mark in marks)
+        {
+            if (!_marks.TryGetValue(mark.Type, out var markSpec))
+            {
+                throw new InvalidDocumentException("The document has a mark of an unknown type.");
+            }
+
+            CheckAttrs(mark.Attrs, markSpec.Attrs, "mark");
+            if (mark.Type == "link" && mark.Attrs?.ContainsKey("href") != true)
+            {
+                throw new InvalidDocumentException("A link must have an address.");
+            }
+        }
+    }
+
+    private static void CheckAttrs(Dictionary<string, JsonElement>? attrs, FrozenDictionary<string, AttrSpec> specs, string what)
+    {
+        foreach (var (name, value) in attrs ?? [])
+        {
+            if (!specs.TryGetValue(name, out var spec))
+            {
+                throw new InvalidDocumentException($"A {what} has an attribute its type doesn't have.");
+            }
+
+            if (!spec.IsValid(value))
+            {
+                throw new InvalidDocumentException($"A {what} has an attribute with a value its type doesn't allow.");
+            }
+        }
+
+        // An attribute left out takes its default, so one whose default isn't allowed must be given.
+        foreach (var (name, spec) in specs)
+        {
+            if (attrs?.ContainsKey(name) != true && !spec.IsValid(JsonSerializer.SerializeToElement(spec.Default)))
+            {
+                throw new InvalidDocumentException($"A {what} is missing an attribute it needs.");
+            }
+        }
+    }
+
+    private static Regex ContentPattern(string expression)
+    {
+        if (expression.Length == 0)
+        {
+            return new Regex("^$", RegexOptions.CultureInvariant);
+        }
+
+        var terms = Terms().Matches(expression).Select(term =>
+        {
+            var names = term.Groups["names"].Value.Split('|', StringSplitOptions.TrimEntries)
+                .SelectMany(name => _nodes.ContainsKey(name) ? [name] : _nodes.Where(node => node.Value.Group.Split(' ').Contains(name)).Select(node => node.Key))
+                .ToList();
+            if (names.Count == 0)
+            {
+                throw new InvalidOperationException($"The content expression {expression} names nothing in the schema.");
+            }
+
+            return $"(?:(?:{string.Join('|', names.Select(Regex.Escape))}) ){term.Groups["quantifier"].Value}";
+        });
+        return new Regex($"^{string.Concat(terms)}$", RegexOptions.CultureInvariant);
+    }
+
+    private static FrozenDictionary<string, AttrSpec> Attrs(params (string Name, object? Default, Func<JsonElement, bool> IsValid)[] attrs) =>
+        attrs.ToFrozenDictionary(attr => attr.Name, attr => new AttrSpec(attr.Default, attr.IsValid));
+
+    private static FrozenDictionary<string, AttrSpec> CellAttrs() => Attrs(
+        ("colspan", 1, value => IsInt(value, 1, 1000)),
+        ("rowspan", 1, value => IsInt(value, 1, 1000)),
+        ("colwidth", null, value => IsNull(value) || (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() <= 1000
+            && value.EnumerateArray().All(width => IsInt(width, 0, 100_000)))),
+        ("align", null, value => IsNull(value) || IsOneOf(value, "left", "center", "right")));
+
+    private static JsonObject DescribeAttrs(FrozenDictionary<string, AttrSpec> attrs)
+    {
+        var described = new JsonObject();
+        foreach (var (name, spec) in attrs)
+        {
+            described[name] = JsonValue.Create(spec.Default);
+        }
+
+        return described;
+    }
+
+    private static bool IsNull(JsonElement value) => value.ValueKind == JsonValueKind.Null;
+
+    private static bool IsInt(JsonElement value, int min, int max) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number >= min && number <= max;
+
+    private static bool IsString(JsonElement value, int minLength, int maxLength) =>
+        value.ValueKind == JsonValueKind.String && value.GetString()!.Length is var length && length >= minLength && length <= maxLength;
+
+    private static bool IsOneOf(JsonElement value, params string[] allowed) =>
+        value.ValueKind == JsonValueKind.String && allowed.Contains(value.GetString(), StringComparer.Ordinal);
+
+    // A code block's language becomes part of a class name, so it is one word of ordinary characters.
+    private static bool IsLanguage(JsonElement value) => value.ValueKind == JsonValueKind.String && Language().IsMatch(value.GetString()!);
+
+    /// <summary>A link goes to an http or https address, or to a page or Area as <c>avysen:page/{id}</c> or <c>avysen:area/{id}</c>.</summary>
+    private static bool IsHref(JsonElement value)
+    {
+        if (!IsString(value, 1, MaxHrefLength))
+        {
+            return false;
+        }
+
+        var href = value.GetString()!;
+        return RecordHref().IsMatch(href)
+            || (Uri.TryCreate(href, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                && href.StartsWith(uri.Scheme + "://", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [GeneratedRegex(@"\G\s*(?:\((?<names>[^)]+)\)|(?<names>[A-Za-z]+))(?<quantifier>[*+]?)")]
+    private static partial Regex Terms();
+
+    [GeneratedRegex(@"^avysen:(?<kind>page|area)/(?<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")]
+    private static partial Regex RecordHref();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_+#.\-]{1,64}$")]
+    private static partial Regex Language();
+
+    private sealed record NodeSpec(string Content, string Group, FrozenDictionary<string, AttrSpec>? Attrs = null, string? Marks = null)
+    {
+        public FrozenDictionary<string, AttrSpec> Attrs { get; } = Attrs ?? FrozenDictionary<string, AttrSpec>.Empty;
+    }
+
+    private sealed record MarkSpec(FrozenDictionary<string, AttrSpec> Attrs);
+
+    private sealed record AttrSpec(object? Default, Func<JsonElement, bool> IsValid);
+}

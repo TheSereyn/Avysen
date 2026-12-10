@@ -4,6 +4,11 @@ import { Editor, type JSONContent } from '@tiptap/core';
 import { extensions } from './extensions.ts';
 import type { EmbedComponents } from './embeds.ts';
 
+/** The .NET object a page passes to hear about the editor, as Blazor's DotNetObjectReference. */
+export interface DotNetListener {
+  invokeMethodAsync(method: string): Promise<unknown>;
+}
+
 export interface MountOptions {
   /** The document to open, in the editor's JSON form, or null for an empty one. */
   content: JSONContent | null;
@@ -11,11 +16,15 @@ export interface MountOptions {
   embeds: EmbedComponents;
   /** The editor's accessible name. */
   label: string;
+  /** Told when the document changes and when the editor loses focus, so .NET can save it. */
+  listener?: DotNetListener | null;
 }
 
 /** What .NET holds to work with a mounted editor. */
 export interface EditorHandle {
   getContent(): JSONContent;
+  /** The document as UTF-8 JSON, which .NET reads as a stream so its size isn't limited by a message's. */
+  getContentBytes(): Uint8Array;
   setContent(content: JSONContent): void;
   focus(): void;
   destroy(): void;
@@ -34,10 +43,18 @@ export function mount(element: HTMLElement, options: MountOptions): EditorHandle
     },
   });
 
+  const listener = options.listener;
+  if (listener) {
+    // Tiptap's update event comes only when the document changes, not the selection.
+    editor.on('update', () => void listener.invokeMethodAsync('Changed'));
+    editor.on('blur', () => void listener.invokeMethodAsync('Blurred'));
+  }
+
   return {
     getContent: () => editor.getJSON(),
-    // Replacing the document isn't something to undo back out of.
-    setContent: (content) => editor.chain().setMeta('addToHistory', false).setContent(content).run(),
+    getContentBytes: () => new TextEncoder().encode(JSON.stringify(editor.getJSON())),
+    // Replacing the document isn't an edit: it isn't undone, and it isn't saved back.
+    setContent: (content) => editor.chain().setMeta('addToHistory', false).setContent(content, { emitUpdate: false }).run(),
     focus: () => editor.commands.focus(),
     destroy: () => editor.destroy(),
   };

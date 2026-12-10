@@ -18,4 +18,5 @@ public enum IconName
     Close,
     Trash,
     Flag,
+    FileText,
 }

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
 
 namespace Avysen.EndToEnd.Tests;
@@ -25,8 +26,9 @@ internal sealed class BrowserHost : IAsyncDisposable
     private readonly string _dataDirectory;
     private readonly IBrowserContext _context;
 
-    private BrowserHost(WebApplication app, string dataDirectory, IBrowserContext context, IPage page, ContentSecurityViolations violations)
+    private BrowserHost(WebApplication app, string dataDirectory, IBrowserContext context, IPage page, ContentSecurityViolations violations, CapturedLogs logs)
     {
+        Logs = logs;
         _app = app;
         _dataDirectory = dataDirectory;
         _context = context;
@@ -46,10 +48,14 @@ internal sealed class BrowserHost : IAsyncDisposable
 
     public IServiceProvider Services => _app.Services;
 
+    /// <summary>Everything the host has logged, at every level.</summary>
+    public CapturedLogs Logs { get; }
+
     public static async Task<BrowserHost> StartAsync()
     {
         var dataDirectory = Path.Combine(Path.GetTempPath(), "avysen-e2e", Guid.NewGuid().ToString("N"));
         var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var logs = new CapturedLogs();
         var app = AvysenHost.Create(
             [
                 "--environment=Development",
@@ -58,6 +64,9 @@ internal sealed class BrowserHost : IAsyncDisposable
             ],
             builder =>
             {
+                builder.Logging.AddProvider(logs);
+                // Everything, whatever the configuration filters out of the app's own logs.
+                builder.Logging.AddFilter<CapturedLogs>(null, LogLevel.Trace);
                 builder.Services.AddSingleton(new RouteAssemblies([typeof(BrowserHost).Assembly]));
                 builder.Services.AddScoped<TestPages.MountedEmbeds>();
                 builder.Services.Configure<CircuitOptions>(options =>
@@ -70,7 +79,7 @@ internal sealed class BrowserHost : IAsyncDisposable
         var page = await context.NewPageAsync();
         var violations = await ContentSecurityViolations.WatchAsync(page);
         await page.GotoAsync($"/launch?secret={launchSecret}");
-        return new BrowserHost(app, dataDirectory, context, page, violations);
+        return new BrowserHost(app, dataDirectory, context, page, violations, logs);
     }
 
     /// <summary>Goes to a page and waits until Blazor has made it interactive.</summary>

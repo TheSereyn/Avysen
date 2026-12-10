@@ -215,6 +215,9 @@ public class EditorEmbedTests
         var task = await host.Services.GetRequiredService<TaskService>().CreateAsync("Water the plants");
         host.TaskId = task.Id;
         await host.OpenAsync($"/test/editor-embed/{task.Id}");
+        // The component mounts into the embed after the editor is ready; under load that can be a moment later,
+        // and a key or a drag before it would find nothing there, or the page moving.
+        await Assertions.Expect(Embeds(host).GetByRole(AriaRole.Checkbox)).ToBeVisibleAsync();
         return host;
     }
 
