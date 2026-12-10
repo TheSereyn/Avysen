@@ -96,33 +96,33 @@
     margin-top: 0;
 }
 
-.document-editor ::deep h1,
 .document-editor ::deep h2,
-.document-editor ::deep h3 {
+.document-editor ::deep h3,
+.document-editor ::deep h4 {
     margin-bottom: 0;
     line-height: 1.25;
     font-weight: var(--weight-title);
 }
 
-.document-editor ::deep .ProseMirror > h1,
 .document-editor ::deep .ProseMirror > h2,
-.document-editor ::deep .ProseMirror > h3 {
+.document-editor ::deep .ProseMirror > h3,
+.document-editor ::deep .ProseMirror > h4 {
     margin-top: var(--space-24);
 }
 
-.document-editor ::deep .ProseMirror > :is(h1, h2, h3):first-child {
+.document-editor ::deep .ProseMirror > :is(h2, h3, h4):first-child {
     margin-top: 0;
 }
 
-.document-editor ::deep h1 {
+.document-editor ::deep h2 {
     font-size: var(--size-heading-1);
 }
 
-.document-editor ::deep h2 {
+.document-editor ::deep h3 {
     font-size: var(--size-heading-2);
 }
 
-.document-editor ::deep h3 {
+.document-editor ::deep h4 {
     font-size: var(--size-section);
     font-weight: var(--weight-section);
 }

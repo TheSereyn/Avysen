@@ -37,10 +37,11 @@ public class DocumentBlockTests
         await keyboard.TypeAsync("``` ");
         await keyboard.TypeAsync("let seeds = 12;");
 
+        // The page title is the only h1, so the document's headings are drawn a level down.
         var document = Editor(host);
-        await Assertions.Expect(document.Locator("h1")).ToHaveTextAsync("Heading one");
-        await Assertions.Expect(document.Locator("h2")).ToHaveTextAsync("Heading two");
-        await Assertions.Expect(document.Locator("h3")).ToHaveTextAsync("Heading three");
+        await Assertions.Expect(document.Locator("h2")).ToHaveTextAsync("Heading one");
+        await Assertions.Expect(document.Locator("h3")).ToHaveTextAsync("Heading two");
+        await Assertions.Expect(document.Locator("h4")).ToHaveTextAsync("Heading three");
         await Assertions.Expect(document.Locator("ul:not([data-type]) > li")).ToHaveTextAsync("A bullet");
         await Assertions.Expect(document.Locator("ol > li")).ToHaveTextAsync("A number");
         await Assertions.Expect(document.Locator("ul[data-type=taskList] > li > div")).ToHaveTextAsync("A thing to do");

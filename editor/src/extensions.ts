@@ -1,4 +1,4 @@
-import { InputRule, type AnyExtension } from '@tiptap/core';
+import { InputRule, mergeAttributes, type AnyExtension } from '@tiptap/core';
 import Blockquote from '@tiptap/extension-blockquote';
 import Bold from '@tiptap/extension-bold';
 import Code from '@tiptap/extension-code';
@@ -34,7 +34,16 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Paragraph,
     Text,
     HardBreak,
-    Heading.configure({ levels: [1, 2, 3] }),
+    // The page's title is its only h1, so a document's headings are drawn a level down: heading 1 is an h2.
+    // Copied headings read back at the level they were drawn from; pasted ones fit into the three levels.
+    Heading.extend({
+      parseHTML() {
+        return [1, 2, 3, 4, 5, 6].map((tag) => ({ tag: `h${tag}`, attrs: { level: Math.min(Math.max(tag - 1, 1), 3) } }));
+      },
+      renderHTML({ node, HTMLAttributes }) {
+        return [`h${Number(node.attrs['level']) + 1}`, mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0];
+      },
+    }).configure({ levels: [1, 2, 3] }),
     Bold,
     Italic,
     Strike,

@@ -141,7 +141,7 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 
 A page's content is a document, edited in place with no toolbar. It reads as prose: lines at most 70 characters, blocks 12 px apart, headings 24 px below what comes before them.
 
-- **Text and headings.** Body text at the body size. Three heading levels, at the sizes in Type; a document's headings are never the page's `h1`, which is its title.
+- **Text and headings.** Body text at the body size. Three heading levels, at the sizes in Type; the page title is the only `h1`, so a document's heading 1 is an `h2` in code, and so on down.
 - **Lists.** Bulleted and numbered lists indent 24 px. A checklist puts its box where the bullet would be; a ticked item's text is `--muted` and struck through.
 - **Quotes.** A 3 px `--line` rule on the left, the text in `--muted`.
 - **Callouts.** A note a reader shouldn't miss: on `--accent-soft`, with a 3 px `--accent` rule on the left and 8 px corners. It holds any blocks.
