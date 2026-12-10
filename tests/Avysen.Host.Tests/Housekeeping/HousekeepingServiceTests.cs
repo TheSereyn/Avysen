@@ -10,7 +10,7 @@ public sealed class HousekeepingServiceTests : IDisposable
 {
     private static readonly DateTimeOffset _start = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly FakeTimeProvider _time = new(_start);
+    private readonly TimerCountingTimeProvider _time = new(_start);
     private readonly CountingStore _store = new();
     private readonly ListLogger _logger = new();
     private readonly HousekeepingService _service;
@@ -23,15 +23,16 @@ public sealed class HousekeepingServiceTests : IDisposable
     [Test]
     public async Task Runs_as_the_host_starts_and_every_hour_after()
     {
+        // Each run ends by waiting an hour; the clock moves only once that wait has begun.
         await _service.StartAsync(CancellationToken.None);
-        await Until(() => _store.Runs == 1);
+        await Until(() => _store.Runs == 1 && _time.Timers == 1);
 
         _time.Advance(TimeSpan.FromMinutes(59));
         await Task.Delay(50);
         await Assert.That(_store.Runs).IsEqualTo(1);
 
         _time.Advance(TimeSpan.FromMinutes(1));
-        await Until(() => _store.Runs == 2);
+        await Until(() => _store.Runs == 2 && _time.Timers == 2);
         _time.Advance(TimeSpan.FromHours(1));
         await Until(() => _store.Runs == 3);
         await _service.StopAsync(CancellationToken.None);
@@ -60,6 +61,21 @@ public sealed class HousekeepingServiceTests : IDisposable
         }
 
         await Assert.That(condition()).IsTrue();
+    }
+
+    /// <summary>A fake clock that counts the waits started on it.</summary>
+    private sealed class TimerCountingTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        private int _timers;
+
+        public int Timers => Volatile.Read(ref _timers);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Interlocked.Increment(ref _timers);
+            return timer;
+        }
     }
 
     private sealed class CountingStore : IAttachmentStore
