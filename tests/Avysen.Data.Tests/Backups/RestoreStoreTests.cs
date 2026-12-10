@@ -336,7 +336,7 @@ public class RestoreStoreTests
     }
 
     /// <summary>Every row of every table, as text, table by table in a fixed order.</summary>
-    private static List<string> Dump(string databasePath)
+    internal static List<string> Dump(string databasePath)
     {
         using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
         connection.Open();

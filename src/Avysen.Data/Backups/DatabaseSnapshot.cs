@@ -76,6 +76,29 @@ internal static class DatabaseSnapshot
         return counts;
     }
 
+    /// <summary>
+    /// The SHA-256 of every attachment the database records, each once; none for a database from before attachments.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> AttachmentHashesAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
+        if (await ScalarAsync(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Attachments'", cancellationToken) == "0")
+        {
+            return [];
+        }
+
+        var hashes = new List<string>();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT Hash FROM Attachments ORDER BY Hash";
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            hashes.Add(reader.GetString(0));
+        }
+
+        return hashes;
+    }
+
     /// <summary>The last migration applied to the database, or null if EF Core never migrated it.</summary>
     public static async Task<string?> SchemaVersionAsync(string databasePath, CancellationToken cancellationToken)
     {

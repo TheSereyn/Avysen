@@ -17,7 +17,11 @@ public static partial class BackupArchive
     /// <summary>The database's name inside an archive.</summary>
     public const string DatabaseEntry = "avysen.db";
 
-    private const int MaxManifestBytes = 1024 * 1024;
+    /// <summary>The folder attachments are in, in an archive as in the data directory.</summary>
+    public const string AttachmentsFolder = "attachments";
+
+    // Enough for some hundred thousand attachments.
+    private const int MaxManifestBytes = 64 * 1024 * 1024;
 
     /// <summary>The size and SHA-256 of a file, as a manifest records them.</summary>
     public static async Task<BackupFile> DescribeAsync(string entryPath, string filePath, CancellationToken cancellationToken)
@@ -41,7 +45,7 @@ public static partial class BackupArchive
 
             foreach (var described in manifest.Files)
             {
-                var entry = archive.CreateEntry(described.Path, CompressionLevel.Optimal);
+                var entry = archive.CreateEntry(described.Path, await IsCompressedAsync(sources[described.Path], cancellationToken) ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
                 await using var stream = await entry.OpenAsync(cancellationToken);
                 await using var source = File.OpenRead(sources[described.Path]);
                 await source.CopyToAsync(stream, cancellationToken);
@@ -109,19 +113,25 @@ public static partial class BackupArchive
             throw new InvalidDataException("The backup's manifest is too large.");
         }
 
+        // Read no more than the limit, whatever the archive says the size is.
         await using var stream = await entry.OpenAsync(cancellationToken);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var buffer = new char[MaxManifestBytes + 1];
-        var read = await reader.ReadBlockAsync(buffer, cancellationToken);
-        if (read > MaxManifestBytes)
+        using var bytes = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
         {
-            throw new InvalidDataException("The backup's manifest is too large.");
+            if (bytes.Length + read > MaxManifestBytes)
+            {
+                throw new InvalidDataException("The backup's manifest is too large.");
+            }
+
+            bytes.Write(buffer, 0, read);
         }
 
         BackupManifest manifest;
         try
         {
-            manifest = BackupManifest.FromJson(new string(buffer, 0, read));
+            manifest = BackupManifest.FromJson(Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length));
         }
         catch (JsonException)
         {
@@ -191,6 +201,30 @@ public static partial class BackupArchive
     }
 
     /// <summary>A relative path of plain names, such as <c>avysen.db</c> or <c>attachments/ab12.png</c>.</summary>
+    /// <summary>
+    /// Whether a file's bytes are already compressed, as JPEG, PNG, GIF, WebP, PDF, zip (and the office formats built
+    /// on it), gzip, 7z and MP4 or QuickTime video are, so compressing them again would cost time and save nothing.
+    /// Known by their first bytes, not by any name or type.
+    /// </summary>
+    public static bool IsCompressed(ReadOnlySpan<byte> header) =>
+        header.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])
+        || header.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        || header.StartsWith("GIF8"u8)
+        || (header.StartsWith("RIFF"u8) && header.Length >= 12 && header[8..12].SequenceEqual("WEBP"u8))
+        || header.StartsWith("%PDF"u8)
+        || header.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04])
+        || header.StartsWith((ReadOnlySpan<byte>)[0x1F, 0x8B])
+        || header.StartsWith((ReadOnlySpan<byte>)[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C])
+        || (header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8));
+
+    private static async Task<bool> IsCompressedAsync(string path, CancellationToken cancellationToken)
+    {
+        var header = new byte[12];
+        await using var file = File.OpenRead(path);
+        var length = await file.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken);
+        return IsCompressed(header.AsSpan(0, length));
+    }
+
     private static bool IsSafePath(string path) =>
         path.Length <= 260 && path.Split('/').All(segment => SafeSegment().IsMatch(segment) && segment is not "." and not "..");
 
