@@ -15,7 +15,8 @@ internal sealed class MemoryExportStore : IExportStore
 
     public string DefaultFolder => "/data/exports";
 
-    public bool Exists(string path) => _files.Keys.Any(file => file == path || file.StartsWith(path + "/", StringComparison.Ordinal));
+    public bool Exists(string path) => _files.Keys.Any(file =>
+        file == path || file.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.Ordinal) || file.StartsWith(path + '/', StringComparison.Ordinal));
 
     public Task WriteTextAsync(string path, string text, CancellationToken cancellationToken = default) =>
         WriteAsync(path, Encoding.UTF8.GetBytes(text));
