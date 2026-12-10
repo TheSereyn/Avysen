@@ -4,6 +4,7 @@
 @inject AreaTreeState AreaTree
 @inject NavigationManager Navigation
 @inject TaskService Tasks
+@inject PageService Pages
 @inject TaskChanges Changes
 @inject ToastService Toasts
 
@@ -35,6 +36,18 @@ else
             <QuickAddTask AreaId="area.Id" />
             <TaskList Tasks="_tasks" ShowArea="false" EmptyText="No tasks in this area." />
         </Section>
+
+        @if (_pages.Count > 0)
+        {
+            <Section Heading="Pages" Id="area-pages-heading" Count="_pages.Count">
+                <ul class="pages">
+                    @foreach (var areaPage in _pages)
+                    {
+                        <li @key="areaPage.Id"><a href="@($"pages/{areaPage.Id}")">@areaPage.Title</a></li>
+                    }
+                </ul>
+            </Section>
+        }
 
         <Section Heading="Sub-areas" Id="sub-areas-heading">
             <AreaList Nodes="_node.Children" />
@@ -106,6 +119,7 @@ else
 
     private AreaNode? _node;
     private IReadOnlyList<WorkTask> _tasks = [];
+    private IReadOnlyList<LibraryPage> _pages = [];
     private IReadOnlyList<AreaNode> _moveTargets = [];
     private string _name = "";
     private string _parent = "";
@@ -157,6 +171,7 @@ else
 
             _moveTargets = await Areas.GetMoveTargetsAsync(_node.Area);
             _tasks = await Tasks.ListAsync(_node.Area.Id);
+            _pages = await Pages.ListForAreaAsync(_node.Area.Id);
         }
     }
 

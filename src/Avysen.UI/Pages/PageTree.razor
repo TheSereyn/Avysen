@@ -1,0 +1,83 @@
+@* Pages as a tree of links, each level indented beneath its page. A page dragged onto another
+   moves inside it, and onto the line that shows beneath the tree while dragging, to the top level.
+   The line comes after the tree so that nothing moves under the pointer when it appears. *@
+<div class="page-tree">
+    @Branch(Nodes)
+    @if (TopLevel && _dragged?.Page.ParentId is not null)
+    {
+        <div class="drop-top @(_over == TopLevelId ? "over" : null)"
+             @ondragenter="() => _over = TopLevelId" @ondragleave="() => Leave(TopLevelId)"
+             @ondragover:preventDefault @ondrop="() => DropAsync(null)" @ondrop:preventDefault>
+            Move to the top level
+        </div>
+    }
+</div>
+
+@code {
+    // Stands for the top level while something is dragged over it.
+    private static readonly Guid TopLevelId = Guid.Empty;
+
+    private PageNode? _dragged;
+    private Guid? _over;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PageNode> Nodes { get; set; } = [];
+
+    /// <summary>Moves a page into another, or to the top level for null.</summary>
+    [Parameter]
+    public EventCallback<PageMove> OnMove { get; set; }
+
+    /// <summary>Whether pages can be dragged to the top level, for the tree of every page.</summary>
+    [Parameter]
+    public bool TopLevel { get; set; }
+
+    private RenderFragment Branch(IReadOnlyList<PageNode> nodes) =>
+        @<ul>
+            @foreach (var node in nodes)
+            {
+                <li @key="node.Page.Id">
+                    <a href="@($"pages/{node.Page.Id}")" draggable="true" class="@(_over == node.Page.Id ? "over" : null)"
+                       @ondragstart="() => _dragged = node" @ondragend="EndDrag"
+                       @ondragenter="() => Enter(node)" @ondragleave="() => Leave(node.Page.Id)"
+                       @ondragover:preventDefault @ondrop="() => DropAsync(node.Page.Id)" @ondrop:preventDefault>@node.Page.Title</a>
+                    @if (node.Children.Count > 0)
+                    {
+                        @Branch(node.Children)
+                    }
+                </li>
+            }
+        </ul>;
+
+    private void Enter(PageNode node)
+    {
+        // Only where the page could go: not onto itself or the page it is already in.
+        if (_dragged is not null && node.Page.Id != _dragged.Page.Id && node.Page.Id != _dragged.Page.ParentId)
+        {
+            _over = node.Page.Id;
+        }
+    }
+
+    private void Leave(Guid id)
+    {
+        if (_over == id)
+        {
+            _over = null;
+        }
+    }
+
+    private void EndDrag()
+    {
+        _dragged = null;
+        _over = null;
+    }
+
+    private async Task DropAsync(Guid? parentId)
+    {
+        var dragged = _dragged;
+        EndDrag();
+        if (dragged is not null && parentId != dragged.Page.Id && parentId != dragged.Page.ParentId)
+        {
+            await OnMove.InvokeAsync(new PageMove(dragged.Page, parentId));
+        }
+    }
+}

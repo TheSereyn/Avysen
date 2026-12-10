@@ -19,3 +19,22 @@
   flex-wrap: wrap;
   gap: var(--space-8);
 }
+
+.pages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pages a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--text);
+  font-size: var(--size-row);
+  text-decoration: none;
+}
+
+.pages a:hover {
+  text-decoration: underline;
+}

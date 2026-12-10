@@ -1,0 +1,68 @@
+@page "/pages"
+@inject PageService Pages
+
+<PageTitle>Pages · Avysen</PageTitle>
+
+<Page>
+    <PageHeader Title="Pages" />
+
+    <QuickAdd Id="new-page-title" Label="New page" Placeholder="Add a page" ButtonText="Create" MaxLength="LibraryPage.TitleMaxLength"
+              @bind-Value="_newTitle" OnAdd="CreateAsync" />
+
+    @if (_error is not null)
+    {
+        <Message Kind="MessageKind.Error">@_error</Message>
+    }
+
+    @if (_tree.Count == 0)
+    {
+        <EmptyState>No pages yet. Pages hold what you write: notes, references, meetings and decisions.</EmptyState>
+    }
+    else
+    {
+        <PageTree Nodes="_tree" OnMove="MoveAsync" TopLevel />
+    }
+</Page>
+
+@code {
+    private IReadOnlyList<PageNode> _tree = [];
+    private string _newTitle = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => _tree = await Pages.GetTreeAsync();
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            await Pages.CreateAsync(_newTitle);
+            _newTitle = "";
+            _error = null;
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+
+        _tree = await Pages.GetTreeAsync();
+    }
+
+    private async Task MoveAsync(PageMove move)
+    {
+        try
+        {
+            await Pages.MoveAsync(move.Page, move.ParentId);
+            _error = null;
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (RecordConflictException)
+        {
+            _error = $"“{move.Page.Title}” was changed somewhere else, so it wasn't moved. The pages below are the latest.";
+        }
+
+        _tree = await Pages.GetTreeAsync();
+    }
+}

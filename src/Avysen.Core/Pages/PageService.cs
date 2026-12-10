@@ -1,0 +1,241 @@
+using Avysen.Core.Areas;
+using Avysen.Core.Records;
+
+namespace Avysen.Core.Pages;
+
+/// <summary>Creates, renames, nests, moves, archives and deletes pages, and sets the Area they are about.</summary>
+public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider timeProvider)
+{
+    /// <summary>Every live page as one tree, each level sorted by title.</summary>
+    public async Task<IReadOnlyList<PageNode>> GetTreeAsync(CancellationToken cancellationToken = default) =>
+        BuildTree(await store.ListAsync(cancellationToken));
+
+    /// <summary>The page with this ID, even if it is archived or deleted.</summary>
+    public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
+        store.FindAsync(id, cancellationToken);
+
+    /// <summary>The live pages about an Area, sorted by title.</summary>
+    public async Task<IReadOnlyList<LibraryPage>> ListForAreaAsync(Guid areaId, CancellationToken cancellationToken = default) =>
+        (await store.ListAsync(cancellationToken))
+            .Where(page => page.AreaId == areaId)
+            .OrderBy(page => page.Title, AreaService.NameOrder)
+            .ToList();
+
+    /// <summary>Creates a page, at the top level or under another page. A page made under another is about the same Area.</summary>
+    public async Task<LibraryPage> CreateAsync(string title, Guid? parentId = null, CancellationToken cancellationToken = default)
+    {
+        Guid? areaId = null;
+        if (parentId is { } id)
+        {
+            var parent = (await store.ListAsync(cancellationToken)).FirstOrDefault(page => page.Id == id)
+                ?? throw new RuleException("The page to put it in no longer exists.");
+            areaId = parent.AreaId;
+        }
+
+        var created = new LibraryPage { Title = ValidTitle(title), ParentId = parentId, AreaId = areaId };
+        await store.AddAsync(created, cancellationToken);
+        return created;
+    }
+
+    public async Task RenameAsync(LibraryPage page, string title, CancellationToken cancellationToken = default)
+    {
+        var validTitle = ValidTitle(title);
+        var previous = page.Title;
+        page.Title = validTitle;
+        await SaveOrRevertAsync([page], () => page.Title = previous, cancellationToken);
+    }
+
+    /// <summary>Sets the Area the page is about, or none. The Area must be live, unless it is the one the page already has.</summary>
+    public async Task SetAreaAsync(LibraryPage page, Guid? areaId, CancellationToken cancellationToken = default)
+    {
+        if (areaId == page.AreaId)
+        {
+            return;
+        }
+
+        if (areaId is { } id && (await areas.ListAsync(cancellationToken)).All(area => area.Id != id))
+        {
+            throw new RuleException("That area no longer exists.");
+        }
+
+        var previous = page.AreaId;
+        page.AreaId = areaId;
+        await SaveOrRevertAsync([page], () => page.AreaId = previous, cancellationToken);
+    }
+
+    /// <summary>Moves a page, with the pages under it, under another page or to the top level.</summary>
+    /// <exception cref="RuleException">The new parent is the page itself or one beneath it.</exception>
+    public async Task MoveAsync(LibraryPage page, Guid? newParentId, CancellationToken cancellationToken = default)
+    {
+        if (newParentId == page.ParentId)
+        {
+            return;
+        }
+
+        if (newParentId is { } parentId)
+        {
+            var pages = await store.ListAsync(cancellationToken);
+            if (pages.All(candidate => candidate.Id != parentId))
+            {
+                throw new RuleException("The page to move it into no longer exists.");
+            }
+
+            if (parentId == page.Id || DescendantsOf(page.Id, pages).Any(descendant => descendant.Id == parentId))
+            {
+                throw new RuleException("A page can't be moved into itself or a page beneath it.");
+            }
+        }
+
+        var previous = page.ParentId;
+        page.ParentId = newParentId;
+        await SaveOrRevertAsync([page], () => page.ParentId = previous, cancellationToken);
+    }
+
+    /// <summary>The pages <paramref name="page"/> could move into: every page except itself and those beneath it.</summary>
+    public async Task<IReadOnlyList<PageNode>> GetMoveTargetsAsync(LibraryPage page, CancellationToken cancellationToken = default)
+    {
+        var pages = await store.ListAsync(cancellationToken);
+        var excluded = DescendantsOf(page.Id, pages).Select(descendant => descendant.Id).Append(page.Id).ToHashSet();
+        return Flatten(BuildTree(pages)).Where(node => !excluded.Contains(node.Page.Id)).ToList();
+    }
+
+    /// <summary>Archives a page and the pages beneath it, returning how to undo it.</summary>
+    public async Task<PageUndo> ArchiveAsync(LibraryPage page, CancellationToken cancellationToken = default) =>
+        PageUndo.Of(PageUndo.Action.Archive, await ChangeSubtreeAsync(page, subtreePage => subtreePage.IsArchived = true, cancellationToken));
+
+    /// <summary>Moves a page and the pages beneath it to the trash in one transaction, returning how to undo it.</summary>
+    public async Task<PageUndo> DeleteAsync(LibraryPage page, CancellationToken cancellationToken = default)
+    {
+        var now = timeProvider.GetUtcNow();
+        return PageUndo.Of(PageUndo.Action.Delete, await ChangeSubtreeAsync(page, subtreePage => subtreePage.DeletedAt = now, cancellationToken));
+    }
+
+    /// <summary>
+    /// Unarchives or restores exactly the pages an archive or delete changed, in one transaction.
+    /// Pages beneath that were archived or deleted before stay as they were.
+    /// </summary>
+    /// <exception cref="RecordConflictException">One of them was changed since; nothing was saved.</exception>
+    public async Task UndoAsync(PageUndo undo, CancellationToken cancellationToken = default)
+    {
+        var pages = undo.Pages.Select(PageUndo.Copy).ToList();
+        foreach (var page in pages)
+        {
+            if (undo.Kind == PageUndo.Action.Archive)
+            {
+                page.IsArchived = false;
+            }
+            else
+            {
+                page.DeletedAt = null;
+            }
+        }
+
+        await store.UpdateAsync(pages, cancellationToken);
+    }
+
+    /// <summary>The pages, at every depth, beneath the page with <paramref name="id"/>.</summary>
+    public static IEnumerable<LibraryPage> DescendantsOf(Guid id, IReadOnlyCollection<LibraryPage> pages)
+    {
+        var children = pages.ToLookup(page => page.ParentId);
+        var pending = new Stack<Guid>([id]);
+        var seen = new HashSet<Guid> { id };
+        while (pending.TryPop(out var current))
+        {
+            foreach (var child in children[current])
+            {
+                // A cycle in stored data must not loop forever.
+                if (seen.Add(child.Id))
+                {
+                    pending.Push(child.Id);
+                    yield return child;
+                }
+            }
+        }
+    }
+
+    /// <summary>Every node of a tree, parents before their children, in display order.</summary>
+    public static IEnumerable<PageNode> Flatten(IEnumerable<PageNode> nodes) =>
+        nodes.SelectMany(node => Flatten(node.Children).Prepend(node));
+
+    /// <summary>The pages from the top level down to the parent of <paramref name="id"/>, in a tree.</summary>
+    public static IReadOnlyList<LibraryPage> AncestorsOf(Guid id, IReadOnlyList<PageNode> tree)
+    {
+        var byId = Flatten(tree).ToDictionary(node => node.Page.Id, node => node.Page);
+        var ancestors = new List<LibraryPage>();
+        var current = byId.GetValueOrDefault(id)?.ParentId;
+        while (current is { } parentId && byId.TryGetValue(parentId, out var parent) && ancestors.Count < byId.Count)
+        {
+            ancestors.Insert(0, parent);
+            current = parent.ParentId;
+        }
+
+        return ancestors;
+    }
+
+    /// <summary>Changes a page and its live descendants in one save, returning them as saved.</summary>
+    private async Task<IReadOnlyList<LibraryPage>> ChangeSubtreeAsync(LibraryPage page, Action<LibraryPage> change, CancellationToken cancellationToken)
+    {
+        var pages = await store.ListAsync(cancellationToken);
+        // The caller's copy carries the revision the user saw, so a stale one still conflicts.
+        var subtree = DescendantsOf(page.Id, pages).Prepend(page).ToList();
+        var (wasArchived, wasDeletedAt) = (page.IsArchived, page.DeletedAt);
+        foreach (var subtreePage in subtree)
+        {
+            change(subtreePage);
+        }
+
+        await SaveOrRevertAsync(subtree, () => (page.IsArchived, page.DeletedAt) = (wasArchived, wasDeletedAt), cancellationToken);
+        return subtree;
+    }
+
+    private async Task SaveOrRevertAsync(IReadOnlyCollection<LibraryPage> pages, Action revert, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await store.UpdateAsync(pages, cancellationToken);
+        }
+        catch
+        {
+            revert();
+            throw;
+        }
+    }
+
+    private static IReadOnlyList<PageNode> BuildTree(IReadOnlyCollection<LibraryPage> pages)
+    {
+        var ids = pages.Select(page => page.Id).ToHashSet();
+        // A page whose parent isn't live is shown at the top level rather than lost.
+        var children = pages.ToLookup(page => page.ParentId is { } parent && ids.Contains(parent) ? page.ParentId : null);
+        var onPath = new HashSet<Guid>();
+
+        IReadOnlyList<PageNode> Level(Guid? parentId, int depth) =>
+            children[parentId]
+                .OrderBy(page => page.Title, AreaService.NameOrder)
+                .Where(page => onPath.Add(page.Id))
+                .Select(page =>
+                {
+                    var node = new PageNode(page, Level(page.Id, depth + 1), depth);
+                    onPath.Remove(page.Id);
+                    return node;
+                })
+                .ToList();
+
+        return Level(null, 0);
+    }
+
+    private static string ValidTitle(string title)
+    {
+        var trimmed = title.Trim();
+        if (trimmed.Length == 0)
+        {
+            throw new RuleException("A page needs a title.");
+        }
+
+        if (trimmed.Length > LibraryPage.TitleMaxLength)
+        {
+            throw new RuleException($"A page's title can be at most {LibraryPage.TitleMaxLength} characters.");
+        }
+
+        return trimmed;
+    }
+}

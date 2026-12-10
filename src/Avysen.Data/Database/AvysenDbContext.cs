@@ -24,6 +24,8 @@ public sealed class AvysenDbContext(DbContextOptions<AvysenDbContext> options, T
 
     public DbSet<Core.Captures.CaptureOutput> CaptureOutputs => Set<Core.Captures.CaptureOutput>();
 
+    public DbSet<Core.Pages.LibraryPage> Pages => Set<Core.Pages.LibraryPage>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         var stamps = RecordStamps.Apply(ChangeTracker, timeProvider.GetUtcNow());
