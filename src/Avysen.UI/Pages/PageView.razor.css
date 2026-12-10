@@ -24,3 +24,17 @@
   color: var(--muted);
   font-size: var(--size-small);
 }
+
+/* The page's type, then how its content is saved. */
+.summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.document-type + .save-status::before {
+  content: "·" / "";
+  margin-right: var(--space-8);
+}

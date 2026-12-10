@@ -111,6 +111,33 @@ public class PageContentStoreTests
     }
 
     [Test]
+    public async Task A_page_made_from_a_template_is_stored_with_its_content()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+
+        var page = await pages.CreateAsync("Pick a boiler", type: DocumentType.Decision);
+
+        await Assert.That((await store.FindAsync(page.Id))!.DocumentType).IsEqualTo(DocumentType.Decision);
+        var stored = (await store.FindContentAsync(page.Id))!;
+        await Assert.That(stored.Revision).IsEqualTo(1);
+        await Assert.That(stored.Json).IsEqualTo(DocumentSchema.Write(DocumentTemplates.For(DocumentType.Decision)!));
+    }
+
+    [Test]
+    public async Task A_page_is_not_stored_if_its_content_cannot_be()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (_, store) = Services(database);
+
+        // The database refuses content without JSON, after the page has been inserted in the same transaction.
+        await Assert.That(() => store.AddAsync(new LibraryPage { Title = "Half made" }, new PageContent { Json = null!, SchemaVersion = 1 }))
+            .Throws<DbUpdateException>();
+
+        await Assert.That(await store.ListAsync()).IsEmpty();
+    }
+
+    [Test]
     public async Task Content_needs_its_page()
     {
         using var database = await MigratedDatabaseAsync();

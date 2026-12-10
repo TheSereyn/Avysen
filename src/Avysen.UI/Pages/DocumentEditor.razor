@@ -5,7 +5,7 @@
 @* The document editor island (decision 0003): Tiptap edits the text in the browser, and Blazor
    components mounted inside it show live embeds. Given Save, it saves the document about a second
    after typing stops, when it loses focus, and before it goes. *@
-<div @ref="_element" class="document-editor"></div>
+<div @ref="_element" class="document-editor @(Width switch { PageWidth.Wide => "wide", PageWidth.Full => "full", _ => null })"></div>
 
 @code {
     /// <summary>How long after the last change the document is saved.</summary>
@@ -26,6 +26,10 @@
     /// <summary>The document to open, in the editor's JSON form, or null for an empty one.</summary>
     [Parameter]
     public JsonElement? Content { get; set; }
+
+    /// <summary>How wide the text is drawn: readable lines, or more of the page.</summary>
+    [Parameter]
+    public PageWidth Width { get; set; }
 
     /// <summary>The editor's accessible name.</summary>
     [Parameter, EditorRequired]

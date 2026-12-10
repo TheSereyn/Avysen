@@ -1,0 +1,18 @@
+@* Chooses the document type of a page being made, beside its title. The type picks the content it starts with. *@
+<Select @attributes="Passed" aria-label="Type" title="The type a new page starts as" Value="Value" ValueChanged="ValueChanged">
+    @foreach (var type in Enum.GetValues<DocumentType>())
+    {
+        <option value="@type">@PageLabels.Of(type)</option>
+    }
+</Select>
+
+@code {
+    [Parameter]
+    public DocumentType Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DocumentType> ValueChanged { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+}

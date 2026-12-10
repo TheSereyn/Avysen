@@ -300,4 +300,73 @@ public class PageServiceTests
 
         await Assert.That((await _pages.GetTreeAsync()).Select(node => node.Page.Title)).IsEquivalentTo(["Planting plan"]);
     }
+
+    [Test]
+    public async Task A_new_page_of_a_type_opens_with_its_template()
+    {
+        var page = await _pages.CreateAsync("Weekly catch-up", type: DocumentType.Meeting);
+
+        await Assert.That(page.DocumentType).IsEqualTo(DocumentType.Meeting);
+        var content = await _pages.GetContentAsync(page);
+        await Assert.That(content.Revision).IsEqualTo(1);
+        await Assert.That(content.Json).IsEqualTo(DocumentSchema.Write(DocumentTemplates.For(DocumentType.Meeting)!));
+    }
+
+    [Test]
+    public async Task A_new_note_is_empty_and_has_no_stored_content()
+    {
+        var page = await _pages.CreateAsync("Thoughts", type: DocumentType.Note);
+
+        var content = await _pages.GetContentAsync(page);
+        await Assert.That(content.Revision).IsEqualTo(0);
+        await Assert.That(content.Json).IsEqualTo(DocumentSchema.Write(DocumentSchema.Empty()));
+    }
+
+    [Test]
+    public async Task Changing_the_type_changes_the_label_and_never_the_content()
+    {
+        var page = await _pages.CreateAsync("Boiler", type: DocumentType.Reference);
+        var before = await _pages.GetContentAsync(page);
+
+        await _pages.SetTypeAsync(page, DocumentType.Decision);
+
+        await Assert.That((await _pages.FindAsync(page.Id))!.DocumentType).IsEqualTo(DocumentType.Decision);
+        var after = await _pages.GetContentAsync(page);
+        await Assert.That(after.Json).IsEqualTo(before.Json);
+        await Assert.That(after.Revision).IsEqualTo(before.Revision);
+    }
+
+    [Test]
+    public async Task The_width_is_saved_with_the_page()
+    {
+        var page = await _pages.CreateAsync("Timetable");
+
+        await _pages.SetWidthAsync(page, PageWidth.Full);
+
+        await Assert.That((await _pages.FindAsync(page.Id))!.Width).IsEqualTo(PageWidth.Full);
+    }
+
+    [Test]
+    public async Task A_type_or_width_that_does_not_exist_is_refused()
+    {
+        var page = await _pages.CreateAsync("Notes");
+
+        await Assert.That(() => _pages.CreateAsync("Odd", type: (DocumentType)99)).Throws<RuleException>();
+        await Assert.That(() => _pages.SetTypeAsync(page, (DocumentType)99)).Throws<RuleException>();
+        await Assert.That(() => _pages.SetWidthAsync(page, (PageWidth)99)).Throws<RuleException>();
+        await Assert.That(page.DocumentType).IsEqualTo(DocumentType.Note);
+        await Assert.That(page.Width).IsEqualTo(PageWidth.Readable);
+    }
+
+    [Test]
+    public async Task A_conflicting_type_or_width_change_is_refused_and_goes_back()
+    {
+        var page = await _pages.CreateAsync("Notes");
+        _store.ChangeElsewhere(page.Id);
+
+        await Assert.That(() => _pages.SetTypeAsync(page, DocumentType.Journal)).Throws<RecordConflictException>();
+        await Assert.That(() => _pages.SetWidthAsync(page, PageWidth.Wide)).Throws<RecordConflictException>();
+        await Assert.That(page.DocumentType).IsEqualTo(DocumentType.Note);
+        await Assert.That(page.Width).IsEqualTo(PageWidth.Readable);
+    }
 }

@@ -293,6 +293,80 @@ public class PageScreensTests
     }
 
     [Test]
+    public async Task A_new_page_takes_the_chosen_type_and_opens_with_its_template()
+    {
+        using var context = new AppTestContext();
+        var screen = context.Render<PagesPage>();
+        await Assert.That(screen.FindAll("#new-page-type option").Select(option => option.TextContent))
+            .IsEquivalentTo(["Note", "Reference", "Meeting", "Journal", "Decision"], CollectionOrdering.Matching);
+
+        screen.Find("#new-page-title").Change("Weekly catch-up");
+        screen.Find("#new-page-type").Change(nameof(DocumentType.Meeting));
+        screen.Find("#new-page-title-form").Submit();
+
+        var page = (await context.Pages.GetTreeAsync()).Single().Page;
+        await Assert.That(page.DocumentType).IsEqualTo(DocumentType.Meeting);
+        await Assert.That((await context.Pages.GetContentAsync(page)).Json).IsEqualTo(DocumentSchema.Write(DocumentTemplates.For(DocumentType.Meeting)!));
+    }
+
+    [Test]
+    public async Task A_page_inside_can_be_made_with_a_type()
+    {
+        using var context = new AppTestContext();
+        var garden = await context.Pages.CreateAsync("Garden");
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, garden.Id));
+
+        screen.Find("#sub-page-title").Change("Which shed");
+        screen.Find("#sub-page-type").Change(nameof(DocumentType.Decision));
+        screen.Find("#sub-page-title-form").Submit();
+
+        var made = (await context.Pages.GetTreeAsync()).Single().Children.Single().Page;
+        await Assert.That(made.DocumentType).IsEqualTo(DocumentType.Decision);
+    }
+
+    [Test]
+    public async Task A_page_shows_its_type_and_setting_another_changes_the_label_but_not_the_content()
+    {
+        using var context = new AppTestContext();
+        var page = await context.Pages.CreateAsync("Boiler", type: DocumentType.Reference);
+        var before = await context.Pages.GetContentAsync(page);
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+        await Assert.That(screen.Find(".document-type").TextContent).IsEqualTo("Reference");
+
+        screen.Find("#page-type").Change(nameof(DocumentType.Decision));
+        screen.Find("#page-type").Closest("form")!.Submit();
+
+        await Assert.That(screen.Find(".document-type").TextContent).IsEqualTo("Decision");
+        await Assert.That((await context.Pages.FindAsync(page.Id))!.DocumentType).IsEqualTo(DocumentType.Decision);
+        await Assert.That((await context.Pages.GetContentAsync(page)).Json).IsEqualTo(before.Json);
+    }
+
+    [Test]
+    [Arguments(PageWidth.Readable, null)]
+    [Arguments(PageWidth.Wide, "wide")]
+    [Arguments(PageWidth.Full, "full")]
+    public async Task Setting_the_width_saves_it_and_draws_the_content_that_wide(PageWidth width, string? editorClass)
+    {
+        using var context = new AppTestContext();
+        var page = await context.Pages.CreateAsync("Timetable");
+        if (width == PageWidth.Readable)
+        {
+            await context.Pages.SetWidthAsync(page, PageWidth.Full);
+        }
+
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+
+        screen.Find("#page-width").Change(width.ToString());
+        screen.Find("#page-width").Closest("form")!.Submit();
+
+        await Assert.That((await context.Pages.FindAsync(page.Id))!.Width).IsEqualTo(width);
+        await Assert.That(screen.Find(".page").ClassList.Contains("wide")).IsEqualTo(width != PageWidth.Readable);
+        var classes = screen.Find(".document-editor").ClassList;
+        await Assert.That(classes.Contains("wide")).IsEqualTo(editorClass == "wide");
+        await Assert.That(classes.Contains("full")).IsEqualTo(editorClass == "full");
+    }
+
+    [Test]
     public async Task An_unknown_or_archived_page_says_so()
     {
         using var context = new AppTestContext();

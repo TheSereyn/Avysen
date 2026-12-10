@@ -9,7 +9,8 @@ public interface IPageStore
     /// <summary>The page with this ID, even if it is archived or deleted.</summary>
     Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task AddAsync(LibraryPage page, CancellationToken cancellationToken = default);
+    /// <summary>Adds a page, with its first content if it has any, in one transaction. The content takes the page's new ID.</summary>
+    Task AddAsync(LibraryPage page, PageContent? content = null, CancellationToken cancellationToken = default);
 
     /// <summary>Saves changes to existing pages in one transaction.</summary>
     /// <exception cref="Records.RecordConflictException">One of them was changed since it was read; nothing was saved.</exception>

@@ -20,8 +20,8 @@ else if (_node is not null)
 {
     var shownPage = _node.Page;
     <PageTitle>@shownPage.Title · Avysen</PageTitle>
-    <Page>
-        <PageHeader Title="@shownPage.Title" Summary="@(_document is null ? null : SaveStatusLine)">
+    <Page Wide="@(shownPage.Width != PageWidth.Readable)">
+        <PageHeader Title="@shownPage.Title" Summary="@SummaryLine(shownPage)">
             <Breadcrumbs>
                 <a href="pages">Pages</a>
                 @foreach (var ancestor in PageService.AncestorsOf(shownPage.Id, _tree))
@@ -49,14 +49,18 @@ else if (_node is not null)
         @if (_document is { } document)
         {
             @* Made anew for other content, so that what is typed always saves to the content it was typed in. *@
-            <DocumentEditor @key="_content" @ref="_editor" Content="document" Label="Content" Save="_save" OnTooLarge="ShowTooLarge"
+            <DocumentEditor @key="_content" @ref="_editor" Content="document" Label="Content" Width="shownPage.Width" Save="_save" OnTooLarge="ShowTooLarge"
                             StatusChanged="status => _saveStatus = status" />
         }
 
         <Section Heading="Pages inside" Id="sub-pages-heading">
             <PageTree Nodes="_node.Children" OnMove="MoveInTreeAsync" />
             <QuickAdd Id="sub-page-title" Label="New page inside" Placeholder="Add a page inside this one" ButtonText="Create"
-                      MaxLength="LibraryPage.TitleMaxLength" @bind-Value="_subPageTitle" OnAdd="CreateSubPageAsync" />
+                      MaxLength="LibraryPage.TitleMaxLength" @bind-Value="_subPageTitle" OnAdd="CreateSubPageAsync">
+                <Extra>
+                    <PageTypeSelect id="sub-page-type" @bind-Value="_subPageType" />
+                </Extra>
+            </QuickAdd>
         </Section>
 
         <Section Heading="Manage">
@@ -76,6 +80,30 @@ else if (_node is not null)
                         </Select>
                     </Field>
                     <Button Type="submit">Set area</Button>
+                </form>
+
+                <form class="line" @onsubmit="SetTypeAsync">
+                    <Field Label="Type" For="page-type">
+                        <Select @bind-Value="_type">
+                            @foreach (var type in Enum.GetValues<DocumentType>())
+                            {
+                                <option value="@type">@PageLabels.Of(type)</option>
+                            }
+                        </Select>
+                    </Field>
+                    <Button Type="submit">Set type</Button>
+                </form>
+
+                <form class="line" @onsubmit="SetWidthAsync">
+                    <Field Label="Width" For="page-width">
+                        <Select @bind-Value="_width">
+                            @foreach (var width in Enum.GetValues<PageWidth>())
+                            {
+                                <option value="@width">@PageLabels.Of(width)</option>
+                            }
+                        </Select>
+                    </Field>
+                    <Button Type="submit">Set width</Button>
                 </form>
 
                 <form class="line" @onsubmit="MoveAsync">
@@ -119,12 +147,18 @@ else if (_node is not null)
 @code {
     private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
 
-    private RenderFragment SaveStatusLine => @<span role="status" class="save-status">@(_saveStatus switch
-    {
-        DocumentSaveStatus.Saved => "Saved",
-        DocumentSaveStatus.NotSaved => "Not saved",
-        _ => "Saving…",
-    })</span>;
+    private RenderFragment SummaryLine(LibraryPage page) => @<span class="summary-line">
+        <span class="document-type">@PageLabels.Of(page.DocumentType)</span>
+        @if (_document is not null)
+        {
+            <span role="status" class="save-status">@(_saveStatus switch
+            {
+                DocumentSaveStatus.Saved => "Saved",
+                DocumentSaveStatus.NotSaved => "Not saved",
+                _ => "Saving…",
+            })</span>
+        }
+    </span>;
 
     private RenderFragment? ContentErrorActions => _contentAction switch
     {
@@ -156,8 +190,11 @@ else if (_node is not null)
     private bool _loaded;
 
     // The page as its fields last showed it, so a change saved since resets them and other edits stay.
-    private (string Title, Guid? AreaId, Guid? ParentId)? _shown;
+    private (string Title, Guid? AreaId, Guid? ParentId, DocumentType Type, PageWidth Width)? _shown;
     private string _title = "";
+    private DocumentType _type;
+    private PageWidth _width;
+    private DocumentType _subPageType;
     private string _areaId = "";
     private string _parent = "";
     private string _subPageTitle = "";
@@ -293,7 +330,17 @@ else if (_node is not null)
             _parent = page.ParentId?.ToString() ?? "";
         }
 
-        _shown = (page.Title, page.AreaId, page.ParentId);
+        if (resetFields || page.DocumentType != shown?.Type)
+        {
+            _type = page.DocumentType;
+        }
+
+        if (resetFields || page.Width != shown?.Width)
+        {
+            _width = page.Width;
+        }
+
+        _shown = (page.Title, page.AreaId, page.ParentId, page.DocumentType, page.Width);
 
         // An archived or deleted area isn't in the tree, so it is named here rather than shown as "No area".
         _hiddenArea = page.AreaId is { } areaId && AreaTree.Find(areaId) is null ? await Areas.FindAsync(areaId) : null;
@@ -304,6 +351,10 @@ else if (_node is not null)
         _node is not null && _title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, _title));
 
     private Task SetAreaAsync() => RunAsync(page => Pages.SetAreaAsync(page, Guid.TryParse(_areaId, out var areaId) ? areaId : null));
+
+    private Task SetTypeAsync() => RunAsync(page => Pages.SetTypeAsync(page, _type));
+
+    private Task SetWidthAsync() => RunAsync(page => Pages.SetWidthAsync(page, _width));
 
     private Task MoveAsync() => RunAsync(page => Pages.MoveAsync(page, Guid.TryParse(_parent, out var parentId) ? parentId : null));
 
@@ -335,7 +386,7 @@ else if (_node is not null)
 
         try
         {
-            await Pages.CreateAsync(_subPageTitle, _node.Page.Id);
+            await Pages.CreateAsync(_subPageTitle, _node.Page.Id, _subPageType);
             _subPageTitle = "";
             _error = null;
         }

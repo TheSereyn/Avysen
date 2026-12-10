@@ -20,10 +20,16 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         return await context.Pages.IncludingArchived().IncludingDeleted().AsNoTracking().SingleOrDefaultAsync(page => page.Id == id, cancellationToken);
     }
 
-    public async Task AddAsync(LibraryPage page, CancellationToken cancellationToken = default)
+    public async Task AddAsync(LibraryPage page, PageContent? content = null, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         context.Pages.Add(page);
+        if (content is not null)
+        {
+            content.Id = page.Id;
+            context.PageContents.Add(content);
+        }
+
         await context.SaveChangesAsync(cancellationToken);
     }
 
