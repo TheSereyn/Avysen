@@ -1,6 +1,6 @@
 # 0022: Page content: its format, checks and saving
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Issue: #141
 
