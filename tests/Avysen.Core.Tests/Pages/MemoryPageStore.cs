@@ -78,6 +78,9 @@ internal sealed class MemoryPageStore : IPageStore
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyList<RecordLink>> ListLinksToAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<RecordLink>>(_links.Where(link => link.TargetKind == kind && link.TargetId == id).ToList());
+
     public Task<IReadOnlyList<RecordLink>> ListLinksFromAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<RecordLink>>(_links.Where(link => link.SourceKind == kind && link.SourceId == id).ToList());
 

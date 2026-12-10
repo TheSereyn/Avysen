@@ -47,10 +47,10 @@ public class DocumentSchemaTests
         var json = $$$"""
             {"type":"doc","content":[
               {"type":"paragraph","content":[
-                {"type":"text","marks":[{"type":"link","attrs":{"href":"avysen:page/{{{page}}}","title":null}}],"text":"one"},
+                {"type":"recordLink","attrs":{"kind":"page","id":"{{{page}}}"}},
                 {"type":"text","text":" "},
-                {"type":"text","marks":[{"type":"bold"},{"type":"link","attrs":{"href":"avysen:page/{{{page}}}","title":null}}],"text":"again"},
-                {"type":"text","marks":[{"type":"link","attrs":{"href":"avysen:area/{{{area}}}","title":null}}],"text":"area"},
+                {"type":"recordLink","attrs":{"kind":"page","id":"{{{page}}}"},"marks":[{"type":"bold"}]},
+                {"type":"recordLink","attrs":{"kind":"area","id":"{{{area}}}"}},
                 {"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com/","title":null}}],"text":"web"}]},
               {"type":"taskRef","attrs":{"taskId":"{{{task}}}"}},
               {"type":"blockquote","content":[{"type":"taskRef","attrs":{"taskId":"{{{task}}}"}}]}]}
@@ -92,6 +92,13 @@ public class DocumentSchemaTests
     [Arguments("""{"type":"doc","content":[{"type":"bulletList","content":[{"type":"paragraph"}]}]}""", "paragraph in a list")]
     [Arguments("""{"type":"doc","content":[{"type":"bulletList"}]}""", "empty list")]
     [Arguments("""{"type":"doc","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"heading","attrs":{"level":1}}]}]}]}""", "item not starting with a paragraph")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"task","id":"0193a1b2-0000-7000-8000-000000000002"}}]}]}""", "link to a task")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193A1B2-0000-7000-8000-000000000002"}}]}]}""", "link id in capitals")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"page","id":"{0193a1b2-0000-7000-8000-000000000002}"}}]}]}""", "link id in braces")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"page"}}]}]}""", "link without an id")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"id":"0193a1b2-0000-7000-8000-000000000002"}}]}]}""", "link without a kind")]
+    [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193a1b2-0000-7000-8000-000000000002"},"content":[{"type":"text","text":"x"}]}]}]}""", "text in a link")]
+    [Arguments("""{"type":"doc","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193a1b2-0000-7000-8000-000000000002"}}]}""", "link outside a paragraph")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef"}]}""", "embed without a task")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef","attrs":{"taskId":"not-a-guid"}}]}""", "embed with a bad task")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef","attrs":{"taskId":"0193a1b2-0000-7000-8000-000000000002"},"content":[{"type":"paragraph"}]}]}""", "content in an embed")]
@@ -110,11 +117,10 @@ public class DocumentSchemaTests
     [Arguments("ftp://example.com/")]
     [Arguments("https:example.com")]
     [Arguments("/pages/x")]
-    [Arguments("avysen:task/0193a1b2-0000-7000-8000-000000000002")]
-    [Arguments("avysen:page/0193A1B2-0000-7000-8000-000000000002")]
-    [Arguments("avysen:page/0193a1b2-0000-7000-8000-000000000002/extra")]
+    [Arguments("avysen:page/0193a1b2-0000-7000-8000-000000000002")]
+    [Arguments("avysen:area/0193a1b2-0000-7000-8000-000000000002")]
     [Arguments("")]
-    public async Task Refuses_a_link_to_anything_but_the_web_a_page_or_an_area(string href)
+    public async Task Refuses_a_web_link_to_anything_but_the_web(string href)
     {
         await Assert.That(() => DocumentSchema.Read(WithLink($"\"{href}\""))).Throws<InvalidDocumentException>();
     }
@@ -130,8 +136,7 @@ public class DocumentSchemaTests
     [Test]
     [Arguments("https://example.com/a?b=c#d")]
     [Arguments("HTTP://EXAMPLE.COM/")]
-    [Arguments("avysen:area/0193a1b2-0000-7000-8000-000000000002")]
-    public async Task Accepts_a_link_to_the_web_a_page_or_an_area(string href)
+    public async Task Accepts_a_link_to_the_web(string href)
     {
         await Assert.That(() => DocumentSchema.Read(WithLink($"\"{href}\""))).ThrowsNothing();
     }

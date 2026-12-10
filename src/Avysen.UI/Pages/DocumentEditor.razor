@@ -57,6 +57,18 @@
     [Parameter]
     public EventCallback<DocumentSaveStatus> StatusChanged { get; set; }
 
+    /// <summary>The pages and Areas the document's links go to, as they are now, so each link shows its target's current title.</summary>
+    [Parameter]
+    public IReadOnlyList<LinkTarget> LinkTargets { get; set; } = [];
+
+    /// <summary>Finds the pages and Areas whose titles hold what was typed, for the link picker. Without it, the picker is off.</summary>
+    [Parameter]
+    public Func<string, Task<IReadOnlyList<LinkTarget>>>? FindLinkTargets { get; set; }
+
+    /// <summary>Describes a link's target the editor wasn't given, such as one pasted from another page.</summary>
+    [Parameter]
+    public Func<RecordKind, Guid, Task<LinkTarget?>>? DescribeLinkTarget { get; set; }
+
     public DocumentSaveStatus Status { get; private set; } = DocumentSaveStatus.Saved;
 
     /// <summary>The document as the editor has it now.</summary>
@@ -91,6 +103,23 @@
         {
             await SetStatusAsync(DocumentSaveStatus.Unsaved);
         }
+    }
+
+    /// <summary>The link picker asks for the targets whose titles hold what was typed.</summary>
+    [JSInvokable]
+    public async Task<IReadOnlyList<EditorLinkTarget>> FindLinkTargetsFor(string query) =>
+        FindLinkTargets is null ? [] : [.. (await FindLinkTargets(query)).Select(EditorLinkTarget.From)];
+
+    /// <summary>A link asks about its target, which the editor wasn't given.</summary>
+    [JSInvokable]
+    public async Task<EditorLinkTarget?> DescribeLinkTargetFor(string kind, string id)
+    {
+        if (DescribeLinkTarget is null || !Guid.TryParseExact(id, "D", out var targetId) || EditorLinkTarget.KindOf(kind) is not { } targetKind)
+        {
+            return null;
+        }
+
+        return await DescribeLinkTarget(targetKind, targetId) is { } target ? EditorLinkTarget.From(target) : null;
     }
 
     /// <summary>The island says the editor has lost focus.</summary>
@@ -186,9 +215,17 @@
 
         try
         {
-            _listener = Save is null ? null : DotNetObjectReference.Create(this);
+            _listener = Save is null && FindLinkTargets is null ? null : DotNetObjectReference.Create(this);
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
-            _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new { content = Content, embeds = Embeds, label = Label, listener = _listener });
+            _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new
+            {
+                content = Content,
+                embeds = Embeds,
+                label = Label,
+                listener = _listener,
+                linkTargets = LinkTargets.Select(EditorLinkTarget.From),
+                links = FindLinkTargets is not null,
+            });
         }
         catch (JSDisconnectedException)
         {

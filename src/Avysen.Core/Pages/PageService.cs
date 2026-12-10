@@ -218,6 +218,85 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
         }
     }
 
+    /// <summary>The most link targets <see cref="FindLinkTargetsAsync"/> returns.</summary>
+    public const int LinkTargetLimit = 20;
+
+    /// <summary>
+    /// The live pages and Areas whose titles hold what was typed, ignoring case, for linking from a page: those whose
+    /// titles start with it first, then the rest, each by title. A page isn't offered a link to itself.
+    /// </summary>
+    public async Task<IReadOnlyList<LinkTarget>> FindLinkTargetsAsync(string query, Guid? fromPageId = null, CancellationToken cancellationToken = default)
+    {
+        var typed = query.Trim();
+        var pages = (await store.ListAsync(cancellationToken))
+            .Where(page => page.Id != fromPageId)
+            .Select(page => new LinkTarget(RecordKind.Page, page.Id, page.Title, LinkTargetState.Live));
+        var areaTargets = (await areas.ListAsync(cancellationToken))
+            .Select(area => new LinkTarget(RecordKind.Area, area.Id, area.Name, LinkTargetState.Live));
+        return pages.Concat(areaTargets)
+            .Where(target => target.Title.Contains(typed, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(target => target.Title.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(target => target.Title, AreaService.NameOrder)
+            .ThenBy(target => target.Kind)
+            .Take(LinkTargetLimit)
+            .ToList();
+    }
+
+    /// <summary>The pages and Areas a page's links go to, as they are now, in the order asked for. Tasks are left out.</summary>
+    public async Task<IReadOnlyList<LinkTarget>> DescribeLinkTargetsAsync(IEnumerable<(RecordKind Kind, Guid Id)> links, CancellationToken cancellationToken = default)
+    {
+        var wanted = links.Where(link => link.Kind is RecordKind.Page or RecordKind.Area).Distinct().ToList();
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        var livePages = (await store.ListAsync(cancellationToken)).ToDictionary(page => page.Id);
+        var liveAreas = (await areas.ListAsync(cancellationToken)).ToDictionary(area => area.Id);
+        var described = new List<LinkTarget>(wanted.Count);
+        foreach (var (kind, id) in wanted)
+        {
+            // Those that aren't live are rare, so each is looked up alone.
+            Record? record = kind == RecordKind.Page
+                ? livePages.GetValueOrDefault(id) ?? await store.FindAsync(id, cancellationToken)
+                : liveAreas.GetValueOrDefault(id) ?? await areas.FindAsync(id, cancellationToken);
+            var title = record switch
+            {
+                LibraryPage page => page.Title,
+                Area area => area.Name,
+                _ => "",
+            };
+            var state = record switch
+            {
+                null => LinkTargetState.Missing,
+                { IsDeleted: true } => LinkTargetState.Deleted,
+                { IsArchived: true } => LinkTargetState.Archived,
+                _ => LinkTargetState.Live,
+            };
+            described.Add(new LinkTarget(kind, id, title, state));
+        }
+
+        return described;
+    }
+
+    /// <summary>The live pages whose content links to this page, by title.</summary>
+    public async Task<IReadOnlyList<LibraryPage>> GetBacklinksAsync(LibraryPage page, CancellationToken cancellationToken = default)
+    {
+        var sources = (await store.ListLinksToAsync(RecordKind.Page, page.Id, cancellationToken))
+            .Where(link => link.SourceKind == RecordKind.Page && link.Kind == LinkKind.Mention && link.SourceId != page.Id)
+            .Select(link => link.SourceId)
+            .ToHashSet();
+        if (sources.Count == 0)
+        {
+            return [];
+        }
+
+        return (await store.ListAsync(cancellationToken))
+            .Where(source => sources.Contains(source.Id))
+            .OrderBy(source => source.Title, AreaService.NameOrder)
+            .ToList();
+    }
+
     /// <summary>The links from a page, such as those its content makes.</summary>
     public Task<IReadOnlyList<RecordLink>> GetLinksFromAsync(LibraryPage page, CancellationToken cancellationToken = default) =>
         store.ListLinksFromAsync(RecordKind.Page, page.Id, cancellationToken);

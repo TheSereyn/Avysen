@@ -37,7 +37,7 @@ public class PageContentTests
 
         await _pages.SaveContentAsync(content, Json($$$"""
             {"type":"doc","content":[
-              {"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"avysen:page/{{{other.Id}}}","title":null}}],"text":"Garden"}]},
+              {"type":"paragraph","content":[{"type":"text","text":"Garden "},{"type":"recordLink","attrs":{"kind":"page","id":"{{{other.Id}}}"}}]},
               {"type":"taskRef","attrs":{"taskId":"{{{task}}}"}}]}
             """));
 

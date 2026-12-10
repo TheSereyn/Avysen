@@ -3,10 +3,11 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { extensions } from './extensions.ts';
 import type { EmbedComponents } from './embeds.ts';
+import type { LinkKind, LinkTarget } from './recordLink.ts';
 
 /** The .NET object a page passes to hear about the editor, as Blazor's DotNetObjectReference. */
 export interface DotNetListener {
-  invokeMethodAsync(method: string): Promise<unknown>;
+  invokeMethodAsync(method: string, ...args: unknown[]): Promise<unknown>;
 }
 
 export interface MountOptions {
@@ -18,6 +19,10 @@ export interface MountOptions {
   label: string;
   /** Told when the document changes and when the editor loses focus, so .NET can save it. */
   listener?: DotNetListener | null;
+  /** The targets of the links in the document, as .NET describes them. */
+  linkTargets?: LinkTarget[];
+  /** Whether the listener finds pages and Areas to link to. */
+  links?: boolean;
 }
 
 /** What .NET holds to work with a mounted editor. */
@@ -32,9 +37,16 @@ export interface EditorHandle {
 
 /** Creates an editor in an element the page reserves for it. */
 export function mount(element: HTMLElement, options: MountOptions): EditorHandle {
+  const links = options.links ? options.listener ?? null : null;
   const editor = new Editor({
     element,
-    extensions: extensions({ embeds: options.embeds, container: element }),
+    extensions: extensions({
+      embeds: options.embeds,
+      container: element,
+      linkTargets: options.linkTargets ?? [],
+      findLinkTargets: links ? (query) => links.invokeMethodAsync('FindLinkTargetsFor', query) as Promise<LinkTarget[]> : null,
+      describeLinkTarget: links ? (kind: LinkKind, id) => links.invokeMethodAsync('DescribeLinkTargetFor', kind, id) as Promise<LinkTarget | null> : null,
+    }),
     content: options.content,
     // The Content Security Policy blocks inline style elements, so the editor's styles are in Avysen.UI's CSS.
     injectCSS: false,
