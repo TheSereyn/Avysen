@@ -10,7 +10,7 @@ In the release's preparation pull request (see [docs/releasing.md](../../../docs
 
 1. Create a database with the release's own migrations, in an empty folder: `TMPDIR=<folder> dotnet ef database update --project src/Avysen.Data`. The design-time factory puts `avysen.db` in the temporary folder.
 2. Switch it to write-ahead logging like the app does: `sqlite3 <folder>/avysen.db "PRAGMA journal_mode=WAL;"`.
-3. Add a few synthetic rows to every table the release has, including archived and deleted rows.
+3. Add a few synthetic rows to every table the release has, including archived and deleted rows. From the first release with pages, include a page whose content is `editor/fixtures/every-node.json` as that release has it, and check in `UpgradeTests` that it opens ([0022](../../../docs/decisions/0022-page-content-format.md)).
 4. Fold the write-ahead log into the file: `sqlite3 <folder>/avysen.db "PRAGMA wal_checkpoint(TRUNCATE);"`.
 5. Copy it here as `avysen-X.Y.Z.db`. A fixture is never changed once its version is released.
 

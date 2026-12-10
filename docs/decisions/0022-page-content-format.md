@@ -19,6 +19,12 @@ A page's content is written in the editor island, which isn't trusted: the host 
   - has a web link that goes anywhere but an absolute http or https address, or a link to a page or Area that isn't a `recordLink` node with kind `page` or `area` and a lowercase UUID
 
   A refused document is never repaired. Stored content is read the same way when a page opens. Content that fails, or that a newer version wrote, isn't opened, so nothing can be saved over it.
+- **Versions.** Each row's schema version says which form its document is in. These rules apply from the first release with pages:
+  - **What was saved always opens.** A document any released version could save opens in every later version, with nothing lost.
+  - **Any change to the schema raises the version**, once per release, even one that only adds. An older Avysen then knows that it can't read the content, and leaves it alone.
+  - **Additions need nothing more.** These are a new node or mark, a new allowed value, a wider limit, or a new attribute whose default means what its absence meant. Older documents are already valid, and take the new version when they are next saved.
+  - **Any other change comes with a conversion.** That is removing or renaming something, making a rule or limit stricter, or changing what something means. The conversion is a C# step in Core from one version to the next, with tests. `PageService.ReadContent` runs the steps a document needs, in order, before checking it, and everything that uses stored content, the editor included, uses what that returns.
+  - **Conversion happens on reading, not in a database migration.** Migrations work in SQL and leave documents as they are. The stored document is replaced only when the page is next saved, and the steps are kept for good, so a backup from any version restores and opens the same way.
 - **Links.** A web link is a `link` mark, and keeps only its address and title. The editor gives every link the same `target` and `rel` from its options, never from pasted markup, so the host can refuse anything else.
 - **Link table.** Saving records what the content links to in `Links`, in the same transaction: Mention for a page or Area it links to, Embed for a task it embeds. These rows are derived from the content, so each save deletes the page's old Mention and Embed rows and adds the new ones. Links have no foreign keys, as either end can be one of several kinds of record. Each image and file is an Embed row targeting its attachment (#146, [0023](0023-attachments.md)).
 - **Saving.** `DocumentEditor` saves a second after the last change, using the injected `TimeProvider`, at once when the editor loses focus, and before it goes. The island reports each change and blur. When .NET is ready to save, it asks for the document as a stream (`IJSStreamReference`), which isn't bound by the message size limit.
@@ -30,6 +36,8 @@ A page's content is written in the editor island, which isn't trusted: the host 
 ## Consequences
 
 - Adding a node, mark or attribute means changing the extensions, `DocumentSchema` and `editor/schema.json` together.
-- Changing the format means a new schema version and a migration of stored content.
+- Version 1 is the form in the first release with pages. Until then it can change freely. No conversion exists yet, and none is built until a change needs one. Today a page checks its content with `ReadContent` but gives the editor the stored JSON, which is the same thing until then; the first conversion must change that.
+- A rule that turns out too loose can't simply be tightened after release: the conversion must say what happens to documents that already break it.
+- From the first release with pages, each upgrade fixture holds a page with every node and mark, and the upgrade tests check that `ReadContent` opens it.
 - A link to a page or Area is a `recordLink` node holding only the target's kind and ID (#149), so its title is always the target's current one, which the host supplies when the page opens.
 - Large pages cost one stream per save. Saving sends the whole document, not changes to it.
