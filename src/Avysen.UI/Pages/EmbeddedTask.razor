@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject AreaTreeState AreaTree
+
+@* One task embedded in a page (taskRef). It is the row every task list shows: its title opens the task, and its
+   ring completes it with the usual Undo toast. The page stores only the task's ID, and reads the task here. *@
+<div class="embedded-task">
+    @if (!_loaded)
+    {
+        <p class="gone">Loading…</p>
+    }
+    else if (_task is null)
+    {
+        <p class="gone">This task is in the trash or no longer exists.</p>
+    }
+    else
+    {
+        <ul class="rows">
+            <TaskRow Task="_task" />
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>The identifier the editor mounts this component by.</summary>
+    public const string Identifier = "embedded-task";
+
+    private WorkTask? _task;
+    private bool _loaded;
+
+    [Parameter]
+    public Guid TaskId { get; set; }
+
+    protected override void OnInitialized() => Changes.Changed += ReloadAsync;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await AreaTree.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _task = await Tasks.FindAsync(TaskId);
+        _loaded = true;
+    }
+
+    private Task ReloadAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Changes.Changed -= ReloadAsync;
+}

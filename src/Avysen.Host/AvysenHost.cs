@@ -24,9 +24,11 @@ using Avysen.UI;
 using Avysen.UI.Areas;
 using Avysen.UI.Captures;
 using Avysen.UI.Layout;
+using Avysen.UI.Pages;
 using Avysen.UI.Settings;
 using Avysen.UI.Tasks;
 using Avysen.UI.Toasts;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Configuration;
@@ -157,7 +159,12 @@ public static class AvysenHost
         builder.Services.AddHostedService<BackupScheduler>();
         builder.Services.AddSingleton(appInfo);
         builder.Services.AddRazorComponents()
-            .AddInteractiveServerComponents();
+            .AddInteractiveServerComponents(options =>
+            {
+                // The live embeds the document editor mounts inside pages.
+                options.RootComponents.RegisterForJavaScript<EmbeddedTask>(EmbeddedTask.Identifier);
+                options.RootComponents.RegisterForJavaScript<EmbeddedTaskList>(EmbeddedTaskList.Identifier);
+            });
 
         configure?.Invoke(builder);
 

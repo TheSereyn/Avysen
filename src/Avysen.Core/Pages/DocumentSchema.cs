@@ -70,6 +70,13 @@ public static partial class DocumentSchema
         ["tableHeader"] = new("block+", "", CellAttrs()),
         ["tableCell"] = new("block+", "", CellAttrs()),
         ["taskRef"] = new("", Block, Attrs(("taskId", null, value => value.ValueKind == JsonValueKind.String && Guid.TryParseExact(value.GetString(), "D", out _)))),
+        // A live list of tasks, by the settings of the task filter (TaskListEmbed); it stores no tasks.
+        ["taskQuery"] = new("", Block, Attrs(
+            ("area", TaskListEmbed.ThisArea, value => IsOneOf(value, TaskListEmbed.ThisArea, TaskListEmbed.AnyArea) || IsRecordId(value)),
+            ("subAreas", true, value => value.ValueKind is JsonValueKind.True or JsonValueKind.False),
+            ("status", "open", value => IsOneOf(value, [.. TaskListEmbed.StatusWords])),
+            ("due", "any", value => IsOneOf(value, [.. TaskListEmbed.DueWords])),
+            ("priority", "any", value => IsOneOf(value, [.. TaskListEmbed.PriorityWords])))),
     }.ToFrozenDictionary();
 
     private static readonly FrozenDictionary<string, MarkSpec> _marks = new Dictionary<string, MarkSpec>

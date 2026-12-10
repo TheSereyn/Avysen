@@ -1,0 +1,223 @@
+@implements IAsyncDisposable
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject DayChanges Days
+@inject AreaTreeState AreaTree
+@inject IJSRuntime JS
+
+@* A live task list embedded in a page (taskQuery): the task views' own list, by the settings of the task filter.
+   The page stores only the settings. Changing them here edits the document through the editor, so they save
+   with the page, and "this area" is the page's Area, whichever it is when shown. *@
+<div class="embedded-task-list">
+    <div class="header">
+        <p class="summary">@Summary</p>
+        <Button Small Variant="ButtonVariant.Quiet" Icon="IconName.Settings" aria-expanded="@(_settingsOpen ? "true" : "false")"
+                aria-controls="@($"{EmbedKey}-settings")" @onclick="() => _settingsOpen = !_settingsOpen">Settings</Button>
+    </div>
+
+    @if (_settingsOpen)
+    {
+        <div class="settings" id="@($"{EmbedKey}-settings")" role="group" aria-label="Task list settings">
+            <Field Label="Area" For="@($"{EmbedKey}-area")">
+                <Select @bind-Value="_area" @bind-Value:after="ApplyAsync">
+                    <option value="@TaskListEmbed.ThisArea">This page's area</option>
+                    <option value="@TaskListEmbed.AnyArea">Any area</option>
+                    @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+                    {
+                        <option value="@node.Area.Id.ToString("D")">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
+                    }
+                </Select>
+            </Field>
+            <Field Label="Sub-areas" For="@($"{EmbedKey}-sub-areas")">
+                <Select @bind-Value="SubAreasWord" @bind-Value:after="ApplyAsync" disabled="@(_area == TaskListEmbed.AnyArea)">
+                    <option value="true">Included</option>
+                    <option value="false">Left out</option>
+                </Select>
+            </Field>
+            <Field Label="Status" For="@($"{EmbedKey}-status")">
+                <Select @bind-Value="_status" @bind-Value:after="ApplyAsync">
+                    <option value="open">Open</option>
+                    <option value="waiting">Waiting</option>
+                    <option value="done">Done</option>
+                    <option value="all">Any status</option>
+                </Select>
+            </Field>
+            <Field Label="Due" For="@($"{EmbedKey}-due")">
+                <Select @bind-Value="_due" @bind-Value:after="ApplyAsync">
+                    <option value="any">Any time</option>
+                    <option value="overdue">Overdue</option>
+                    <option value="today">Today</option>
+                    <option value="next7Days">In the next 7 days</option>
+                    <option value="noDate">No date</option>
+                </Select>
+            </Field>
+            <Field Label="Priority" For="@($"{EmbedKey}-priority")">
+                <Select @bind-Value="_priority" @bind-Value:after="ApplyAsync">
+                    <option value="any">Any priority</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                    <option value="none">None</option>
+                </Select>
+            </Field>
+        </div>
+    }
+
+    <div class="list">
+        @if (!_loaded)
+        {
+            <p class="note">Loading…</p>
+        }
+        else if (_settings.NeedsPageArea(PageArea))
+        {
+            <p class="note">This page has no area, so there's no area to list tasks from. Set the page's area, or choose one in Settings.</p>
+        }
+        else
+        {
+            <TaskList Tasks="_tasks" EmptyText="No tasks match." />
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The identifier the editor mounts this component by.</summary>
+    public const string Identifier = "embedded-task-list";
+
+    private TaskListEmbed _settings = new();
+    private IReadOnlyList<WorkTask> _tasks = [];
+    private bool _loaded;
+    private bool _settingsOpen;
+    private IJSObjectReference? _module;
+
+    // The settings' fields, as the node's attributes spell them.
+    private string _area = TaskListEmbed.ThisArea;
+    private bool _subAreas = true;
+
+    /// <summary>Sub-areas as the select's option values: a bool doesn't bind to a select's string value.</summary>
+    private string SubAreasWord
+    {
+        get => _subAreas ? "true" : "false";
+        set => _subAreas = value == "true";
+    }
+    private string _status = "open";
+    private string _due = "any";
+    private string _priority = "any";
+
+    [Parameter]
+    public string? Area { get; set; }
+
+    [Parameter]
+    public bool? SubAreas { get; set; }
+
+    [Parameter]
+    public string? Status { get; set; }
+
+    [Parameter]
+    public string? Due { get; set; }
+
+    [Parameter]
+    public string? Priority { get; set; }
+
+    /// <summary>The Area of the page the list is on, which "this area" means.</summary>
+    [Parameter]
+    public string? PageAreaId { get; set; }
+
+    /// <summary>The editor's name for this embed, by which it changes the settings in the document.</summary>
+    [Parameter]
+    public string EmbedKey { get; set; } = "";
+
+    private Guid? PageArea => Guid.TryParseExact(PageAreaId, "D", out var id) ? id : null;
+
+    protected override void OnInitialized()
+    {
+        Changes.Changed += ReloadAsync;
+        Days.DayStarted += ReloadAsync;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _settings = TaskListEmbed.From(Area, SubAreas, Status, Due, Priority);
+        (_area, _subAreas, _status, _due, _priority) = (_settings.Area, _settings.SubAreas, _settings.StatusWord, _settings.DueWord, _settings.PriorityWord);
+        await AreaTree.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _tasks = _settings.NeedsPageArea(PageArea) ? [] : await Tasks.FindAsync(_settings.ToFilter(PageArea));
+        _loaded = true;
+    }
+
+    /// <summary>"Open tasks in Home and its sub-areas, due today, high priority".</summary>
+    private string Summary
+    {
+        get
+        {
+            var parts = new List<string>
+            {
+                _settings.Status switch
+                {
+                    TaskListStatus.Waiting => "Waiting tasks",
+                    TaskListStatus.Done => "Done tasks",
+                    TaskListStatus.All => "Tasks",
+                    _ => "Open tasks",
+                },
+            };
+            if (_settings.AreaFor(PageArea) is { } areaId)
+            {
+                var name = AreaTree.Find(areaId)?.Area.Name ?? "an area that's gone";
+                parts[0] += _settings.SubAreas ? $" in {name} and its sub-areas" : $" in {name}";
+            }
+            else if (_settings.Area == TaskListEmbed.AnyArea)
+            {
+                parts[0] += " in any area";
+            }
+
+            parts.Add(_settings.Due switch
+            {
+                TaskListDue.Overdue => "overdue",
+                TaskListDue.Today => "due today",
+                TaskListDue.Next7Days => "due in the next 7 days",
+                TaskListDue.NoDate => "with no date",
+                _ => "",
+            });
+            parts.Add(_settings.Priority is { } priority ? priority == Avysen.Core.Tasks.Priority.None ? "no priority" : $"{TaskLabels.Of(priority).ToLowerInvariant()} priority" : "");
+            return string.Join(", ", parts.Where(part => part != ""));
+        }
+    }
+
+    /// <summary>Writes the settings into the document, through the editor; it then shows the list anew.</summary>
+    private async Task ApplyAsync()
+    {
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
+            await _module.InvokeAsync<bool>("updateEmbed", EmbedKey, new { area = _area, subAreas = _subAreas, status = _status, due = _due, priority = _priority });
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private Task ReloadAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        Changes.Changed -= ReloadAsync;
+        Days.DayStarted -= ReloadAsync;
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

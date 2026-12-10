@@ -2,7 +2,8 @@
 @inject TaskChanges Changes
 @inject NavigationManager Navigation
 
-@* Opened with Ctrl+N from anywhere. Enter creates the task and opens it; Escape or Cancel closes. *@
+@* Opened with Ctrl+N from anywhere. Enter creates the task and opens it; Escape or Cancel closes. Given
+   OnCreated, as for "Create task here" in a page, it makes the task in that Area and hands it back instead. *@
 <Dialog Title="New task" OnClose="OnClose" TakeFocus="false">
     <form @onsubmit="CreateAsync">
         <Field Label="Title" For="new-task-name" Error="@_error">
@@ -23,6 +24,14 @@
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
 
+    /// <summary>The Area the task is made in.</summary>
+    [Parameter]
+    public Guid? AreaId { get; set; }
+
+    /// <summary>Told of the task once it's made, instead of opening it.</summary>
+    [Parameter]
+    public EventCallback<WorkTask> OnCreated { get; set; }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && _input is not null)
@@ -35,9 +44,15 @@
     {
         try
         {
-            var task = await Tasks.CreateAsync(_title);
-            await OnClose.InvokeAsync();
+            var task = await Tasks.CreateAsync(_title, AreaId);
             await Changes.NotifyAsync();
+            if (OnCreated.HasDelegate)
+            {
+                await OnCreated.InvokeAsync(task);
+                return;
+            }
+
+            await OnClose.InvokeAsync();
             Navigation.NavigateTo($"tasks/{task.Id}");
         }
         catch (RuleException exception)

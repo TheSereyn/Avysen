@@ -2,7 +2,8 @@
 // logic: .NET owns every state change, and the island only edits text and reports it (decision 0003).
 import { Editor, type JSONContent } from '@tiptap/core';
 import { extensions } from './extensions.ts';
-import type { EmbedComponents } from './embeds.ts';
+import { setEmbedContext, type EmbedComponents, type EmbedContext } from './embeds.ts';
+export { updateEmbed } from './embeds.ts';
 import type { LinkKind, LinkTarget } from './recordLink.ts';
 
 /** The .NET object a page passes to hear about the editor, as Blazor's DotNetObjectReference. */
@@ -23,6 +24,10 @@ export interface MountOptions {
   linkTargets?: LinkTarget[];
   /** Whether the listener finds pages and Areas to link to. */
   links?: boolean;
+  /** What embeds are told about the page. */
+  embedContext?: EmbedContext;
+  /** Whether the listener creates tasks for "Create task here". */
+  tasks?: boolean;
 }
 
 /** What .NET holds to work with a mounted editor. */
@@ -31,6 +36,8 @@ export interface EditorHandle {
   /** The document as UTF-8 JSON, which .NET reads as a stream so its size isn't limited by a message's. */
   getContentBytes(): Uint8Array;
   setContent(content: JSONContent): void;
+  /** Tells the embeds what they now know of the page, such as a new Area. */
+  setEmbedContext(change: EmbedContext): void;
   focus(): void;
   destroy(): void;
 }
@@ -38,12 +45,17 @@ export interface EditorHandle {
 /** Creates an editor in an element the page reserves for it. */
 export function mount(element: HTMLElement, options: MountOptions): EditorHandle {
   const links = options.links ? options.listener ?? null : null;
+  const tasks = options.tasks ? options.listener ?? null : null;
+  // One object, which embeds read when they mount, and which changes in place.
+  const embedContext: EmbedContext = { ...options.embedContext };
   const editor = new Editor({
     element,
     extensions: extensions({
       embeds: options.embeds,
       container: element,
       linkTargets: options.linkTargets ?? [],
+      embedContext,
+      createTask: tasks ? () => tasks.invokeMethodAsync('CreateTaskHere') as Promise<string | null> : null,
       findLinkTargets: links ? (query) => links.invokeMethodAsync('FindLinkTargetsFor', query) as Promise<LinkTarget[]> : null,
       describeLinkTarget: links ? (kind: LinkKind, id) => links.invokeMethodAsync('DescribeLinkTargetFor', kind, id) as Promise<LinkTarget | null> : null,
     }),
@@ -67,6 +79,7 @@ export function mount(element: HTMLElement, options: MountOptions): EditorHandle
     getContentBytes: () => new TextEncoder().encode(JSON.stringify(editor.getJSON())),
     // Replacing the document isn't an edit: it isn't undone, and it isn't saved back.
     setContent: (content) => editor.chain().setMeta('addToHistory', false).setContent(content, { emitUpdate: false }).run(),
+    setEmbedContext: (change) => setEmbedContext(editor, embedContext, change),
     focus: () => editor.commands.focus(),
     destroy: () => editor.destroy(),
   };

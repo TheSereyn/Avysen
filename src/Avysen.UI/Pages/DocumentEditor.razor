@@ -16,6 +16,7 @@
     private IJSObjectReference? _editor;
     private DotNetObjectReference<DocumentEditor>? _listener;
     private ITimer? _timer;
+    private Guid? _shownAreaId;
 
     // Changed since the document was last read to save. Saving stops after a result that says so, until the content is replaced.
     private bool _dirty;
@@ -64,6 +65,17 @@
     /// <summary>Finds the pages and Areas whose titles hold what was typed, for the link picker. Without it, the picker is off.</summary>
     [Parameter]
     public Func<string, Task<IReadOnlyList<LinkTarget>>>? FindLinkTargets { get; set; }
+
+    /// <summary>The Area of the page the editor is on, which a task list embed set to "this area" lists.</summary>
+    [Parameter]
+    public Guid? PageAreaId { get; set; }
+
+    /// <summary>
+    /// Asks for a new task's title and makes it in the page's Area, for "Create task here", giving its ID, or null if
+    /// none was made. Without it, the slash menu doesn't offer it.
+    /// </summary>
+    [Parameter]
+    public Func<Task<Guid?>>? CreateTask { get; set; }
 
     /// <summary>Describes a link's target the editor wasn't given, such as one pasted from another page.</summary>
     [Parameter]
@@ -121,6 +133,11 @@
 
         return await DescribeLinkTarget(targetKind, targetId) is { } target ? EditorLinkTarget.From(target) : null;
     }
+
+    /// <summary>The slash menu's "Create task here": the new task's ID, which the island embeds where the menu was.</summary>
+    [JSInvokable]
+    public async Task<string?> CreateTaskHere() =>
+        CreateTask is not null && await CreateTask() is { } taskId ? taskId.ToString("D") : null;
 
     /// <summary>The island says the editor has lost focus.</summary>
     [JSInvokable]
@@ -206,6 +223,22 @@
         }
     }
 
+    protected override async Task OnParametersSetAsync()
+    {
+        // Embeds already shown follow the page to its new Area; the document itself doesn't change.
+        if (_editor is not null && PageAreaId != _shownAreaId)
+        {
+            _shownAreaId = PageAreaId;
+            try
+            {
+                await _editor.InvokeVoidAsync("setEmbedContext", new { pageAreaId = PageAreaId?.ToString("D") });
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
@@ -215,7 +248,8 @@
 
         try
         {
-            _listener = Save is null && FindLinkTargets is null ? null : DotNetObjectReference.Create(this);
+            _listener = Save is null && FindLinkTargets is null && CreateTask is null ? null : DotNetObjectReference.Create(this);
+            _shownAreaId = PageAreaId;
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
             _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new
             {
@@ -225,6 +259,8 @@
                 listener = _listener,
                 linkTargets = LinkTargets.Select(EditorLinkTarget.From),
                 links = FindLinkTargets is not null,
+                embedContext = new { pageAreaId = PageAreaId?.ToString("D") },
+                tasks = CreateTask is not null,
             });
         }
         catch (JSDisconnectedException)

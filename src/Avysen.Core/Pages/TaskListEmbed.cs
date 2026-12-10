@@ -1,0 +1,118 @@
+using Avysen.Core.Tasks;
+
+namespace Avysen.Core.Pages;
+
+/// <summary>
+/// The settings of a task list embedded in a page, as its <c>taskQuery</c> node stores them: plain words, so the
+/// document stays readable and the host can check every value. They become an ordinary <see cref="TaskFilter"/>.
+/// </summary>
+public sealed record TaskListEmbed
+{
+    /// <summary>The page's own Area, whichever it is when the page is shown.</summary>
+    public const string ThisArea = "this";
+
+    public const string AnyArea = "any";
+
+    /// <summary><see cref="ThisArea"/>, <see cref="AnyArea"/>, or an Area's ID.</summary>
+    public string Area { get; init; } = ThisArea;
+
+    public bool SubAreas { get; init; } = true;
+
+    public TaskListStatus Status { get; init; } = TaskListStatus.Open;
+
+    public TaskListDue Due { get; init; } = TaskListDue.Any;
+
+    /// <summary>The one priority to show, or null for any.</summary>
+    public Priority? Priority { get; init; }
+
+    /// <summary>The words each setting is stored as, in the order a menu lists them.</summary>
+    public static IReadOnlyList<string> StatusWords { get; } = ["open", "waiting", "done", "all"];
+
+    public static IReadOnlyList<string> DueWords { get; } = ["any", "overdue", "today", "next7Days", "noDate"];
+
+    public static IReadOnlyList<string> PriorityWords { get; } = ["any", "high", "medium", "low", "none"];
+
+    /// <summary>Reads the settings from a node's attributes, as the island passes them. A word it doesn't know reads as the default.</summary>
+    public static TaskListEmbed From(string? area, bool? subAreas, string? status, string? due, string? priority) => new()
+    {
+        Area = area is AnyArea || (area is not null && Guid.TryParseExact(area, "D", out _)) ? area : ThisArea,
+        SubAreas = subAreas ?? true,
+        Status = StatusWords.ToList().IndexOf(status ?? "") is var s and >= 0 ? (TaskListStatus)s : TaskListStatus.Open,
+        Due = DueWords.ToList().IndexOf(due ?? "") is var d and >= 0 ? (TaskListDue)d : TaskListDue.Any,
+        Priority = priority switch
+        {
+            "high" => Tasks.Priority.High,
+            "medium" => Tasks.Priority.Medium,
+            "low" => Tasks.Priority.Low,
+            "none" => Tasks.Priority.None,
+            _ => null,
+        },
+    };
+
+    public string StatusWord => StatusWords[(int)Status];
+
+    public string DueWord => DueWords[(int)Due];
+
+    public string PriorityWord => Priority switch
+    {
+        Tasks.Priority.High => "high",
+        Tasks.Priority.Medium => "medium",
+        Tasks.Priority.Low => "low",
+        Tasks.Priority.None => "none",
+        _ => "any",
+    };
+
+    /// <summary>The Area these settings list, given the page's own; null for any Area.</summary>
+    public Guid? AreaFor(Guid? pageAreaId) => Area switch
+    {
+        AnyArea => null,
+        ThisArea => pageAreaId,
+        _ => Guid.Parse(Area),
+    };
+
+    /// <summary>Whether these settings ask for the page's Area when the page has none, so there's nothing to list.</summary>
+    public bool NeedsPageArea(Guid? pageAreaId) => Area == ThisArea && pageAreaId is null;
+
+    /// <summary>The task filter these settings mean on a page about <paramref name="pageAreaId"/>.</summary>
+    public TaskFilter ToFilter(Guid? pageAreaId) => new()
+    {
+        AreaIds = AreaFor(pageAreaId) is { } areaId ? [areaId] : [],
+        IncludeSubAreas = SubAreas,
+        Statuses = Status switch
+        {
+            TaskListStatus.Open => TaskFilter.OpenStatuses,
+            TaskListStatus.Waiting => [WorkTaskStatus.Waiting],
+            TaskListStatus.Done => [WorkTaskStatus.Done],
+            _ => [],
+        },
+        Due = Due switch
+        {
+            TaskListDue.Overdue => [DueCondition.Overdue],
+            TaskListDue.Today => [DueCondition.Today],
+            TaskListDue.Next7Days => [DueCondition.Next7Days],
+            TaskListDue.NoDate => [DueCondition.NoDate],
+            _ => [],
+        },
+        Priorities = Priority is { } priority ? [priority] : [],
+        Sort = new TaskSort(TaskSortField.DueDate),
+    };
+}
+
+/// <summary>Which tasks a task list embed shows by status. Stored by <see cref="TaskListEmbed.StatusWords"/>.</summary>
+public enum TaskListStatus
+{
+    Open,
+    Waiting,
+    Done,
+    All,
+}
+
+/// <summary>Which tasks a task list embed shows by due date. Stored by <see cref="TaskListEmbed.DueWords"/>.</summary>
+public enum TaskListDue
+{
+    Any,
+    Overdue,
+    Today,
+    Next7Days,
+    NoDate,
+}
