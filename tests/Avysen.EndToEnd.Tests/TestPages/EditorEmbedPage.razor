@@ -1,0 +1,92 @@
+@page "/test/editor-embed/{TaskId:guid}"
+@implements IDisposable
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject MountedEmbeds Mounted
+
+@* The editor spike's test page (#140). It is in the test assembly, so it is never reachable in the app. *@
+<PageTitle>Editor embed test</PageTitle>
+<h1>Editor embed test</h1>
+
+<div data-interactive="@(RendererInfo.IsInteractive && _ready ? "true" : null)">
+    <p>Mounted embeds: <output id="mounted">@Mounted.Count</output></p>
+    <button type="button" id="complete" @onclick="CompleteAsync">Complete the task elsewhere</button>
+    <button type="button" id="every-block" @onclick="LoadEveryBlockAsync">Load every block</button>
+    <button type="button" id="remove-editor" @onclick="() => _showEditor = false">Remove the editor</button>
+    <button type="button" id="read" @onclick="ReadAsync">Read the document</button>
+    <pre id="document" data-reads="@_reads">@_document</pre>
+</div>
+
+@if (_showEditor)
+{
+    <DocumentEditor @ref="_editor" Label="Test document" Content="Content" Embeds="_embeds" OnReady="() => _ready = true" />
+}
+
+@code {
+    private readonly Dictionary<string, string> _embeds = new() { ["taskRef"] = TestTaskEmbed.Identifier };
+    private DocumentEditor? _editor;
+    private bool _ready;
+    private bool _showEditor = true;
+    private string _document = "";
+    private int _reads;
+
+    [Parameter]
+    public Guid TaskId { get; set; }
+
+    private JsonElement Content => JsonDocument.Parse($$$"""
+        {"type":"doc","content":[
+          {"type":"paragraph","content":[{"type":"text","text":"Before the embed"}]},
+          {"type":"taskRef","attrs":{"taskId":"{{{TaskId}}}"}},
+          {"type":"paragraph","content":[{"type":"text","text":"After the embed"}]}
+        ]}
+        """).RootElement;
+
+    protected override void OnInitialized() => Mounted.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private async Task CompleteAsync()
+    {
+        var task = await Tasks.FindAsync(TaskId);
+        await Tasks.CompleteAsync(task!);
+        await Changes.NotifyAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        _document = (await _editor!.GetContentAsync()).GetRawText();
+        _reads++;
+    }
+
+    private Task LoadEveryBlockAsync() => _editor!.SetContentAsync(JsonDocument.Parse($$$"""
+        {"type":"doc","content":[
+          {"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Heading one"}]},
+          {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Heading two"}]},
+          {"type":"heading","attrs":{"level":3},"content":[{"type":"text","text":"Heading three"}]},
+          {"type":"paragraph","content":[
+            {"type":"text","marks":[{"type":"bold"}],"text":"Bold"},{"type":"text","text":" "},
+            {"type":"text","marks":[{"type":"italic"}],"text":"italic"},{"type":"text","text":" "},
+            {"type":"text","marks":[{"type":"strike"}],"text":"struck"},{"type":"text","text":" "},
+            {"type":"text","marks":[{"type":"code"}],"text":"code"},{"type":"text","text":" "},
+            {"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"a link"},
+            {"type":"hardBreak"},{"type":"text","text":"after a break"}]},
+          {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Bullet"}]}]}]},
+          {"type":"orderedList","attrs":{"start":1},"content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Number"}]}]}]},
+          {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"Checked"}]}]}]},
+          {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"Quote"}]}]},
+          {"type":"codeBlock","attrs":{"language":null},"content":[{"type":"text","text":"let x = 1;"}]},
+          {"type":"horizontalRule"},
+          {"type":"table","content":[
+            {"type":"tableRow","content":[
+              {"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Name"}]}]},
+              {"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Value"}]}]}]},
+            {"type":"tableRow","content":[
+              {"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"One"}]}]},
+              {"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"1"}]}]}]}]},
+          {"type":"taskRef","attrs":{"taskId":"{{{TaskId}}}"}},
+          {"type":"paragraph"}
+        ]}
+        """).RootElement);
+
+    public void Dispose() => Mounted.Changed -= Refresh;
+}

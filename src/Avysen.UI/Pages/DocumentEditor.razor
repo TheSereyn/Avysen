@@ -1,0 +1,82 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The document editor island (decision 0003): Tiptap edits the text in the browser, and Blazor
+   components mounted inside it show live embeds. *@
+<div @ref="_element" class="document-editor"></div>
+
+@code {
+    private ElementReference _element;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _editor;
+
+    /// <summary>The document to open, in the editor's JSON form, or null for an empty one.</summary>
+    [Parameter]
+    public JsonElement? Content { get; set; }
+
+    /// <summary>The editor's accessible name.</summary>
+    [Parameter, EditorRequired]
+    public required string Label { get; set; }
+
+    /// <summary>The root component registered for each kind of embed, by the editor's node name.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, string> Embeds { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>Tells the page the editor is ready, after it is mounted in the browser.</summary>
+    [Parameter]
+    public EventCallback OnReady { get; set; }
+
+    /// <summary>The document as the editor has it now.</summary>
+    public async Task<JsonElement> GetContentAsync() =>
+        _editor is null ? throw new InvalidOperationException("The editor isn't ready.") : await _editor.InvokeAsync<JsonElement>("getContent");
+
+    /// <summary>Replaces the document, without adding to the editor's undo history.</summary>
+    public async Task SetContentAsync(JsonElement content)
+    {
+        if (_editor is not null)
+        {
+            await _editor.InvokeVoidAsync("setContent", content);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
+            _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new { content = Content, embeds = Embeds, label = Label });
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+
+        await OnReady.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_editor is not null)
+            {
+                await _editor.InvokeVoidAsync("destroy");
+                await _editor.DisposeAsync();
+            }
+
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page has gone, and the editor with it.
+        }
+    }
+}

@@ -1,0 +1,63 @@
+@implements IDisposable
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject MountedEmbeds Mounted
+
+@* An embed for the editor spike (#140): one task, read through the app's services, that updates when
+   tasks change and can complete the task in place. *@
+<div class="test-task" data-status="@_task?.Status">
+    @if (_task is { } task)
+    {
+        <CompletionRing Checked="task.Status == WorkTaskStatus.Done" Label="@($"Done: {task.Title}")" OnChange="ToggleAsync" />
+        <span class="title">@task.Title</span>
+        <button type="button" class="open">Open</button>
+    }
+</div>
+
+@code {
+    public const string Identifier = "test-task-embed";
+
+    private WorkTask? _task;
+
+    [Parameter]
+    public Guid TaskId { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Mounted.Add();
+        Changes.Changed += ReloadAsync;
+    }
+
+    protected override async Task OnParametersSetAsync() => _task = await Tasks.FindAsync(TaskId);
+
+    private async Task ReloadAsync()
+    {
+        _task = await Tasks.FindAsync(TaskId);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ToggleAsync(bool done)
+    {
+        if (_task is null)
+        {
+            return;
+        }
+
+        if (done)
+        {
+            await Tasks.CompleteAsync(_task);
+        }
+        else
+        {
+            await Tasks.SetStatusAsync(_task, WorkTaskStatus.ToDo);
+        }
+
+        await Changes.NotifyAsync();
+    }
+
+    public void Dispose()
+    {
+        Changes.Changed -= ReloadAsync;
+        Mounted.Remove();
+    }
+}

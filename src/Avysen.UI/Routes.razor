@@ -1,6 +1,16 @@
-<Router AppAssembly="typeof(Routes).Assembly" NotFoundPage="typeof(NotFound)">
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+<Router AppAssembly="typeof(Routes).Assembly" AdditionalAssemblies="_additional" NotFoundPage="typeof(NotFound)">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    private IReadOnlyList<System.Reflection.Assembly> _additional = [];
+
+    protected override void OnInitialized() =>
+        _additional = Services.GetService<RouteAssemblies>()?.Assemblies ?? [];
+}
