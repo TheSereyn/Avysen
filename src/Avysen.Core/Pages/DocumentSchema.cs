@@ -30,18 +30,25 @@ public static partial class DocumentSchema
 
     public const int MaxTitleLength = 1000;
 
+    private const int MaxColumnWidth = 100_000;
+
+    // A code block's language becomes part of a class name, so it is one word of ordinary characters.
+    private const string LanguagePattern = @"^[A-Za-z0-9_+#.\-]{1,64}$";
+
+    private static readonly string[] _listTypes = ["1", "a", "A", "i", "I"];
+
     private const string Block = "block";
     private const string Inline = "inline";
 
-    private static readonly JsonSerializerOptions _readOptions = new(JsonSerializerOptions.Strict)
-    {
-        // Each level of nodes is an object and an array; marks and attributes add a few more.
-        MaxDepth = (2 * MaxDepth) + 8,
-    };
+    // Each level of nodes is an object and an array; marks and attributes add a few more.
+    private const int MaxJsonDepth = (2 * MaxDepth) + 8;
+
+    private static readonly JsonSerializerOptions _readOptions = new(JsonSerializerOptions.Strict) { MaxDepth = MaxJsonDepth };
 
     private static readonly JsonSerializerOptions _writeOptions = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        MaxDepth = MaxJsonDepth,
         // Stored, never put into HTML, so text needn't be escaped beyond what JSON needs.
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
@@ -62,7 +69,7 @@ public static partial class DocumentSchema
         ["bulletList"] = new("listItem+", "block list"),
         ["orderedList"] = new("listItem+", "block list", Attrs(
             ("start", 1, value => IsInt(value, int.MinValue, int.MaxValue)),
-            ("type", null, value => IsNull(value) || IsOneOf(value, "1", "a", "A", "i", "I")))),
+            ("type", null, value => IsNull(value) || IsOneOf(value, _listTypes)))),
         ["listItem"] = new("paragraph block*", ""),
         ["taskList"] = new("taskItem+", "block list"),
         ["taskItem"] = new("paragraph block*", "", Attrs(("checked", false, value => value.ValueKind is JsonValueKind.True or JsonValueKind.False))),
@@ -193,7 +200,7 @@ public static partial class DocumentSchema
     }
 
     /// <summary>
-    /// The schema as data: each node's attributes with their defaults, content expression and groups, and
+    /// The schema as data: the limits on values and nesting, each node's attributes with their defaults, content expression and groups, and
     /// each mark's attributes. The editor island describes its own schema the same way, and both must
     /// equal <c>editor/schema.json</c>.
     /// </summary>
@@ -222,7 +229,18 @@ public static partial class DocumentSchema
             marks[name] = new JsonObject { ["attrs"] = DescribeAttrs(spec.Attrs) };
         }
 
-        return new JsonObject { ["version"] = Version, ["nodes"] = nodes, ["marks"] = marks };
+        var limits = new JsonObject
+        {
+            ["maxDepth"] = MaxDepth,
+            ["hrefMaxLength"] = MaxHrefLength,
+            ["titleMaxLength"] = MaxTitleLength,
+            ["languagePattern"] = LanguagePattern,
+            ["listTypes"] = new JsonArray([.. _listTypes.Select(type => JsonValue.Create(type))]),
+            ["listStartMin"] = int.MinValue,
+            ["listStartMax"] = int.MaxValue,
+            ["columnWidthMax"] = MaxColumnWidth,
+        };
+        return new JsonObject { ["version"] = Version, ["limits"] = limits, ["nodes"] = nodes, ["marks"] = marks };
     }
 
     private static void Check(DocumentNode node, NodeSpec? parent, int depth)
@@ -358,7 +376,7 @@ public static partial class DocumentSchema
         ("colspan", 1, value => IsInt(value, 1, 1)),
         ("rowspan", 1, value => IsInt(value, 1, 1)),
         ("colwidth", null, value => IsNull(value) || (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() <= 1000
-            && value.EnumerateArray().All(width => IsInt(width, 0, 100_000)))),
+            && value.EnumerateArray().All(width => IsInt(width, 0, MaxColumnWidth)))),
         ("align", null, value => IsNull(value) || IsOneOf(value, "left", "center", "right")));
 
     private static JsonObject DescribeAttrs(FrozenDictionary<string, AttrSpec> attrs)
@@ -383,7 +401,6 @@ public static partial class DocumentSchema
     private static bool IsOneOf(JsonElement value, params string[] allowed) =>
         value.ValueKind == JsonValueKind.String && allowed.Contains(value.GetString(), StringComparer.Ordinal);
 
-    // A code block's language becomes part of a class name, so it is one word of ordinary characters.
     private static bool IsLanguage(JsonElement value) => value.ValueKind == JsonValueKind.String && Language().IsMatch(value.GetString()!);
 
     /// <summary>A link mark goes to an http or https address. Pages and Areas are linked by a <c>recordLink</c> node.</summary>
@@ -408,7 +425,7 @@ public static partial class DocumentSchema
     [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")]
     private static partial Regex RecordId();
 
-    [GeneratedRegex(@"^[A-Za-z0-9_+#.\-]{1,64}$")]
+    [GeneratedRegex(LanguagePattern)]
     private static partial Regex Language();
 
     private sealed record NodeSpec(string Content, string Group, FrozenDictionary<string, AttrSpec>? Attrs = null, string? Marks = null)

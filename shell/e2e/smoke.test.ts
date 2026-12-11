@@ -162,6 +162,29 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.locator('h1', { hasText: 'Book the MOT' }).waitFor();
     await page.locator('blockquote', { hasText: 'Ring the garage about the MOT' }).waitFor();
 
+    // Pages: a web link opens in the system's browser, stood in for here, and the app's window stays where it is.
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = [];
+      Object.assign(globalThis, { openedAddresses: opened });
+      shell.openExternal = async (address) => void opened.push(address);
+    });
+    const openedAddresses = () => app.evaluate(() => (globalThis as unknown as { openedAddresses: string[] }).openedAddresses);
+    await sidebar.getByRole('link', { name: 'Pages' }).click();
+    await page.getByLabel('New page').fill('Links');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Links' }).click();
+    await page.getByRole('textbox', { name: 'Content' }).click();
+    await page.keyboard.type('[the site](https://example.com/garden)');
+    await page.keyboard.press('Alt+Enter');
+    await until(async () => (await openedAddresses()).length === 1, 'the link to open by the keyboard');
+    const pageAddress = page.url();
+    const windows = app.windows().length;
+    await page.getByRole('link', { name: 'the site' }).click({ modifiers: ['Control'] });
+    await until(async () => (await openedAddresses()).length === 2, 'the link to open by Ctrl+click');
+    assert.deepEqual(await openedAddresses(), ['https://example.com/garden', 'https://example.com/garden']);
+    assert.equal(page.url(), pageAddress);
+    assert.equal(app.windows().length, windows);
+
     // Quick capture: the shortcut opens a small window on top, ready for typing. Enter saves to the
     // Inbox, which updates, and hides the window; Escape hides it without saving.
     const capture = await capturePage(app);

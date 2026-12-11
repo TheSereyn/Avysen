@@ -1,6 +1,9 @@
 # Claude Code personal settings
 .claude/settings.local.json
 
+# Private working notes
+/.local/
+
 # Secrets
 .env
 .env.*

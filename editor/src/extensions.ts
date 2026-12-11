@@ -1,4 +1,4 @@
-import { InputRule, mergeAttributes, type AnyExtension } from '@tiptap/core';
+import { mergeAttributes, type AnyExtension } from '@tiptap/core';
 import Blockquote from '@tiptap/extension-blockquote';
 import Bold from '@tiptap/extension-bold';
 import Code from '@tiptap/extension-code';
@@ -8,7 +8,6 @@ import HardBreak from '@tiptap/extension-hard-break';
 import Heading from '@tiptap/extension-heading';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
 import Italic from '@tiptap/extension-italic';
-import Link from '@tiptap/extension-link';
 import { BulletList, ListItem, ListKeymap, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import Paragraph from '@tiptap/extension-paragraph';
 import Strike from '@tiptap/extension-strike';
@@ -17,11 +16,13 @@ import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extension
 import { Attachment, Attachments, Image, type StoredAttachment } from './attachments.ts';
 import { Callout } from './callout.ts';
 import { TaskQuery, TaskRef, type EmbedComponents, type EmbedContext } from './embeds.ts';
+import { Limits } from './limits.ts';
 import { LinkPicker } from './linkPicker.ts';
 import { PasteCleanup } from './paste.ts';
 import { RecordLink, type LinkKind, type LinkTarget } from './recordLink.ts';
 import { SlashMenu } from './slashMenu.ts';
 import { SimpleTable, SimpleTableCell, SimpleTableHeader, TableKeys, TableRow } from './tables.ts';
+import { WebLink } from './webLink.ts';
 
 /** What the page tells the editor when it creates it. */
 export interface ExtensionOptions {
@@ -69,30 +70,7 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Italic,
     Strike,
     Code,
-    // Links open from the app's own handler, never by a click inside the editor, and only to the web. A link
-    // keeps only its address and title: the target and rel it renders with come from the options, never from
-    // pasted markup, so the host can refuse anything else.
-    Link.extend({
-      addAttributes() {
-        return { href: { default: null, parseHTML: (element) => element.getAttribute('href') }, title: { default: null } };
-      },
-      // [text](https://address) becomes a link, as in Markdown.
-      addInputRules() {
-        return [
-          new InputRule({
-            find: /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i,
-            handler: ({ state, range, match }) => {
-              const [, text, href] = match;
-              if (!text || !href) {
-                return null;
-              }
-
-              state.tr.replaceWith(range.from, range.to, state.schema.text(text, [this.type.create({ href })])).removeStoredMark(this.type);
-            },
-          }),
-        ];
-      },
-    }).configure({ openOnClick: false, autolink: true, protocols: [], isAllowedUri: (url) => /^https?:\/\//i.test(url) }),
+    WebLink,
     Blockquote,
     CodeBlock,
     HorizontalRule,
@@ -112,6 +90,7 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Image,
     Attachment,
     PasteCleanup,
+    Limits,
     Attachments.configure({ upload: options.uploadFile ?? null, refuse: options.refuseFile ?? null, maxSize: options.maxFileSize ?? 0 }),
     TaskRef.configure({ component: options.embeds.taskRef ?? null, createTask: options.createTask ?? null }),
     TaskQuery.configure({ component: options.embeds.taskQuery ?? null, context: () => options.embedContext ?? {} }),
