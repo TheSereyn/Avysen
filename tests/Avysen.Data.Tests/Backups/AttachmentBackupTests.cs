@@ -222,7 +222,9 @@ public class AttachmentBackupTests
     }
 
     [Test]
-    [MethodDataSource(typeof(RestoreStoreTests), nameof(RestoreStoreTests.ReleasedVersions))]
+    [Arguments("0.1.0")]
+    [Arguments("0.2.0")]
+    [Arguments("0.2.5")]
     public async Task Restores_a_backup_from_before_attachments_with_none(string version)
     {
         using var old = new TemporaryDatabase();

@@ -13,8 +13,30 @@ internal sealed class MemoryTaskStore : ITaskStore
 
     public IEnumerable<WorkTask> All => _tasks.Values.Select(Copy);
 
-    public Task<WorkTask?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_tasks.TryGetValue(id, out var task) && Live(task) ? Copy(task) : null);
+    /// <summary>When set, reads take what is stored at once but return only when it completes, as a slow read would.</summary>
+    public TaskCompletionSource? HoldReads { get; set; }
+
+    public async Task<WorkTask?> FindAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var found = _tasks.TryGetValue(id, out var task) && Live(task) ? Copy(task) : null;
+        if (HoldReads is { } hold)
+        {
+            await hold.Task;
+        }
+
+        return found;
+    }
+
+    public async Task<IReadOnlyList<WorkTask>> QueryAsync(TaskQuery query, CancellationToken cancellationToken = default)
+    {
+        var found = Query(query);
+        if (HoldReads is { } hold)
+        {
+            await hold.Task;
+        }
+
+        return found;
+    }
 
     public Task<IReadOnlyList<WorkTask>> ListAsync(Guid? areaId = null, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<WorkTask>>(_tasks.Values
@@ -24,7 +46,7 @@ internal sealed class MemoryTaskStore : ITaskStore
             .ToList());
 
     /// <summary>The filter's conditions in memory, sorted by due date or creation; the real translation is tested in Data.</summary>
-    public Task<IReadOnlyList<WorkTask>> QueryAsync(TaskQuery query, CancellationToken cancellationToken = default)
+    private IReadOnlyList<WorkTask> Query(TaskQuery query)
     {
         var filter = query.Filter;
         var matches = _tasks.Values.Where(task =>
@@ -42,7 +64,7 @@ internal sealed class MemoryTaskStore : ITaskStore
         var sorted = filter.Sort.Field == TaskSortField.DueDate
             ? matches.OrderBy(task => task.DueDate is null).ThenBy(task => task.DueDate).ThenBy(task => task.DueAt is not null).ThenBy(task => task.DueAt).ThenBy(task => task.Id)
             : matches.OrderBy(task => task.Id);
-        return Task.FromResult<IReadOnlyList<WorkTask>>(sorted.Select(Copy).ToList());
+        return sorted.Select(Copy).ToList();
     }
 
     public Task<IReadOnlyList<WorkTask>> ListSubtasksAsync(Guid parentId, bool includingDeleted = false, CancellationToken cancellationToken = default) =>

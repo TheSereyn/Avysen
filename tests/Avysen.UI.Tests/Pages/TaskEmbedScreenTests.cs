@@ -2,6 +2,8 @@ using Avysen.Core.Tasks;
 using Avysen.UI.Pages;
 using Avysen.UI.Tasks;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Avysen.UI.Tests.Pages;
 
@@ -21,6 +23,47 @@ public class TaskEmbedScreenTests
 
         embed.WaitForAssertion(() => embed.Find("input.ring").HasAttribute("checked"));
         await Assert.That((await context.Tasks.FindAsync(task.Id))!.Status).IsEqualTo(WorkTaskStatus.Done);
+    }
+
+    [Test]
+    public async Task A_task_embed_shows_the_newest_read_when_an_older_one_finishes_last()
+    {
+        using var context = new AppTestContext();
+        var task = await context.Tasks.CreateAsync("Order the seeds");
+        var embed = context.Render<EmbeddedTask>(parameters => parameters.Add(p => p.TaskId, task.Id));
+        var slow = new TaskCompletionSource();
+        context.TaskStore.HoldReads = slow;
+        // The editor renders the embed again, and its read is slow; the task is completed meanwhile.
+        var rendering = embed.InvokeAsync(() => embed.Instance.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { ["TaskId"] = task.Id })));
+        context.TaskStore.HoldReads = null;
+        await context.Tasks.CompleteAsync((await context.Tasks.FindAsync(task.Id))!);
+        await embed.InvokeAsync(() => context.Services.GetRequiredService<TaskChanges>().NotifyAsync());
+        embed.WaitForState(() => embed.Find("input.ring").HasAttribute("checked"));
+
+        slow.SetResult();
+        await rendering;
+
+        await Assert.That(embed.Find("input.ring").HasAttribute("checked")).IsTrue();
+    }
+
+    [Test]
+    public async Task A_task_list_embed_shows_the_newest_read_when_an_older_one_finishes_last()
+    {
+        using var context = new AppTestContext();
+        await context.Tasks.CreateAsync("Order the seeds");
+        var embed = context.Render<EmbeddedTaskList>(parameters => parameters.Add(p => p.Area, "any").Add(p => p.EmbedKey, "embed-1"));
+        var slow = new TaskCompletionSource();
+        context.TaskStore.HoldReads = slow;
+        var rendering = embed.InvokeAsync(() => embed.Instance.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Area"] = "any", ["EmbedKey"] = "embed-1" })));
+        context.TaskStore.HoldReads = null;
+        await context.Tasks.CreateAsync("Water the plants");
+        await embed.InvokeAsync(() => context.Services.GetRequiredService<TaskChanges>().NotifyAsync());
+        embed.WaitForState(() => embed.FindAll(".task .title").Count == 2);
+
+        slow.SetResult();
+        await rendering;
+
+        await Assert.That(embed.FindAll(".task .title").Select(title => title.TextContent)).IsEquivalentTo(["Order the seeds", "Water the plants"]);
     }
 
     [Test]

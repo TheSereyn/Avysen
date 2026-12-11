@@ -18,6 +18,7 @@
     public const string Identifier = "test-task-embed";
 
     private WorkTask? _task;
+    private int _reads;
 
     [Parameter]
     public Guid TaskId { get; set; }
@@ -28,12 +29,23 @@
         Changes.Changed += ReloadAsync;
     }
 
-    protected override async Task OnParametersSetAsync() => _task = await Tasks.FindAsync(TaskId);
+    protected override Task OnParametersSetAsync() => LoadAsync();
 
-    private async Task ReloadAsync()
+    private Task ReloadAsync() => InvokeAsync(async () =>
     {
-        _task = await Tasks.FindAsync(TaskId);
-        await InvokeAsync(StateHasChanged);
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    /// <summary>Reads the task, keeping only the newest read's result, as the app's embeds do.</summary>
+    private async Task LoadAsync()
+    {
+        var read = ++_reads;
+        var task = await Tasks.FindAsync(TaskId);
+        if (read == _reads)
+        {
+            _task = task;
+        }
     }
 
     private async Task ToggleAsync(bool done)
