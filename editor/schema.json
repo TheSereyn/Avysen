@@ -125,6 +125,17 @@
       },
       "content": "",
       "group": "block"
+    },
+    "taskQuery": {
+      "attrs": {
+        "area": "this",
+        "subAreas": true,
+        "status": "open",
+        "due": "any",
+        "priority": "any"
+      },
+      "content": "",
+      "group": "block"
     }
   },
   "marks": {

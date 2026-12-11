@@ -1,0 +1,20 @@
+/* A row inside an embed has a narrow margin of its own for its date, and no line: the page's line is beside the
+   editor, not the embed. */
+.embedded-task {
+  --page-margin: min(var(--margin-width), var(--margin-width-embed));
+  --margin-line: 0px;
+  --page-start: calc(var(--page-margin) + var(--space-24));
+
+  padding-left: var(--page-start);
+}
+
+.gone {
+  margin: var(--space-8) 0;
+  color: var(--muted);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

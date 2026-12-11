@@ -24,7 +24,7 @@ public class DocumentSchemaTests
     {
         var document = DocumentSchema.Read(_everyNode);
 
-        await Assert.That(document.Content!.Count).IsEqualTo(12);
+        await Assert.That(document.Content!.Count).IsEqualTo(13);
         await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(DocumentSchema.Write(document)), JsonNode.Parse(_everyNode))).IsTrue();
     }
 
@@ -100,6 +100,14 @@ public class DocumentSchemaTests
     [Arguments("""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193a1b2-0000-7000-8000-000000000002"},"content":[{"type":"text","text":"x"}]}]}]}""", "text in a link")]
     [Arguments("""{"type":"doc","content":[{"type":"recordLink","attrs":{"kind":"page","id":"0193a1b2-0000-7000-8000-000000000002"}}]}""", "link outside a paragraph")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef"}]}""", "embed without a task")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"area":"elsewhere"}}]}""", "task list in an unknown area")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"area":"0193A1B2-0000-7000-8000-000000000002"}}]}""", "task list area in capitals")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"subAreas":"yes"}}]}""", "task list sub-areas as text")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"status":"sleeping"}}]}""", "task list status unknown")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"due":"someday"}}]}""", "task list due unknown")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"priority":"urgent"}}]}""", "task list priority unknown")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","attrs":{"tasks":[]}}]}""", "task list holding tasks")]
+    [Arguments("""{"type":"doc","content":[{"type":"taskQuery","content":[{"type":"paragraph"}]}]}""", "content in a task list")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef","attrs":{"taskId":"not-a-guid"}}]}""", "embed with a bad task")]
     [Arguments("""{"type":"doc","content":[{"type":"taskRef","attrs":{"taskId":"0193a1b2-0000-7000-8000-000000000002"},"content":[{"type":"paragraph"}]}]}""", "content in an embed")]
     [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":0,"rowspan":1,"colwidth":null,"align":null},"content":[{"type":"paragraph"}]}]}]}]}""", "no columns")]

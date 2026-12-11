@@ -16,7 +16,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import Text from '@tiptap/extension-text';
 import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extensions';
 import { Callout } from './callout.ts';
-import { TaskRef, type EmbedComponents } from './embeds.ts';
+import { TaskQuery, TaskRef, type EmbedComponents, type EmbedContext } from './embeds.ts';
 import { LinkPicker } from './linkPicker.ts';
 import { RecordLink, type LinkKind, type LinkTarget } from './recordLink.ts';
 import { SlashMenu } from './slashMenu.ts';
@@ -27,6 +27,10 @@ export interface ExtensionOptions {
   embeds: EmbedComponents;
   /** The element the editor is in, which holds its menus. */
   container?: HTMLElement | null;
+  /** What embeds are told about the page. */
+  embedContext?: EmbedContext;
+  /** Creates a task in the page's Area and gives its ID, for "Create task here"; without it, the slash menu doesn't offer it. */
+  createTask?: (() => Promise<string | null>) | null;
   /** The targets of the links in the document as it opens. */
   linkTargets?: LinkTarget[];
   /** Finds pages and Areas to link to; without it, the link picker is off. */
@@ -97,7 +101,8 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     TableRow,
     TableHeader,
     TableCell,
-    TaskRef.configure({ component: options.embeds.taskRef ?? null }),
+    TaskRef.configure({ component: options.embeds.taskRef ?? null, createTask: options.createTask ?? null }),
+    TaskQuery.configure({ component: options.embeds.taskQuery ?? null, context: () => options.embedContext ?? {} }),
     UndoRedo,
     Dropcursor,
     Gapcursor,

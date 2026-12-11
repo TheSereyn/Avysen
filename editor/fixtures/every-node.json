@@ -67,6 +67,7 @@
       ]
     },
     { "type": "taskRef", "attrs": { "taskId": "0193a1b2-0000-7000-8000-000000000002" } },
+    { "type": "taskQuery", "attrs": { "area": "0193a1b2-0000-7000-8000-000000000003", "subAreas": false, "status": "done", "due": "next7Days", "priority": "high" } },
     { "type": "paragraph" }
   ]
 }

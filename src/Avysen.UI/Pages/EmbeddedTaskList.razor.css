@@ -1,0 +1,35 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-block: var(--space-4);
+}
+
+.summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-12);
+  padding-block: var(--space-8) var(--space-12);
+}
+
+/* Rows have a narrow margin of their own for their dates, and no line, as in a single task embed. */
+.list {
+  --page-margin: min(var(--margin-width), var(--margin-width-embed));
+  --margin-line: 0px;
+  --page-start: calc(var(--page-margin) + var(--space-24));
+
+  padding-left: var(--page-start);
+}
+
+.note {
+  margin: var(--space-8) 0;
+  color: var(--muted);
+}

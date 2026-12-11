@@ -12,7 +12,13 @@ export interface SlashItem {
   /** Other words that find it, such as h1 or todo. */
   keywords: string[];
   run(editor: Editor, range: Range): void;
+  /** Whether the editor can offer it here; always, if not given. */
+  available?(editor: Editor): boolean;
 }
+
+/** An extension's options, by its name. */
+const optionsOf = (editor: Editor, name: string) =>
+  editor.extensionManager.extensions.find((extension) => extension.name === name)?.options as Record<string, unknown> | undefined;
 
 const block = (run: (editor: Editor) => unknown) => (editor: Editor, range: Range) => {
   editor.chain().focus().deleteRange(range).run();
@@ -31,6 +37,32 @@ export const slashItems: SlashItem[] = [
   { id: 'blockquote', title: 'Quote', keywords: ['blockquote', 'citation'], run: block((editor) => editor.chain().focus().toggleBlockquote().run()) },
   { id: 'codeBlock', title: 'Code block', keywords: ['code', 'pre', 'snippet'], run: block((editor) => editor.chain().focus().toggleCodeBlock().run()) },
   { id: 'callout', title: 'Callout', keywords: ['note', 'info', 'aside', 'warning'], run: block((editor) => editor.chain().focus().toggleCallout().run()) },
+  {
+    id: 'taskRef',
+    title: 'Create task here',
+    keywords: ['task', 'new task', 'embed'],
+    available: (editor) => typeof optionsOf(editor, 'taskRef')?.['createTask'] === 'function',
+    // The task is made in the page's Area once its title is given, then shown where the menu was.
+    run: (editor, range) => {
+      editor.chain().focus().deleteRange(range).run();
+      const createTask = optionsOf(editor, 'taskRef')?.['createTask'] as (() => Promise<string | null>) | undefined;
+      void createTask?.().then((taskId) => {
+        const chain = editor.chain().focus();
+        if (taskId) {
+          chain.insertContent({ type: 'taskRef', attrs: { taskId } });
+        }
+
+        chain.run();
+      });
+    },
+  },
+  {
+    id: 'taskQuery',
+    title: 'Task list',
+    keywords: ['tasks', 'embed', 'filter'],
+    available: (editor) => typeof optionsOf(editor, 'taskQuery')?.['component'] === 'string',
+    run: block((editor) => editor.chain().focus().insertContent({ type: 'taskQuery' }).run()),
+  },
   { id: 'horizontalRule', title: 'Divider', keywords: ['hr', 'rule', 'line', 'separator'], run: block((editor) => editor.chain().focus().setHorizontalRule().run()) },
 ];
 
@@ -64,7 +96,7 @@ export const SlashMenu = Extension.create<SlashMenuOptions>({
         pluginKey: new PluginKey('slashMenu'),
         char: '/',
         ...(this.options.container ? { container: this.options.container } : {}),
-        items: ({ query }) => filterSlashItems(query),
+        items: ({ query, editor }) => filterSlashItems(query).filter((item) => item.available?.(editor) ?? true),
         command: ({ editor, range, props }) => props.run(editor, range),
         render: menuRenderer<SlashItem>({ label: 'Insert a block', empty: 'No blocks match' }),
       }),
