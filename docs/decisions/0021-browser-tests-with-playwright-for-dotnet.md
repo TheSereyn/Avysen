@@ -1,6 +1,6 @@
 # 0021: Browser tests with Playwright for .NET
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Issue: #140
 

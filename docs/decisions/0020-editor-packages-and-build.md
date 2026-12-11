@@ -1,6 +1,6 @@
 # 0020: The editor's packages, and how the editor is built
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Issue: #139
 

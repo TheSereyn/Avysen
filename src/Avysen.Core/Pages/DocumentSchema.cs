@@ -17,7 +17,7 @@ namespace Avysen.Core.Pages;
 /// </summary>
 public static partial class DocumentSchema
 {
-    /// <summary>The version documents are written in now. Change it with a migration of stored content.</summary>
+    /// <summary>The version documents are written in now. Any change to the schema raises it; decision 0022 says when older documents need converting.</summary>
     public const int Version = 1;
 
     /// <summary>The largest document, as UTF-8 JSON.</summary>
