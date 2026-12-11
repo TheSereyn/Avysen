@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Avysen.Core.Pages;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -89,6 +90,10 @@ public partial class UpgradeTests
         await CheckAsync(context.TaskActivity, Rows("TaskActivity"));
         await CheckAsync(context.Captures, Rows("Captures"));
         await CheckAsync(context.CaptureOutputs, Rows("CaptureOutputs"));
+        await CheckAsync(context.Pages, Rows("Pages"));
+        await CheckAsync(context.PageContents, Rows("PageContents"));
+        await CheckAsync(context.Links, Rows("Links"));
+        await CheckAsync(context.Attachments, Rows("Attachments"));
         foreach (var record in records)
         {
             await Assert.That(record.Id).IsNotEqualTo(Guid.Empty);
@@ -101,6 +106,29 @@ public partial class UpgradeTests
             var read = await set.IgnoreQueryFilters().ToListAsync();
             await Assert.That(read.Count).IsEqualTo(expected).Because($"every {typeof(T).Name} row must be read");
             records.AddRange(read);
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Fixtures))]
+    public async Task Every_page_a_released_version_saved_opens(string fixture)
+    {
+        using var database = DatabaseFrom(fixture);
+        await database.CreateMigrator().MigrateAsync();
+
+        await using var context = database.CreateDbContext();
+        var contents = await context.PageContents.IgnoreQueryFilters().ToListAsync();
+
+        // Every release since the first with pages has a page holding its every-node.json.
+        if (Version.Parse(Path.GetFileNameWithoutExtension(fixture)["avysen-".Length..]) >= new Version(0, 3, 0))
+        {
+            await Assert.That(contents.Any(content => content.Json.Contains("Planting plan", StringComparison.Ordinal))).IsTrue()
+                .Because("a fixture must hold a page with every node and mark");
+        }
+
+        foreach (var content in contents)
+        {
+            await Assert.That(() => PageService.ReadContent(content)).ThrowsNothing().Because($"page {content.Id} must open");
         }
     }
 

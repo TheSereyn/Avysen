@@ -1,23 +1,26 @@
 # Avysen
 
-Avysen is a personal, local-first desktop app for Linux and Windows. Today it captures thoughts and manages tasks. It's growing into one place for tasks, projects, documents and a calendar.
+Avysen is a personal, local-first desktop app for Linux and Windows. Today it captures thoughts, manages tasks and holds your pages. It's growing into one place for tasks, projects, documents and a calendar.
 
 > **Status:** early development. Releases are pre-releases: expect rough edges, and keep your own copy of anything important.
 
 ## What works now
 
 - **Quick capture.** Press Ctrl+Alt+Space from anywhere, or use the tray, to send a thought to the Inbox.
-- **Inbox.** Turn captures into tasks, or discard them.
+- **Inbox.** Turn captures into tasks or pages, or discard them.
 - **Tasks.** Status, priority, due date and time, notes and subtasks, in Today, Upcoming, Overdue, Waiting and All tasks views.
 - **Areas.** Group tasks into nested areas, each with a colour.
-- **Pages.** Write pages in one nested tree; they save as you type.
-- **Backups.** Every day, before an upgrade and on demand, with restore in Settings.
+- **Pages.** Write pages in one nested tree; they save as you type. Format with Markdown shortcuts or the slash menu, and add tables, images and files. Each page has a width and a document type with a starter template.
+- **Live tasks in pages.** Show a filtered task list or a single task inside a page, and tick tasks there.
+- **Links and backlinks.** Type `[[` to link to a page or an area; each page lists the pages that link to it.
+- **Markdown export.** Save a page as a Markdown file.
+- **Backups.** Every day, before an upgrade and on demand, with restore in Settings. They include attachments unless you leave them out.
 
-Everything stays on your machine, in a SQLite database. There's no account, no server and no telemetry.
+Everything stays on your machine, in a SQLite database and a folder of attachments. There's no account, no server and no telemetry.
 
 ## What's planned
 
-In order: the rest of documents (formatting, links, live tasks and attachments), projects with boards, a calendar with reminders, optional AI capture on a local model, and search and dashboards. None of these exist yet. The [product scope](docs/product.md) describes the app they lead to, and the [milestones](https://github.com/TheSereyn/Avysen/milestones) show progress.
+In order: projects with boards, a calendar with reminders, optional AI capture on a local model, and search and dashboards. None of these exist yet. The [product scope](docs/product.md) describes the app they lead to, and the [milestones](https://github.com/TheSereyn/Avysen/milestones) show progress.
 
 ## Install
 
