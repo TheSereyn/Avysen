@@ -119,6 +119,22 @@
       "content": "block+",
       "group": ""
     },
+    "image": {
+      "attrs": {
+        "id": null,
+        "alt": ""
+      },
+      "content": "",
+      "group": "block"
+    },
+    "attachment": {
+      "attrs": {
+        "id": null,
+        "name": null
+      },
+      "content": "",
+      "group": "block"
+    },
     "taskRef": {
       "attrs": {
         "taskId": null

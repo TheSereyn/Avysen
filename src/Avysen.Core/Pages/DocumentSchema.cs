@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Avysen.Core.Attachments;
 
 namespace Avysen.Core.Pages;
 
@@ -69,6 +70,10 @@ public static partial class DocumentSchema
         ["tableRow"] = new("(tableCell | tableHeader)*", ""),
         ["tableHeader"] = new("block+", "", CellAttrs()),
         ["tableCell"] = new("block+", "", CellAttrs()),
+        // A file added to the page (Attachment), shown as an image; alt is its text for screen readers.
+        ["image"] = new("", Block, Attrs(("id", null, IsRecordId), ("alt", "", value => IsString(value, 0, MaxTitleLength)))),
+        // Any other file added to the page, offered as a download under the name it was added with.
+        ["attachment"] = new("", Block, Attrs(("id", null, IsRecordId), ("name", null, value => IsString(value, 1, Attachment.NameMaxLength)))),
         ["taskRef"] = new("", Block, Attrs(("taskId", null, value => value.ValueKind == JsonValueKind.String && Guid.TryParseExact(value.GetString(), "D", out _)))),
         // A live list of tasks, by the settings of the task filter (TaskListEmbed); it stores no tasks.
         ["taskQuery"] = new("", Block, Attrs(
@@ -142,6 +147,11 @@ public static partial class DocumentSchema
             if (node.Type == "taskRef" && node.Attrs?.GetValueOrDefault("taskId") is { ValueKind: JsonValueKind.String } taskId)
             {
                 links.Add((RecordKind.Task, Guid.Parse(taskId.GetString()!), LinkKind.Embed));
+            }
+
+            if (node.Type is "image" or "attachment" && node.Attrs?.GetValueOrDefault("id") is { ValueKind: JsonValueKind.String } attachmentId)
+            {
+                links.Add((RecordKind.Attachment, Guid.Parse(attachmentId.GetString()!), LinkKind.Embed));
             }
 
             if (node.Type == "recordLink" && node.Attrs is { } attrs

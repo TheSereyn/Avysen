@@ -3,6 +3,7 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
+import { canAddFiles, chooseFiles } from './attachments.ts';
 import { menuRenderer } from './menu.ts';
 
 /** A block the menu can insert. */
@@ -62,6 +63,14 @@ export const slashItems: SlashItem[] = [
     keywords: ['tasks', 'embed', 'filter'],
     available: (editor) => typeof optionsOf(editor, 'taskQuery')?.['component'] === 'string',
     run: block((editor) => editor.chain().focus().insertContent({ type: 'taskQuery' }).run()),
+  },
+  {
+    id: 'file',
+    title: 'Image or file',
+    keywords: ['picture', 'photo', 'attachment', 'upload', 'pdf'],
+    available: canAddFiles,
+    // The system's file chooser; through the file chooser portal in the Flatpak.
+    run: block(chooseFiles),
   },
   { id: 'horizontalRule', title: 'Divider', keywords: ['hr', 'rule', 'line', 'separator'], run: block((editor) => editor.chain().focus().setHorizontalRule().run()) },
 ];

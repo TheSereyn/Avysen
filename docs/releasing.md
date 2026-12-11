@@ -34,6 +34,7 @@ Use the files attached to the draft release. Use synthetic data only.
 - [ ] Back up now in the tray shows a "Backup complete" notification, and the backup is listed in Settings.
 - [ ] In Settings, Choose folder… opens the desktop's folder chooser. Choose a folder in the home folder, then Back up now: a copy appears in that folder. Quit and start Avysen again, then Back up now: the copy still reaches that folder.
 - [ ] Restore from a file… opens the file chooser in the backups folder. Restoring a backup asks to confirm, then Avysen restarts with the data as it was, and a "Before a restore" backup is listed.
+- [ ] In a page, Image or file in the slash menu opens the desktop's file chooser. Choose a picture in the home folder: it shows in the page. Add a PDF the same way, then click it: the save dialog is the desktop's, and the file saved where it was chosen.
 - [ ] With another app focused, Ctrl+Alt+Space opens quick capture on top, ready for typing; KDE may first ask to allow the shortcut. Enter saves to the Inbox and closes it; Escape closes it. If the shortcut can't be registered, a notification says so.
 - [ ] A custom shortcut in System Settings that runs `flatpak run com.thesereyn.Avysen --capture` opens quick capture.
 - [ ] Closing the window hides it, and the first time a notification explains that Avysen is still in the tray. Open Avysen shows it again.
@@ -47,6 +48,7 @@ Use the files attached to the draft release. Use synthetic data only.
 - [ ] The splash, then the page. The tray icon with Open Avysen, Quick capture, Back up now and Quit.
 - [ ] Back up now in the tray shows a "Backup complete" balloon. In Settings, Choose folder… opens the folder chooser, and the next backup is copied to the chosen folder. Restoring a backup asks to confirm, then Avysen restarts with the data as it was.
 - [ ] With another app focused, Ctrl+Alt+Space opens quick capture on top, ready for typing. Enter saves to the Inbox and closes it; Escape closes it.
+- [ ] In a page, Image or file in the slash menu opens the file chooser and the picture shows in the page; a PDF added the same way downloads through the save dialog when clicked.
 - [ ] Closing hides the window, with a tray balloon the first time. Starting Avysen from the Start menu shows the window.
 - [ ] Quit ends both `Avysen.exe` and `Avysen.Host.exe` (Task Manager).
 - [ ] The database and a log file are in `%LOCALAPPDATA%\Avysen`.

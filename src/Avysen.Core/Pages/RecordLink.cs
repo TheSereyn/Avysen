@@ -25,6 +25,7 @@ public enum RecordKind
     Page = 0,
     Area = 1,
     Task = 2,
+    Attachment = 3,
 }
 
 /// <summary>How one record refers to another. Stored as these numbers; never renumber them.</summary>

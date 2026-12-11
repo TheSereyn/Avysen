@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avysen.Core.Areas;
+using Avysen.Core.Attachments;
 using Avysen.Core.Backups;
 using Avysen.Core.Captures;
 using Avysen.Core.Pages;
@@ -9,12 +10,14 @@ using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.Data.Areas;
+using Avysen.Data.Attachments;
 using Avysen.Data.Backups;
 using Avysen.Data.Captures;
 using Avysen.Data.Database;
 using Avysen.Data.Pages;
 using Avysen.Data.Settings;
 using Avysen.Data.Tasks;
+using Avysen.Host.Attachments;
 using Avysen.Host.Backups;
 using Avysen.Host.ControlChannel;
 using Avysen.Host.Logging;
@@ -150,6 +153,9 @@ public static class AvysenHost
         builder.Services.AddSingleton<CaptureShortcutService>();
         builder.Services.AddSingleton<IPageStore, PageStore>();
         builder.Services.AddSingleton<PageService>();
+        builder.Services.AddSingleton(AttachmentFolder.InDirectory(dataDirectory));
+        builder.Services.AddSingleton<IAttachmentStore, AttachmentStore>();
+        builder.Services.AddSingleton<AttachmentService>();
         builder.Services.AddSingleton<InboxChanges>();
         builder.Services.AddScoped<AreaTreeState>();
         builder.Services.AddScoped<TaskChanges>();
@@ -181,6 +187,7 @@ public static class AvysenHost
         app.UseAntiforgery();
 
         app.MapStaticAssets();
+        app.MapAttachments();
         // LocalRequestGuard sends the whole Content-Security-Policy, including frame-ancestors.
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null)

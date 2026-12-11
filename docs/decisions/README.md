@@ -30,3 +30,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0020](0020-editor-packages-and-build.md) | The editor's packages, and how the editor is built | Proposed |
 | [0021](0021-browser-tests-with-playwright-for-dotnet.md) | Browser tests with Playwright for .NET | Proposed |
 | [0022](0022-page-content-format.md) | Page content: its format, checks and saving | Proposed |
+| [0023](0023-attachments.md) | Attachments: how files are stored, sent and served | Proposed |
