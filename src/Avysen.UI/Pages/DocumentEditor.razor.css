@@ -258,8 +258,8 @@
     color: var(--muted);
 }
 
-/* The slash menu: a list beneath the slash, chosen from by arrow keys and Enter. */
-.document-editor ::deep .slash-menu {
+/* A list beside the text, such as the slash menu or the link picker, chosen from by arrow keys and Enter. */
+.document-editor ::deep .editor-menu {
     position: absolute;
     z-index: 10;
     width: max-content;
@@ -275,24 +275,62 @@
     box-shadow: var(--shadow);
 }
 
-.document-editor ::deep .slash-item {
-    display: flex;
-    flex-direction: column;
+.document-editor ::deep .editor-menu-item {
+    display: block;
+    overflow-wrap: anywhere;
     padding: var(--space-4) var(--space-8);
     border-radius: var(--radius);
     cursor: pointer;
 }
 
-.document-editor ::deep .slash-item:hover {
+.document-editor ::deep .editor-menu-item:hover {
     background: var(--accent-soft);
 }
 
-.document-editor ::deep .slash-item[aria-selected="true"] {
+.document-editor ::deep .editor-menu-item[aria-selected="true"] {
     background: var(--accent);
     color: var(--on-accent);
 }
 
-.document-editor ::deep .slash-empty {
+.document-editor ::deep .editor-menu-empty {
     padding: var(--space-4) var(--space-8);
     color: var(--muted);
+}
+
+.document-editor ::deep .editor-menu-detail {
+    margin-left: var(--space-4);
+    color: var(--muted);
+    font-size: var(--size-small);
+}
+
+.document-editor ::deep .editor-menu-item[aria-selected="true"] .editor-menu-detail {
+    color: inherit;
+}
+
+/* A link to a page or an Area: its current title on the soft accent, so it reads as part of Avysen, not the web. */
+.document-editor ::deep .record-link {
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-marker);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.document-editor ::deep .record-link:hover {
+    text-decoration: underline;
+}
+
+.document-editor ::deep .record-link.ProseMirror-selectednode {
+    outline: 2px solid var(--accent);
+}
+
+/* Its target is archived, deleted or gone: it still opens, to say so. */
+.document-editor ::deep .record-link:is([data-state="archived"], [data-state="deleted"], [data-state="missing"]) {
+    background: none;
+    color: var(--muted);
+}
+
+.document-editor ::deep .record-link:is([data-state="deleted"], [data-state="missing"]) {
+    text-decoration: line-through;
 }

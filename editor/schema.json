@@ -21,6 +21,14 @@
       "content": "",
       "group": "inline"
     },
+    "recordLink": {
+      "attrs": {
+        "kind": null,
+        "id": null
+      },
+      "content": "",
+      "group": "inline"
+    },
     "heading": {
       "attrs": {
         "level": 1

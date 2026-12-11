@@ -50,6 +50,7 @@ else if (_node is not null)
         {
             @* Made anew for other content, so that what is typed always saves to the content it was typed in. *@
             <DocumentEditor @key="_content" @ref="_editor" Content="document" Label="Content" Width="shownPage.Width" Save="_save" OnTooLarge="ShowTooLarge"
+                            LinkTargets="_linkTargets" FindLinkTargets="FindLinkTargetsAsync" DescribeLinkTarget="DescribeLinkTargetAsync"
                             StatusChanged="status => _saveStatus = status" />
         }
 
@@ -62,6 +63,18 @@ else if (_node is not null)
                 </Extra>
             </QuickAdd>
         </Section>
+
+        @if (_backlinks.Count > 0)
+        {
+            <Section Heading="Linked from" Id="backlinks-heading" Count="_backlinks.Count">
+                <ul class="backlinks" aria-labelledby="backlinks-heading">
+                    @foreach (var source in _backlinks)
+                    {
+                        <li><a href="@($"pages/{source.Id}")">@source.Title</a></li>
+                    }
+                </ul>
+            </Section>
+        }
 
         <Section Heading="Manage">
             <div class="manage">
@@ -176,6 +189,8 @@ else if (_node is not null)
 
     private PageContent? _content;
     private JsonElement? _document;
+    private IReadOnlyList<LinkTarget> _linkTargets = [];
+    private IReadOnlyList<LibraryPage> _backlinks = [];
     private Func<ReadOnlyMemory<byte>, Task<DocumentSaveResult>>? _save;
     private DocumentEditor? _editor;
     private DocumentSaveStatus _saveStatus;
@@ -231,7 +246,10 @@ else if (_node is not null)
         _saveStatus = DocumentSaveStatus.Saved;
         try
         {
-            PageService.ReadContent(content);
+            var read = PageService.ReadContent(content);
+            _linkTargets = await Pages.DescribeLinkTargetsAsync(DocumentSchema.LinksOf(read)
+                .Where(link => link.Link == LinkKind.Mention)
+                .Select(link => (link.Kind, link.Id)));
             using var json = JsonDocument.Parse(content.Json);
             _document = json.RootElement.Clone();
         }
@@ -345,12 +363,18 @@ else if (_node is not null)
         // An archived or deleted area isn't in the tree, so it is named here rather than shown as "No area".
         _hiddenArea = page.AreaId is { } areaId && AreaTree.Find(areaId) is null ? await Areas.FindAsync(areaId) : null;
         _moveTargets = await Pages.GetMoveTargetsAsync(page);
+        _backlinks = await Pages.GetBacklinksAsync(page);
     }
 
     private Task RenameAsync() =>
         _node is not null && _title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, _title));
 
     private Task SetAreaAsync() => RunAsync(page => Pages.SetAreaAsync(page, Guid.TryParse(_areaId, out var areaId) ? areaId : null));
+
+    private Task<IReadOnlyList<LinkTarget>> FindLinkTargetsAsync(string query) => Pages.FindLinkTargetsAsync(query, Id);
+
+    private async Task<LinkTarget?> DescribeLinkTargetAsync(RecordKind kind, Guid id) =>
+        (await Pages.DescribeLinkTargetsAsync([(kind, id)])).SingleOrDefault();
 
     private Task SetTypeAsync() => RunAsync(page => Pages.SetTypeAsync(page, _type));
 

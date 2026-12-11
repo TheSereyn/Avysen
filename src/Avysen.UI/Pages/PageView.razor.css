@@ -38,3 +38,25 @@
   content: "·" / "";
   margin-right: var(--space-8);
 }
+
+/* The pages that link here, as the Area page lists its pages. */
+.backlinks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backlinks a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  min-height: var(--control-height);
+  color: var(--text);
+  font-size: var(--size-row);
+  text-decoration: none;
+}
+
+.backlinks a:hover {
+  text-decoration: underline;
+}

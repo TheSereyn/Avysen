@@ -17,6 +17,8 @@ import Text from '@tiptap/extension-text';
 import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extensions';
 import { Callout } from './callout.ts';
 import { TaskRef, type EmbedComponents } from './embeds.ts';
+import { LinkPicker } from './linkPicker.ts';
+import { RecordLink, type LinkKind, type LinkTarget } from './recordLink.ts';
 import { SlashMenu } from './slashMenu.ts';
 
 /** What the page tells the editor when it creates it. */
@@ -25,6 +27,12 @@ export interface ExtensionOptions {
   embeds: EmbedComponents;
   /** The element the editor is in, which holds its menus. */
   container?: HTMLElement | null;
+  /** The targets of the links in the document as it opens. */
+  linkTargets?: LinkTarget[];
+  /** Finds pages and Areas to link to; without it, the link picker is off. */
+  findLinkTargets?: ((query: string) => Promise<LinkTarget[]>) | null;
+  /** Describes a link target the editor wasn't told of. */
+  describeLinkTarget?: ((kind: LinkKind, id: string) => Promise<LinkTarget | null>) | null;
 }
 
 /** The extensions every Avysen editor uses. Their node and mark types are the document schema. */
@@ -34,6 +42,7 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Paragraph,
     Text,
     HardBreak,
+    RecordLink.configure({ targets: options.linkTargets ?? [], describe: options.describeLinkTarget ?? null }),
     // The page's title is its only h1, so a document's headings are drawn a level down: heading 1 is an h2.
     // Copied headings read back at the level they were drawn from; pasted ones fit into the three levels.
     Heading.extend({
@@ -94,5 +103,6 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Gapcursor,
     TrailingNode,
     SlashMenu.configure({ container: options.container ?? null }),
+    LinkPicker.configure({ search: options.findLinkTargets ?? null, container: options.container ?? null }),
   ];
 }

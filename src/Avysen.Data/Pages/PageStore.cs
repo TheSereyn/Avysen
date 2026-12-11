@@ -83,6 +83,12 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         }
     }
 
+    public async Task<IReadOnlyList<RecordLink>> ListLinksToAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Links.AsNoTracking().Where(link => link.TargetKind == kind && link.TargetId == id).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<RecordLink>> ListLinksFromAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);

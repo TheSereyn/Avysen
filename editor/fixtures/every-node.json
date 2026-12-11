@@ -14,7 +14,9 @@
         { "type": "hardBreak" },
         { "type": "text", "marks": [{ "type": "link", "attrs": { "href": "https://example.com/seeds", "title": null } }], "text": "a web link" },
         { "type": "text", "text": " and " },
-        { "type": "text", "marks": [{ "type": "link", "attrs": { "href": "avysen:page/0193a1b2-0000-7000-8000-000000000001", "title": null } }], "text": "a page" }
+        { "type": "recordLink", "attrs": { "kind": "page", "id": "0193a1b2-0000-7000-8000-000000000001" } },
+        { "type": "text", "text": " and " },
+        { "type": "recordLink", "attrs": { "kind": "area", "id": "0193a1b2-0000-7000-8000-000000000003" } }
       ]
     },
     { "type": "heading", "attrs": { "level": 3 }, "content": [{ "type": "text", "text": "Lists" }] },

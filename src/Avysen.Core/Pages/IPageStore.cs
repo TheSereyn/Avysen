@@ -26,6 +26,9 @@ public interface IPageStore
     /// <exception cref="Records.RecordConflictException">The content was saved by someone else since it was read; nothing was saved.</exception>
     Task SaveContentAsync(PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken = default);
 
+    /// <summary>The links to a record.</summary>
+    Task<IReadOnlyList<RecordLink>> ListLinksToAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>The links from a record.</summary>
     Task<IReadOnlyList<RecordLink>> ListLinksFromAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default);
 }

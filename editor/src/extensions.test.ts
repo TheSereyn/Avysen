@@ -8,7 +8,7 @@ test('the extensions make a schema without a browser', () => {
 
   assert.deepEqual(Object.keys(schema.nodes).sort(), [
     'blockquote', 'bulletList', 'callout', 'codeBlock', 'doc', 'hardBreak', 'heading', 'horizontalRule', 'listItem', 'orderedList',
-    'paragraph', 'table', 'tableCell', 'tableHeader', 'tableRow', 'taskItem', 'taskList', 'taskRef', 'text',
+    'paragraph', 'recordLink', 'table', 'tableCell', 'tableHeader', 'tableRow', 'taskItem', 'taskList', 'taskRef', 'text',
   ]);
   assert.deepEqual(Object.keys(schema.marks).sort(), ['bold', 'code', 'italic', 'link', 'strike']);
 });

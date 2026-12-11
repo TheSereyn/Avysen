@@ -51,6 +51,8 @@ public static partial class DocumentSchema
         ["paragraph"] = new("inline*", Block),
         ["text"] = new("", Inline),
         ["hardBreak"] = new("", Inline),
+        // A link to a page or an Area, shown with its target's current title, which the document doesn't hold.
+        ["recordLink"] = new("", Inline, Attrs(("kind", null, value => IsOneOf(value, "page", "area")), ("id", null, IsRecordId))),
         ["heading"] = new("inline*", Block, Attrs(("level", 1, value => IsInt(value, 1, 3)))),
         ["blockquote"] = new("block+", Block),
         ["codeBlock"] = new("text*", Block, Attrs(("language", null, value => IsNull(value) || IsLanguage(value))), Marks: ""),
@@ -135,14 +137,11 @@ public static partial class DocumentSchema
                 links.Add((RecordKind.Task, Guid.Parse(taskId.GetString()!), LinkKind.Embed));
             }
 
-            foreach (var mark in node.Marks ?? [])
+            if (node.Type == "recordLink" && node.Attrs is { } attrs
+                && attrs.GetValueOrDefault("kind") is { ValueKind: JsonValueKind.String } kind
+                && attrs.GetValueOrDefault("id") is { ValueKind: JsonValueKind.String } id)
             {
-                if (mark.Type == "link" && mark.Attrs?.GetValueOrDefault("href") is { ValueKind: JsonValueKind.String } href
-                    && RecordHref().Match(href.GetString()!) is { Success: true } match)
-                {
-                    var kind = match.Groups["kind"].Value == "page" ? RecordKind.Page : RecordKind.Area;
-                    links.Add((kind, Guid.Parse(match.Groups["id"].Value), LinkKind.Mention));
-                }
+                links.Add((kind.GetString() == "page" ? RecordKind.Page : RecordKind.Area, Guid.Parse(id.GetString()!), LinkKind.Mention));
             }
 
             foreach (var child in node.Content ?? [])
@@ -341,7 +340,7 @@ public static partial class DocumentSchema
     // A code block's language becomes part of a class name, so it is one word of ordinary characters.
     private static bool IsLanguage(JsonElement value) => value.ValueKind == JsonValueKind.String && Language().IsMatch(value.GetString()!);
 
-    /// <summary>A link goes to an http or https address, or to a page or Area as <c>avysen:page/{id}</c> or <c>avysen:area/{id}</c>.</summary>
+    /// <summary>A link mark goes to an http or https address. Pages and Areas are linked by a <c>recordLink</c> node.</summary>
     private static bool IsHref(JsonElement value)
     {
         if (!IsString(value, 1, MaxHrefLength))
@@ -350,16 +349,18 @@ public static partial class DocumentSchema
         }
 
         var href = value.GetString()!;
-        return RecordHref().IsMatch(href)
-            || (Uri.TryCreate(href, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        return (Uri.TryCreate(href, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
                 && href.StartsWith(uri.Scheme + "://", StringComparison.OrdinalIgnoreCase));
     }
 
     [GeneratedRegex(@"\G\s*(?:\((?<names>[^)]+)\)|(?<names>[A-Za-z]+))(?<quantifier>[*+]?)")]
     private static partial Regex Terms();
 
-    [GeneratedRegex(@"^avysen:(?<kind>page|area)/(?<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")]
-    private static partial Regex RecordHref();
+    // A record's ID in one spelling only, lowercase with hyphens, as the editor writes it.
+    private static bool IsRecordId(JsonElement value) => value.ValueKind == JsonValueKind.String && RecordId().IsMatch(value.GetString()!);
+
+    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")]
+    private static partial Regex RecordId();
 
     [GeneratedRegex(@"^[A-Za-z0-9_+#.\-]{1,64}$")]
     private static partial Regex Language();

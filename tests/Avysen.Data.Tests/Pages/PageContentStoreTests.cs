@@ -111,6 +111,28 @@ public class PageContentStoreTests
     }
 
     [Test]
+    public async Task Lists_the_links_to_a_record_and_backlinks_follow_saves()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var garden = await pages.CreateAsync("Garden");
+        var plan = await pages.CreateAsync("Planting plan");
+        var diary = await pages.CreateAsync("Diary");
+        await pages.SaveContentAsync(await pages.GetContentAsync(plan), LinkingTo(garden.Id, "garden"));
+        await pages.SaveContentAsync(await pages.GetContentAsync(diary), LinkingTo(plan.Id, "plan"));
+
+        var links = await store.ListLinksToAsync(RecordKind.Page, garden.Id);
+
+        await Assert.That(links.Select(link => link.SourceId)).IsEquivalentTo([plan.Id]);
+        await Assert.That((await pages.GetBacklinksAsync(garden)).Select(page => page.Title)).IsEquivalentTo(["Planting plan"]);
+
+        await pages.SaveContentAsync(await pages.GetContentAsync(plan), LinkingTo(diary.Id, "diary"));
+
+        await Assert.That(await store.ListLinksToAsync(RecordKind.Page, garden.Id)).IsEmpty();
+        await Assert.That((await pages.GetBacklinksAsync(diary)).Select(page => page.Title)).IsEquivalentTo(["Planting plan"]);
+    }
+
+    [Test]
     public async Task A_page_made_from_a_template_is_stored_with_its_content()
     {
         using var database = await MigratedDatabaseAsync();
@@ -154,7 +176,7 @@ public class PageContentStoreTests
     }
 
     private static ReadOnlyMemory<byte> LinkingTo(Guid pageId, string text) => Encoding.UTF8.GetBytes(
-        $$$"""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"avysen:page/{{{pageId}}}","title":null}}],"text":"{{{text}}}"}]}]}""");
+        $$$"""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"{{{text}}} "},{"type":"recordLink","attrs":{"kind":"page","id":"{{{pageId}}}"}}]}]}""");
 
     private static async Task<TemporaryDatabase> MigratedDatabaseAsync()
     {

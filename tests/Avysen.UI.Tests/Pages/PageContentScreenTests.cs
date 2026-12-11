@@ -34,7 +34,7 @@ public class PageContentScreenTests
         var garden = await context.Pages.CreateAsync("Garden");
         var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
         var editor = screen.FindComponent<DocumentEditor>();
-        context.Editor.Contains($$$"""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"avysen:page/{{{garden.Id}}}","title":null}}],"text":"Garden"}]}]}""");
+        context.Editor.Contains($$$"""{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Garden "},{"type":"recordLink","attrs":{"kind":"page","id":"{{{garden.Id}}}"}}]}]}""");
 
         await editor.InvokeAsync(editor.Instance.Changed);
         await Assert.That(screen.Find(".save-status").TextContent).IsEqualTo("Saving…");
