@@ -227,9 +227,12 @@ Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder
   - Column resizing in tables, which writes widths into `style` attributes when a table is copied: tables are created with `resizable: false`.
   - Inline styles from a native drag of a selection: drags start only from an embed's frame, as above.
   - Cell alignment, which Tiptap writes as a `text-align` style attribute: cells render it as `data-align`, drawn by the app's CSS.
+  - Style attributes and `base` elements in pasted or dropped markup, which ProseMirror would report as it reads them: the island reads such markup first with `DOMParser`, whose documents load, run and report nothing, after taking out any `base` tag.
   - The table's minimum widths, the drop cursor and Tiptap's hidden spans are set through the CSSOM, which the policy allows. Copying serialises in a detached document, so it reports nothing.
 - **Undo.** Edits less than half a second apart are one step to undo, which is ProseMirror's default. Text undo never undoes a task change, since tasks change only through services.
 - **Typing.** Typing, selection across an embed and IME composition beside one work as in plain text.
+
+**Pasting** is cleaned before the editor reads it (`editor/src/paste.ts`). Script, style, frame, object, form and other active or embedded elements go with their text; event and style attributes go; a link keeps its address only if it is http or https. Bold, italic, strike and cell alignment written as styles, as Google Docs and word processors copy them, become the matching elements. An image written into the markup as PNG, JPEG, GIF or WebP data is stored as an attachment, after the rest of the paste; any other image is dropped, and a remote address is never fetched. When the clipboard holds a file and markup with text, as word processors and spreadsheets copy a picture of what was copied beside it, the text is pasted. The host still checks every document whole, so nothing the island lets through is saved unless the schema allows it.
 
 **Editor features:** paragraphs, three heading levels, bold, italic, strike, inline code, links; bulleted, numbered and checklist lists (a checklist item is page content, not a task); quote, code block, callout, divider; simple tables without merged cells, changed from the slash menu or by Alt+Shift keys; images and attachments by paste, drag or picker; internal links with `[[` or `@`; backlinks in the page footer; slash commands for every block and embed; Markdown shortcuts; page width (readable, wide, full).
 

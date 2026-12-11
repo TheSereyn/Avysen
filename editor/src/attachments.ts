@@ -3,6 +3,7 @@
 // document never refers to a file that isn't there. The document holds only the ID, and the name to show.
 import { Extension, Node, type Editor } from '@tiptap/core';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { hasText } from './markup.ts';
 import { recordId } from './recordLink.ts';
 
 /** A file .NET has stored, as the island inserts it. */
@@ -104,7 +105,8 @@ export const Attachments = Extension.create<AttachmentOptions>({
         props: {
           handlePaste(_view, event) {
             const files = listOf(event.clipboardData?.files);
-            if (files.length === 0 || !enabled()) {
+            // Word and spreadsheets put a picture of what was copied beside its text: the text is what's meant.
+            if (files.length === 0 || !enabled() || hasText(event.clipboardData?.getData('text/html') ?? '')) {
               return false;
             }
 
