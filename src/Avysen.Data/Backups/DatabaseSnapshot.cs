@@ -109,41 +109,42 @@ internal static class DatabaseSnapshot
             : await ScalarAsync(connection, $"SELECT MigrationId FROM \"{MigrationsTable}\" ORDER BY MigrationId DESC LIMIT 1", cancellationToken);
     }
 
-    /// <summary>
-    /// The tables, indexes, triggers and views in a database, with the SQL that made them, sorted by
-    /// type and name. SQLite's own tables and indexes, such as <c>sqlite_stat1</c> that
-    /// <c>PRAGMA optimize</c> can add, are left out; a trigger or view with such a name is not. Line
-    /// endings in the SQL are normalised.
-    /// </summary>
-    public static async Task<IReadOnlyList<SchemaObject>> ReadSchemaAsync(string databasePath, CancellationToken cancellationToken)
+    /// <summary>Whether a database has any trigger or view, whatever its name. Avysen's has none.</summary>
+    public static async Task<bool> HasTriggersOrViewsAsync(string databasePath, CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(databasePath, cancellationToken);
-        return await ReadSchemaAsync(connection, cancellationToken);
+        return await ScalarAsync(connection, "SELECT COUNT(*) FROM sqlite_schema WHERE type IN ('trigger', 'view')", cancellationToken) != "0";
     }
 
-    /// <inheritdoc cref="ReadSchemaAsync(string, CancellationToken)"/>
-    public static async Task<IReadOnlyList<SchemaObject>> ReadSchemaAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    /// <summary>
+    /// Every column of every table in a database, as SQLite reads the schema, so how its SQL is written makes no
+    /// difference. SQLite's own tables, such as <c>sqlite_stat1</c> that <c>PRAGMA optimize</c> can add, are left out.
+    /// </summary>
+    public static async Task<IReadOnlySet<SchemaColumn>> ReadColumnsAsync(string databasePath, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(databasePath, cancellationToken);
+        return await ReadColumnsAsync(connection, cancellationToken);
+    }
+
+    /// <inheritdoc cref="ReadColumnsAsync(string, CancellationToken)"/>
+    public static async Task<IReadOnlySet<SchemaColumn>> ReadColumnsAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
+        // table_xinfo, unlike table_info, lists generated columns too.
         command.CommandText = """
-            SELECT type, name, tbl_name, sql FROM sqlite_schema
-            WHERE NOT (type IN ('table', 'index') AND name LIKE 'sqlite\_%' ESCAPE '\')
-            ORDER BY type, name
+            SELECT t.name, t.type, c.name, upper(c.type), c."notnull", c.pk, c.hidden
+            FROM pragma_table_list AS t JOIN pragma_table_xinfo(t.name) AS c
+            WHERE t.schema = 'main' AND t.name NOT LIKE 'sqlite\_%' ESCAPE '\'
             """;
-        var objects = new List<SchemaObject>();
+        var columns = new HashSet<SchemaColumn>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            objects.Add(new SchemaObject(
-                reader.GetString(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                // EF Core writes migration SQL with the line endings of the platform that ran it, so a
-                // database migrated on Windows has the same schema as one migrated on Linux.
-                reader.IsDBNull(3) ? null : reader.GetString(3).ReplaceLineEndings("\n")));
+            columns.Add(new SchemaColumn(
+                reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetBoolean(4), reader.GetInt32(5), reader.GetInt32(6)));
         }
 
-        return objects;
+        return columns;
     }
 
     /// <summary>Opens a database read-only, with its schema untrusted.</summary>
@@ -182,5 +183,12 @@ internal static class DatabaseSnapshot
     }
 }
 
-/// <summary>One table, index, trigger or view, as <c>sqlite_schema</c> lists it.</summary>
-internal sealed record SchemaObject(string Type, string Name, string Table, string? Sql);
+/// <summary>One column of one table, as SQLite describes it.</summary>
+/// <param name="Table"></param>
+/// <param name="TableKind">An ordinary table, or a virtual one, which Avysen doesn't make.</param>
+/// <param name="Name"></param>
+/// <param name="Type"></param>
+/// <param name="NotNull"></param>
+/// <param name="PrimaryKey">Its place in the table's primary key, from 1, or 0 if it isn't in it.</param>
+/// <param name="Hidden">0 for an ordinary column; anything else is generated or hidden.</param>
+internal sealed record SchemaColumn(string Table, string TableKind, string Name, string Type, bool NotNull, int PrimaryKey, int Hidden);

@@ -106,30 +106,38 @@ public class RestoreStoreTests
     }
 
     [Test]
-    public async Task Accepts_a_backup_migrated_on_another_platform()
+    [MethodDataSource(nameof(ReleasedVersions))]
+    public async Task Accepts_a_backup_whose_sql_is_written_differently(string version)
     {
+        using var old = new TemporaryDatabase();
+        Directory.CreateDirectory(old.DataDirectory);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", $"avysen-{version}.db"), old.Location.DatabasePath);
         using var folder = new TemporaryFolder();
-        using var clean = await BackupStoreTests.MigratedAsync();
-        // Migrated on Windows, EF Core's SQL has CRLF line endings; here it has LF, or the other way round.
-        var path = await RepackAsync(folder, clean, manifest => manifest, database => TemporaryDatabase.Execute(database, """
+        using var current = await BackupStoreTests.MigratedAsync();
+        // Other line endings, as from another platform, with other quoting, spacing and case.
+        var path = await RepackAsync(folder, old, manifest => manifest, database => TemporaryDatabase.Execute(database, """
             PRAGMA writable_schema = ON;
-            UPDATE sqlite_schema SET sql = CASE
-                WHEN instr(sql, char(13)) > 0 THEN replace(sql, char(13) || char(10), char(10))
-                ELSE replace(sql, char(10), char(13) || char(10)) END
+            UPDATE sqlite_schema SET sql = replace(replace(replace(replace(sql, char(13), ''), char(10), char(13) || char(10) || ' '), '"', '`'), ' TEXT ', '  text ')
             WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\_%' ESCAPE '\';
             PRAGMA writable_schema = OFF;
             """));
 
-        await RestoreStore(clean).StageAsync(path);
+        await RestoreStore(current).StageAsync(path);
 
-        await Assert.That(PendingRestore(clean).Apply()).IsTrue();
+        await Assert.That(PendingRestore(current).Apply()).IsTrue();
     }
 
     [Test]
     [Arguments("CREATE TRIGGER \"Clear notes\" AFTER UPDATE ON Tasks BEGIN UPDATE Tasks SET Notes = NULL; END;")]
     [Arguments("CREATE VIEW \"Every title\" AS SELECT Title FROM Tasks;")]
+    [Arguments("CREATE TABLE Extra (Id TEXT NOT NULL PRIMARY KEY);")]
+    [Arguments("CREATE VIRTUAL TABLE Extra USING fts5(Title);")]
+    [Arguments("DROP TABLE CaptureOutputs;")]
     [Arguments("ALTER TABLE Tasks ADD COLUMN Extra TEXT;")]
-    [Arguments("CREATE INDEX \"IX_Tasks_Extra\" ON Tasks (Title, Notes);")]
+    [Arguments("ALTER TABLE Tasks ADD COLUMN Extra TEXT GENERATED ALWAYS AS (upper(Title)) VIRTUAL;")]
+    [Arguments("ALTER TABLE Tasks RENAME COLUMN Notes TO Remarks;")]
+    [Arguments("PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = replace(sql, '\"Title\" TEXT NOT NULL', '\"Title\" BLOB NOT NULL');")]
+    [Arguments("PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = replace(sql, '\"Title\" TEXT NOT NULL', '\"Title\" TEXT NULL');")]
     public async Task Refuses_a_backup_whose_schema_was_changed_before_anything_changes(string change)
     {
         using var source = await BackupStoreTests.MigratedAsync();
