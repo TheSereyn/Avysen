@@ -1,6 +1,6 @@
 # 0024: Backups without attachments
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 - Issue: #172
 
