@@ -73,6 +73,45 @@ public sealed record TaskListEmbed
     /// <summary>Whether these settings ask for the page's Area when the page has none, so there's nothing to list.</summary>
     public bool NeedsPageArea(Guid? pageAreaId) => Area == ThisArea && pageAreaId is null;
 
+    /// <summary>What the list shows, in words: "Open tasks in Home and its sub-areas, due today, high priority".</summary>
+    /// <param name="pageAreaId">The Area of the page the list is on.</param>
+    /// <param name="areaName">An Area's name by its ID, or null if it's gone.</param>
+    public string Describe(Guid? pageAreaId, Func<Guid, string?> areaName)
+    {
+        var what = Status switch
+        {
+            TaskListStatus.Waiting => "Waiting tasks",
+            TaskListStatus.Done => "Done tasks",
+            TaskListStatus.All => "Tasks",
+            _ => "Open tasks",
+        };
+        if (AreaFor(pageAreaId) is { } areaId)
+        {
+            var name = areaName(areaId) ?? "an area that's gone";
+            what += SubAreas ? $" in {name} and its sub-areas" : $" in {name}";
+        }
+        else if (Area == AnyArea)
+        {
+            what += " in any area";
+        }
+
+        var due = Due switch
+        {
+            TaskListDue.Overdue => "overdue",
+            TaskListDue.Today => "due today",
+            TaskListDue.Next7Days => "due in the next 7 days",
+            TaskListDue.NoDate => "with no date",
+            _ => "",
+        };
+        var priority = Priority switch
+        {
+            null => "",
+            Tasks.Priority.None => "no priority",
+            { } chosen => $"{TaskLabels.Of(chosen).ToLowerInvariant()} priority",
+        };
+        return string.Join(", ", new[] { what, due, priority }.Where(part => part != ""));
+    }
+
     /// <summary>The task filter these settings mean on a page about <paramref name="pageAreaId"/>.</summary>
     public TaskFilter ToFilter(Guid? pageAreaId) => new()
     {

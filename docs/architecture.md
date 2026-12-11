@@ -175,7 +175,7 @@ The domain task type is named `WorkTask` to avoid clashing with `System.Threadin
 | Linux (AppImage) | `$XDG_DATA_HOME/avysen` |
 | Windows | `%LOCALAPPDATA%\Avysen` |
 
-Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Backups go in `backups/` inside the data directory, and a restore is staged in `restore/` until the host restarts. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
+Inside the Flatpak, `$XDG_DATA_HOME` already points at the app's own data folder, so one rule covers both Linux rows. Without `XDG_DATA_HOME` the host uses `~/.local/share/avysen`. When the host runs on its own, `Avysen:DataDirectory` in `appsettings.json` overrides the platform default. When Electron starts it, the shell resolves the folder with the same rules and passes it in `Avysen__DataDirectory`, which also overrides it for both processes ([0010](decisions/0010-shell-passes-the-data-directory.md)). Backups go in `backups/` inside the data directory, and exports made without the shell in `exports/`; and a restore is staged in `restore/` until the host restarts. Log files go in `logs/` inside the data directory. Electron's own files, its browser profile and the shell's state, go in `shell/`, and the single-instance lock is held on that folder, so one copy of Avysen runs per data directory ([0011](decisions/0011-shell-files-in-the-data-directory.md)).
 
 ## Time
 
@@ -325,6 +325,9 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Markdown export:** a page, a project (its pages plus a task list) or the whole workspace, to a folder of Markdown files with attachments alongside. Live embeds export as labelled static snapshots. Internal links become relative links. Export is not a backup.
 
+- **A page** exports from its Manage section (Export to Markdown…) into a folder chosen with the system's folder chooser, or, without the shell, into `exports/` in the data directory, and a toast says where. The page is saved first, waiting for any save under way, so the file holds what the editor shows. `PageExportService` writes `<title>.md` and puts the attachments it shows in `<title> files/` beside it. Names are made safe on Linux and Windows (`ExportNames`), and nothing is replaced: a name in use, as a file or folder, gets the next number. Attachments are written first and the Markdown last.
+- **The Markdown** (`MarkdownWriter`) is GitHub-flavoured and the same for the same sources, which tests compare with expected files. The page title is the only `#` heading, and the document's headings sit a level down, as the app draws them. Tables, checklists and fenced code use GitHub's forms. A callout is a quote labelled Note. A task embed or task list embed is a quote headed with what it showed and the export's date, listing each task with its status, due date and priority. Links to pages and Areas become their titles as plain text, since a page's export holds no other page. Text is escaped so it reads back as itself, never as Markdown or HTML. An image or file whose bytes are missing is named in the text instead.
+
 ## Security
 
 **Local host**
@@ -338,7 +341,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder and backup file choosers; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder and backup file choosers, the folder chooser taking only a purpose (backups or export) that the main process turns into its title; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts, styles and the base address only from the app ([0018](decisions/0018-base-address-in-the-content-security-policy.md)).

@@ -122,7 +122,7 @@ public class BackupsSectionTests
         var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "avysen-tests", Guid.NewGuid().ToString("N"))).FullName;
         try
         {
-            context.JSInterop.Setup<string?>("avysen.chooseFolder").SetResult(folder);
+            context.JSInterop.Setup<string?>("avysen.chooseFolder", "backups").SetResult(folder);
             var section = context.Render<BackupsSection>();
 
             section.FindAll("button").Single(button => button.TextContent.Trim() == "Choose folder…").Click();
@@ -145,7 +145,7 @@ public class BackupsSectionTests
     public async Task Keeps_the_setting_when_the_chooser_is_cancelled()
     {
         using var context = new AppTestContext();
-        context.JSInterop.Setup<string?>("avysen.chooseFolder").SetResult(null);
+        context.JSInterop.Setup<string?>("avysen.chooseFolder", "backups").SetResult(null);
         var section = context.Render<BackupsSection>();
 
         section.FindAll("button").Single(button => button.TextContent.Trim() == "Choose folder…").Click();
@@ -158,7 +158,7 @@ public class BackupsSectionTests
     public async Task Says_the_chooser_needs_the_desktop_app()
     {
         using var context = new AppTestContext();
-        context.JSInterop.Setup<string?>("avysen.chooseFolder").SetException(new Microsoft.JSInterop.JSException("avysen is not defined"));
+        context.JSInterop.Setup<string?>("avysen.chooseFolder", "backups").SetException(new Microsoft.JSInterop.JSException("avysen is not defined"));
         var section = context.Render<BackupsSection>();
 
         section.FindAll("button").Single(button => button.TextContent.Trim() == "Choose folder…").Click();

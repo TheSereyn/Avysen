@@ -3,6 +3,7 @@ using Avysen.Core.Areas;
 using Avysen.Core.Attachments;
 using Avysen.Core.Backups;
 using Avysen.Core.Captures;
+using Avysen.Core.Export;
 using Avysen.Core.Pages;
 using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
@@ -45,6 +46,8 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<PageService>();
         Services.AddSingleton<IAttachmentStore>(AttachmentStore);
         Services.AddSingleton<AttachmentService>();
+        Services.AddSingleton<IExportStore>(ExportStore);
+        Services.AddSingleton<PageExportService>();
         Services.AddSingleton<ISettingsStore>(SettingsStore);
         Services.AddSingleton<SettingsService>();
         Services.AddSingleton<CaptureShortcutService>();
@@ -77,6 +80,8 @@ internal sealed class AppTestContext : BunitContext
     public MemoryPageStore PageStore { get; } = new();
 
     public MemoryAttachmentStore AttachmentStore { get; } = new();
+
+    public MemoryExportStore ExportStore { get; } = new();
 
     public TestEditor Editor { get; }
 
