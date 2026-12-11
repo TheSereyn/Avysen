@@ -31,3 +31,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0021](0021-browser-tests-with-playwright-for-dotnet.md) | Browser tests with Playwright for .NET | Accepted |
 | [0022](0022-page-content-format.md) | Page content: its format, checks and saving | Accepted |
 | [0023](0023-attachments.md) | Attachments: how files are stored, sent and served | Accepted |
+| [0024](0024-backups-without-attachments.md) | Backups without attachments | Proposed |

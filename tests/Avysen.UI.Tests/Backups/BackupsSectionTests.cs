@@ -64,6 +64,51 @@ public class BackupsSectionTests
     }
 
     [Test]
+    public async Task Leaves_attachments_out_when_asked_and_says_which_backups_have_none()
+    {
+        using var context = new AppTestContext();
+        var section = context.Render<BackupsSection>();
+        await Assert.That(section.Find("#backup-attachments").GetAttribute("value")).IsEqualTo("included");
+        await Assert.That(section.Find("#backup-attachments-hint").TextContent).Contains("a backup can't bring them back");
+
+        section.Find("#backup-attachments").Change("left-out");
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Back up now").Click();
+
+        await Assert.That((await context.Backups.GetSettingsAsync()).IncludeAttachments).IsFalse();
+        await Assert.That(section.Find(".backup-list .kind").TextContent).IsEqualTo("Backed up by you, without attachments");
+        await Assert.That(section.FindAll("[role=alert]")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Says_how_many_attachments_could_not_be_backed_up()
+    {
+        using var context = new AppTestContext();
+        context.BackupStore.MissingAttachments = 1;
+        var section = context.Render<BackupsSection>();
+
+        section.FindAll("button").Single(button => button.TextContent.Trim() == "Back up now").Click();
+
+        await Assert.That(section.Find("[role=status]").TextContent).IsEqualTo("Backed up");
+        await Assert.That(section.Find("[role=alert]").TextContent.Trim()).IsEqualTo("1 attachment couldn't be backed up, because its file is missing or damaged.");
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Says_before_restoring_that_a_backup_holds_no_attachments(bool leftOut)
+    {
+        using var context = new AppTestContext();
+        context.RestoreStore.AttachmentsLeftOut = leftOut;
+        AddDaily(context);
+        var section = context.Render<BackupsSection>();
+
+        section.Find("button[aria-label='Restore the backup from 30 Jun 2026, 12:00']").Click();
+
+        await Assert.That(section.Find("[role=group]").TextContent.Contains("It holds no attachments. Images and files that are still on this computer stay, and any that aren't will be missing", StringComparison.Ordinal))
+            .IsEqualTo(leftOut);
+    }
+
+    [Test]
     public async Task Says_when_the_backups_folder_cannot_be_read()
     {
         using var context = new AppTestContext();

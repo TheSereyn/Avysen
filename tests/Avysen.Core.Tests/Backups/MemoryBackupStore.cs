@@ -11,6 +11,9 @@ internal sealed class MemoryBackupStore(TimeProvider time) : IBackupStore
 
     public bool FailCreates { get; set; }
 
+    /// <summary>How many attachments each backup says it had to leave out.</summary>
+    public int MissingAttachments { get; set; }
+
     public bool FailCopies { get; set; }
 
     /// <summary>Makes listing any folder fail, as if it couldn't be read.</summary>
@@ -19,7 +22,7 @@ internal sealed class MemoryBackupStore(TimeProvider time) : IBackupStore
     /// <summary>Paths of backups that can't be deleted, as if another program had them open.</summary>
     public HashSet<string> Locked { get; } = [];
 
-    public Task<Backup> CreateAsync(BackupKind kind, CancellationToken cancellationToken = default)
+    public Task<TakenBackup> CreateAsync(BackupKind kind, bool includeAttachments = true, CancellationToken cancellationToken = default)
     {
         if (FailCreates)
         {
@@ -27,7 +30,8 @@ internal sealed class MemoryBackupStore(TimeProvider time) : IBackupStore
         }
 
         var createdAt = time.GetUtcNow();
-        return Task.FromResult(Add(Folder, new Backup(Path.Combine(Folder, BackupNames.FileName(createdAt, kind, Entries(Folder).Count + 1)), createdAt, kind, 100)));
+        var path = Path.Combine(Folder, BackupNames.FileName(createdAt, kind, Entries(Folder).Count + 1, !includeAttachments));
+        return Task.FromResult(new TakenBackup(Add(Folder, new Backup(path, createdAt, kind, 100, !includeAttachments)), MissingAttachments));
     }
 
     public Task<Backup> CopyAsync(Backup backup, string folder, CancellationToken cancellationToken = default)
