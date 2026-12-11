@@ -18,7 +18,7 @@ A page's content is written in the editor island, which isn't trusted: the host 
   - puts a child where its parent's content expression doesn't allow it, or a mark where its block allows none
   - has a web link that goes anywhere but an absolute http or https address, or a link to a page or Area that isn't a `recordLink` node with kind `page` or `area` and a lowercase UUID
 
-  A refused document is never repaired. Stored content is read the same way when a page opens. Content that fails, or that a newer version wrote, isn't opened, so nothing can be saved over it.
+  A refused document is never repaired. The island keeps every change within these limits as it is made (#174), so that pasted or typed content doesn't stop a page saving: what isn't allowed is dropped or goes back to its default, and nesting that is too deep is flattened. `editor/schema.json` states the limits for both sides. Stored content is read the same way when a page opens. Content that fails, or that a newer version wrote, isn't opened, so nothing can be saved over it.
 - **Versions.** Each row's schema version says which form its document is in. These rules apply from the first release with pages:
   - **What was saved always opens.** A document any released version could save opens in every later version, with nothing lost.
   - **Any change to the schema raises the version**, once per release, even one that only adds. An older Avysen then knows that it can't read the content, and leaves it alone.
@@ -29,6 +29,7 @@ A page's content is written in the editor island, which isn't trusted: the host 
 - **Link table.** Saving records what the content links to in `Links`, in the same transaction: Mention for a page or Area it links to, Embed for a task it embeds. These rows are derived from the content, so each save deletes the page's old Mention and Embed rows and adds the new ones. Links have no foreign keys, as either end can be one of several kinds of record. Each image and file is an Embed row targeting its attachment (#146, [0023](0023-attachments.md)).
 - **Saving.** `DocumentEditor` saves a second after the last change, using the injected `TimeProvider`, at once when the editor loses focus, and before it goes. The island reports each change and blur. When .NET is ready to save, it asks for the document as a stream (`IJSStreamReference`), which isn't bound by the message size limit.
   - **Conflict.** The page says so, and stops saving until the user reloads, so the newer content is never overwritten. The typed text stays in the editor to copy.
+  - **Refused content.** The page says that undoing the last change may fix it, and the editor tries again after the next change.
   - **Other failures.** The page offers Try again, and the editor also tries again after the next change.
   - **Status.** The page shows Saving…, Saved or Not saved.
 - **Logs.** Messages about refused content name the rule it broke, never the content. A browser test types a known sentence, then checks that it appears in no log message at any level.

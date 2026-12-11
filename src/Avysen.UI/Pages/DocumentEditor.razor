@@ -25,9 +25,12 @@
     private bool _stopped;
     private bool _disposed;
 
-    /// <summary>The document to open, in the editor's JSON form, or null for an empty one.</summary>
+    /// <summary>
+    /// The document to open, in the editor's JSON form, or null for an empty one. It goes to the island as text, as
+    /// Blazor's interop refuses values that nest as deep as a document may.
+    /// </summary>
     [Parameter]
-    public JsonElement? Content { get; set; }
+    public string? Content { get; set; }
 
     /// <summary>How wide the text is drawn: readable lines, or more of the page.</summary>
     [Parameter]
@@ -100,7 +103,7 @@
         _editor is null ? throw new InvalidOperationException("The editor isn't ready.") : await _editor.InvokeAsync<JsonElement>("getContent");
 
     /// <summary>Replaces the document, without adding to the editor's undo history. It counts as saved.</summary>
-    public async Task SetContentAsync(JsonElement content)
+    public async Task SetContentAsync(string content)
     {
         if (_editor is not null)
         {

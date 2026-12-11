@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Avysen.UI.Pages;
 using Bunit;
 
@@ -19,8 +18,8 @@ public class PageContentScreenTests
 
         var mount = context.Editor.Mounts.Invocations["mount"].Single();
         var options = mount.Arguments[1]!;
-        var content = (JsonElement?)options.GetType().GetProperty("content")!.GetValue(options);
-        await Assert.That(content!.Value.GetRawText()).Contains("Sow the beans");
+        var content = (string?)options.GetType().GetProperty("content")!.GetValue(options);
+        await Assert.That(content!).Contains("Sow the beans");
         await Assert.That(options.GetType().GetProperty("label")!.GetValue(options)).IsEqualTo("Content");
         await Assert.That(screen.Find(".save-status").TextContent).IsEqualTo("Saved");
         await Assert.That(screen.Find(".save-status").GetAttribute("role")).IsEqualTo("status");
@@ -97,7 +96,7 @@ public class PageContentScreenTests
     }
 
     [Test]
-    public async Task A_document_the_schema_refuses_is_not_saved_and_says_so()
+    public async Task A_document_the_schema_refuses_is_not_saved_and_says_so_until_a_change_mends_it()
     {
         using var context = new AppTestContext();
         var page = await context.Pages.CreateAsync("Notes");
@@ -108,8 +107,15 @@ public class PageContentScreenTests
         await editor.InvokeAsync(editor.Instance.Changed);
         await editor.InvokeAsync(editor.Instance.Blurred);
 
-        await Assert.That(screen.Find("[role=alert]").TextContent).Contains("doesn't accept");
+        await Assert.That(screen.Find("[role=alert]").TextContent).Contains("Undoing the last change may fix it");
         await Assert.That((await context.Pages.GetContentAsync(page)).Revision).IsEqualTo(0);
+
+        context.Editor.Contains("""{"type":"doc","content":[{"type":"paragraph"}]}""");
+        await editor.InvokeAsync(editor.Instance.Changed);
+        await editor.InvokeAsync(editor.Instance.Blurred);
+
+        await Assert.That(screen.FindAll("[role=alert]")).IsEmpty();
+        await Assert.That((await context.Pages.GetContentAsync(page)).Revision).IsEqualTo(1);
     }
 
     [Test]

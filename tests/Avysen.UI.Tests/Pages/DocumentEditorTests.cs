@@ -14,7 +14,7 @@ public class DocumentEditorTests
     public async Task Mounts_the_island_with_the_content_label_and_embeds_then_says_it_is_ready()
     {
         using var context = new EditorContext();
-        var content = JsonDocument.Parse("""{"type":"doc","content":[]}""").RootElement;
+        const string content = """{"type":"doc","content":[]}""";
         var ready = false;
 
         context.Render<DocumentEditor>(parameters => parameters
@@ -26,7 +26,7 @@ public class DocumentEditorTests
         var options = JsonSerializer.SerializeToElement(context.MountOptions);
         await Assert.That(options.GetProperty("label").GetString()).IsEqualTo("Meeting notes");
         await Assert.That(options.GetProperty("embeds").GetProperty("taskRef").GetString()).IsEqualTo("task-embed");
-        await Assert.That(options.GetProperty("content").GetProperty("type").GetString()).IsEqualTo("doc");
+        await Assert.That(options.GetProperty("content").GetString()).IsEqualTo(content);
         await Assert.That(options.GetProperty("listener").ValueKind).IsEqualTo(JsonValueKind.Null);
         await Assert.That(ready).IsTrue();
     }
@@ -137,7 +137,7 @@ public class DocumentEditorTests
         await Assert.That(editor.Instance.Status).IsEqualTo(DocumentSaveStatus.NotSaved);
 
         context.Outcome = () => Task.FromResult(DocumentSaveResult.Saved);
-        await editor.InvokeAsync(() => editor.Instance.SetContentAsync(JsonDocument.Parse(EditorContext.Document).RootElement));
+        await editor.InvokeAsync(() => editor.Instance.SetContentAsync(EditorContext.Document));
         await editor.InvokeAsync(editor.Instance.Changed);
         await editor.InvokeAsync(editor.Instance.Blurred);
         await Assert.That(context.Saved.Count).IsEqualTo(2);

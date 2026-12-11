@@ -13,8 +13,8 @@ export interface DotNetListener {
 }
 
 export interface MountOptions {
-  /** The document to open, in the editor's JSON form, or null for an empty one. */
-  content: JSONContent | null;
+  /** The document to open, as JSON text, or null for an empty one. */
+  content: string | null;
   /** The Blazor root component registered for each kind of embed. */
   embeds: EmbedComponents;
   /** The editor's accessible name. */
@@ -52,7 +52,8 @@ export interface EditorHandle {
   getContent(): JSONContent;
   /** The document as UTF-8 JSON, which .NET reads as a stream so its size isn't limited by a message's. */
   getContentBytes(): Uint8Array;
-  setContent(content: JSONContent): void;
+  /** Opens another document, given as JSON text. */
+  setContent(content: string): void;
   /** Tells the embeds what they now know of the page, such as a new Area. */
   setEmbedContext(change: EmbedContext): void;
   focus(): void;
@@ -82,7 +83,7 @@ export function mount(element: HTMLElement, options: MountOptions): EditorHandle
       refuseFile: files ? (file) => void files.invokeMethodAsync('RefuseFile', file.name) : null,
       maxFileSize: options.maxFileSize ?? 0,
     }),
-    content: options.content,
+    content: options.content === null ? null : (JSON.parse(options.content) as JSONContent),
     // The Content Security Policy blocks inline style elements, so the editor's styles are in Avysen.UI's CSS.
     injectCSS: false,
     editorProps: {
@@ -101,7 +102,7 @@ export function mount(element: HTMLElement, options: MountOptions): EditorHandle
     getContent: () => editor.getJSON(),
     getContentBytes: () => new TextEncoder().encode(JSON.stringify(editor.getJSON())),
     // Replacing the document isn't an edit: it isn't undone, and it isn't saved back.
-    setContent: (content) => editor.chain().setMeta('addToHistory', false).setContent(content, { emitUpdate: false }).run(),
+    setContent: (content) => editor.chain().setMeta('addToHistory', false).setContent(JSON.parse(content) as JSONContent, { emitUpdate: false }).run(),
     setEmbedContext: (change) => setEmbedContext(editor, embedContext, change),
     focus: () => editor.commands.focus(),
     destroy: () => editor.destroy(),
