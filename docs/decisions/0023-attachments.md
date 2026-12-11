@@ -23,5 +23,5 @@ Pages hold images and other files, pasted, dropped or chosen. Decision 0002 put 
 - No new dependency. Hashing, streaming and the route are .NET built-ins, and Tiptap's own image and file handler extensions aren't used.
 - Uploads go over the Blazor connection in chunks, so a 100 MB file takes some seconds. The editor shows nothing until it is stored.
 - Files no page uses stay until housekeeping removes them, once they are a day old (#147). So do leftovers in `attachments/incoming/` from an interrupted write. Storing bytes that are already there renews the file's last write time, so housekeeping gives it another day.
-- Backups must add the folder (#148).
+- Backups include every attachment the database records, and restore brings them back with it (#148, [0016](0016-backups-and-restore.md)).
 - An image has no way to change its text for screen readers yet: it is the file's name.

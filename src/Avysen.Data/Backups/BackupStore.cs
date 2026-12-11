@@ -1,4 +1,5 @@
 using Avysen.Core.Backups;
+using Avysen.Data.Attachments;
 using Avysen.Data.Database;
 using Microsoft.Extensions.Logging;
 
@@ -31,6 +32,9 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
             archive = path + Partial;
             database = Path.ChangeExtension(path, ".db") + Partial;
             await DatabaseSnapshot.TakeAsync(location.ConnectionString, database, cancellationToken);
+            var sources = new Dictionary<string, string> { [BackupArchive.DatabaseEntry] = database };
+            var files = new List<BackupFile> { await BackupArchive.DescribeAsync(BackupArchive.DatabaseEntry, database, cancellationToken) };
+            files.AddRange(await DescribeAttachmentsAsync(database, sources, cancellationToken));
             var manifest = new BackupManifest(
                 BackupManifest.CurrentFormat,
                 BackupNames.KindName(kind),
@@ -38,9 +42,9 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
                 options.AppVersion,
                 await DatabaseSnapshot.SchemaVersionAsync(database, cancellationToken),
                 await DatabaseSnapshot.CountRecordsAsync(database, cancellationToken),
-                [await BackupArchive.DescribeAsync(BackupArchive.DatabaseEntry, database, cancellationToken)]);
+                files);
 
-            await BackupArchive.WriteAsync(archive, manifest, new Dictionary<string, string> { [BackupArchive.DatabaseEntry] = database }, cancellationToken);
+            await BackupArchive.WriteAsync(archive, manifest, sources, cancellationToken);
             await BackupArchive.VerifyAsync(archive, cancellationToken);
             File.Move(archive, path);
             LogCreated(BackupNames.KindName(kind));
@@ -127,6 +131,45 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
         LogDeleted(BackupNames.KindName(backup.Kind));
     }
 
+    /// <summary>
+    /// The attachments the snapshot records, each file once, as they are in the attachments folder. Files are named by
+    /// their bytes and never change, so they can be read while the app runs. One that is missing, or whose bytes no
+    /// longer match its name, is left out and counted in the log rather than stopping the backup.
+    /// </summary>
+    private async Task<List<BackupFile>> DescribeAttachmentsAsync(string database, Dictionary<string, string> sources, CancellationToken cancellationToken)
+    {
+        var folder = AttachmentFolder.InDirectory(Path.GetDirectoryName(location.DatabasePath)!);
+        var files = new List<BackupFile>();
+        var left = 0;
+        foreach (var hash in await DatabaseSnapshot.AttachmentHashesAsync(database, cancellationToken))
+        {
+            var path = AttachmentFolder.IsHash(hash) ? folder.PathOf(hash) : null;
+            if (path is null || !File.Exists(path))
+            {
+                left++;
+                continue;
+            }
+
+            var entry = $"{BackupArchive.AttachmentsFolder}/{hash}";
+            var described = await BackupArchive.DescribeAsync(entry, path, cancellationToken);
+            if (described.Sha256 != hash)
+            {
+                left++;
+                continue;
+            }
+
+            sources[entry] = path;
+            files.Add(described);
+        }
+
+        if (left > 0)
+        {
+            LogAttachmentsLeftOut(left);
+        }
+
+        return files;
+    }
+
     private static string AvailablePath(string folder, DateTimeOffset createdAt, BackupKind kind)
     {
         for (var number = 1; ; number++)
@@ -155,6 +198,9 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
             LogCleanUpFailed(exception);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Left {Count} attachment(s) out of a backup: missing, or not matching their names.")]
+    private partial void LogAttachmentsLeftOut(int count);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Took a {Kind} backup.")]
     private partial void LogCreated(string kind);

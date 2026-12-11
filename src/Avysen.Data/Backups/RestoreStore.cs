@@ -1,4 +1,5 @@
 using Avysen.Core.Backups;
+using Avysen.Data.Attachments;
 using Avysen.Data.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,7 @@ public sealed partial class RestoreStore(
     public async Task<BackupDetails> CheckAsync(string archivePath, CancellationToken cancellationToken = default)
     {
         var manifest = await ReadAsync(archivePath, extractTo: null, cancellationToken);
+        CheckFiles(manifest);
         await CheckSchemaAsync(manifest, cancellationToken);
         return new BackupDetails(manifest.CreatedAt, manifest.ParsedKind!.Value, manifest.AppVersion, manifest.Records.Values.Sum());
     }
@@ -29,7 +31,12 @@ public sealed partial class RestoreStore(
         try
         {
             var manifest = await ReadAsync(archivePath, staging, cancellationToken);
+            CheckFiles(manifest);
             await CheckSchemaAsync(manifest, cancellationToken);
+
+            // The attachments come in together with the database, replacing those there now; a backup from before
+            // attachments has none, so it replaces them with none.
+            Directory.CreateDirectory(Path.Combine(staging, BackupArchive.AttachmentsFolder));
 
             var database = Path.Combine(staging, BackupArchive.DatabaseEntry);
             await CheckStagedAsync(database, manifest, cancellationToken);
@@ -64,6 +71,23 @@ public sealed partial class RestoreStore(
     }
 
     /// <summary>Refuses a database from a newer version, or one that isn't Avysen's.</summary>
+    /// <summary>
+    /// A backup holds the database and attachments, each named by its SHA-256, which the archive has checked its
+    /// bytes against. Anything else is refused.
+    /// </summary>
+    private void CheckFiles(BackupManifest manifest)
+    {
+        var prefix = BackupArchive.AttachmentsFolder + "/";
+        foreach (var file in manifest.Files)
+        {
+            if (file.Path != BackupArchive.DatabaseEntry
+                && !(file.Path.StartsWith(prefix, StringComparison.Ordinal) && AttachmentFolder.IsHash(file.Path[prefix.Length..]) && file.Path[prefix.Length..] == file.Sha256))
+            {
+                throw Refused("This backup can't be restored. It holds files Avysen doesn't make.");
+            }
+        }
+    }
+
     private async Task CheckSchemaAsync(BackupManifest manifest, CancellationToken cancellationToken)
     {
         if (manifest.SchemaVersion is not { } schema)

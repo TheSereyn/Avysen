@@ -1,3 +1,4 @@
+using Avysen.Data.Attachments;
 using Avysen.Data.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,9 @@ public sealed partial class PendingRestore(DatabaseLocation location, ILogger<Pe
     public const string FolderName = "restore";
 
     public const string ReadyMarker = "ready";
+
+    /// <summary>Where the attachments being replaced go, in the staging folder, to be removed with it.</summary>
+    public const string PreviousAttachments = "previous-attachments";
 
     public static string StagingFolder(DatabaseLocation location) =>
         Path.Combine(Path.GetDirectoryName(location.DatabasePath)!, FolderName);
@@ -49,6 +53,7 @@ public sealed partial class PendingRestore(DatabaseLocation location, ILogger<Pe
             File.Delete(location.DatabasePath + suffix);
         }
 
+        SwapAttachments(staging);
         File.Move(staged, location.DatabasePath, overwrite: true);
         Discard(location);
         LogApplied();
@@ -56,6 +61,35 @@ public sealed partial class PendingRestore(DatabaseLocation location, ILogger<Pe
     }
 
     /// <summary>Removes anything staged, ready or not.</summary>
+    /// <summary>
+    /// Puts the staged attachments in place of those there now, which go with the staging folder. Each step is a
+    /// rename on one disk, and one that is interrupted is finished at the next start: once the staged folder has
+    /// moved, this does nothing more, so it never moves the restored attachments away.
+    /// </summary>
+    private void SwapAttachments(string staging)
+    {
+        var stagedAttachments = Path.Combine(staging, BackupArchive.AttachmentsFolder);
+        if (!Directory.Exists(stagedAttachments))
+        {
+            return;
+        }
+
+        var live = AttachmentFolder.InDirectory(Path.GetDirectoryName(location.DatabasePath)!).Path;
+        if (Directory.Exists(live))
+        {
+            var previous = Path.Combine(staging, PreviousAttachments);
+            if (Directory.Exists(previous))
+            {
+                Directory.Delete(previous, recursive: true);
+            }
+
+            Directory.Move(live, previous);
+        }
+
+        Directory.Move(stagedAttachments, live);
+        LogAttachmentsSwapped();
+    }
+
     public static void Discard(DatabaseLocation location)
     {
         var staging = StagingFolder(location);
@@ -67,6 +101,9 @@ public sealed partial class PendingRestore(DatabaseLocation location, ILogger<Pe
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Restored the database from the backup chosen before restarting.")]
     private partial void LogApplied();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Restored the attachments from the backup chosen before restarting.")]
+    private partial void LogAttachmentsSwapped();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Removed an unfinished restore.")]
     private partial void LogDiscarded();
