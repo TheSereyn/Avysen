@@ -103,7 +103,7 @@ public sealed partial class RestoreStore(
     }
 
     /// <summary>
-    /// Checks the unpacked database as SQLite sees it: sound, with exactly the schema its migration
+    /// Checks the unpacked database as SQLite sees it: sound, with the tables its migration
     /// makes, no broken references, and holding what the manifest says.
     /// </summary>
     private async Task CheckStagedAsync(string database, BackupManifest manifest, CancellationToken cancellationToken)
@@ -116,7 +116,7 @@ public sealed partial class RestoreStore(
                 throw new InvalidDataException("The database's schema isn't the one its manifest says.");
             }
 
-            await CheckSchemaObjectsAsync(database, manifest.SchemaVersion!, cancellationToken);
+            await CheckStructureAsync(database, manifest.SchemaVersion!, cancellationToken);
             await DatabaseSnapshot.CheckReferencesAsync(database, cancellationToken);
 
             var counts = await DatabaseSnapshot.CountRecordsAsync(database, cancellationToken);
@@ -132,17 +132,15 @@ public sealed partial class RestoreStore(
         }
     }
 
-    /// <summary>Refuses a database whose tables, indexes, triggers or views differ from those its migration makes.</summary>
-    private async Task CheckSchemaObjectsAsync(string database, string migrationId, CancellationToken cancellationToken)
+    /// <summary>Refuses a database with a trigger or a view, or whose tables or columns aren't those its migration makes.</summary>
+    private async Task CheckStructureAsync(string database, string migrationId, CancellationToken cancellationToken)
     {
         var expected = await expectedSchema.ForMigrationAsync(migrationId, cancellationToken);
-        var actual = await DatabaseSnapshot.ReadSchemaAsync(database, cancellationToken);
-        var differences = actual.Except(expected).Count() + expected.Except(actual).Count();
-        if (differences > 0)
+        if (await DatabaseSnapshot.HasTriggersOrViewsAsync(database, cancellationToken)
+            || !expected.SetEquals(await DatabaseSnapshot.ReadColumnsAsync(database, cancellationToken)))
         {
-            // Object names come from the file, so only the count is logged.
-            LogSchemaDiffers(differences);
-            throw new BackupException("This backup can't be restored. Its database isn't laid out the way Avysen makes one, so it may have been changed outside Avysen.");
+            // Names come from the file, so none is logged.
+            throw Refused("This backup can't be restored. Its database isn't laid out the way Avysen makes one, so it may have been changed outside Avysen.");
         }
     }
 
@@ -157,9 +155,6 @@ public sealed partial class RestoreStore(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refused to restore a backup: {Reason}")]
     private partial void LogRefused(string reason);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Refused to restore a backup: {Count} schema object(s) differ from those its migration makes.")]
-    private partial void LogSchemaDiffers(int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read a backup to restore.")]
     private partial void LogUnreadable(Exception exception);
