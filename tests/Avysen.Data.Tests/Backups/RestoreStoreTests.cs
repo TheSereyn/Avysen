@@ -25,7 +25,7 @@ public class RestoreStoreTests
     {
         using var source = await BackupStoreTests.MigratedAsync();
         await FillAsync(source);
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         var manifest = await BackupArchive.VerifyAsync(backup.Path, CancellationToken.None);
         // A clean install: the app has started once and made an empty database.
         using var clean = await BackupStoreTests.MigratedAsync();
@@ -57,7 +57,7 @@ public class RestoreStoreTests
         using var old = new TemporaryDatabase();
         Directory.CreateDirectory(old.DataDirectory);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", "avysen-0.2.0.db"), old.Location.DatabasePath);
-        var backup = await old.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await old.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var current = await BackupStoreTests.MigratedAsync();
 
         await RestoreStore(current).StageAsync(backup.Path);
@@ -77,7 +77,7 @@ public class RestoreStoreTests
         using var old = new TemporaryDatabase();
         Directory.CreateDirectory(old.DataDirectory);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", $"avysen-{version}.db"), old.Location.DatabasePath);
-        var backup = await old.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await old.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var current = await BackupStoreTests.MigratedAsync();
 
         await RestoreStore(current).StageAsync(backup.Path);
@@ -97,7 +97,7 @@ public class RestoreStoreTests
         await FillAsync(source);
         // ANALYZE writes sqlite_stat1, as PRAGMA optimize can in a database in daily use.
         TemporaryDatabase.Execute(source.Location.DatabasePath, "ANALYZE;");
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var clean = await BackupStoreTests.MigratedAsync();
 
         await RestoreStore(clean).StageAsync(backup.Path);
@@ -143,7 +143,7 @@ public class RestoreStoreTests
         using var source = await BackupStoreTests.MigratedAsync();
         await FillAsync(source);
         TemporaryDatabase.Execute(source.Location.DatabasePath, change);
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var clean = await BackupStoreTests.MigratedAsync();
         LetGo(clean);
         var before = await HashAsync(clean.Location.DatabasePath);
@@ -178,7 +178,7 @@ public class RestoreStoreTests
     public async Task Refuses_a_damaged_backup_before_changing_anything()
     {
         using var source = await BackupStoreTests.MigratedAsync();
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         var bytes = await File.ReadAllBytesAsync(backup.Path);
         bytes[bytes.Length / 2] ^= 0xFF;
         await File.WriteAllBytesAsync(backup.Path, bytes);
@@ -265,7 +265,7 @@ public class RestoreStoreTests
     {
         using var source = await BackupStoreTests.MigratedAsync();
         await new SettingsStore(source).SaveValueAsync("synthetic.from-backup", "true");
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var clean = await BackupStoreTests.MigratedAsync();
         await RestoreStore(clean).StageAsync(backup.Path);
         // The host swaps before opening the database; here the test's own connections are let go first.
@@ -389,7 +389,7 @@ public class RestoreStoreTests
     /// </summary>
     private static async Task<string> RepackAsync(TemporaryFolder folder, TemporaryDatabase database, Func<BackupManifest, BackupManifest> changeManifest, Action<string>? changeDatabase = null)
     {
-        var backup = await database.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await database.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         var unpacked = Path.Combine(folder.Path, "unpacked");
         var manifest = await BackupArchive.ExtractAsync(backup.Path, unpacked, CancellationToken.None);
         var databasePath = Path.Combine(unpacked, BackupArchive.DatabaseEntry);

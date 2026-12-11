@@ -1,5 +1,8 @@
+using Avysen.Core.Backups;
+using Avysen.Core.Settings;
 using Avysen.Data.Backups;
 using Avysen.Data.Database;
+using Avysen.Data.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Avysen.Data.Tests.Database;
@@ -72,6 +75,21 @@ public class DatabaseMigratorTests
         await Assert.That(TemporaryDatabase.Query(copy, "SELECT name FROM sqlite_master WHERE name = 'Settings'")).IsEmpty();
         await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT Value FROM Keep")).IsEquivalentTo(["synthetic"]);
         await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT name FROM sqlite_master WHERE name = 'Settings'")).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task The_backup_before_migrating_includes_attachments_unless_the_user_left_them_out(bool include)
+    {
+        using var database = new TemporaryDatabase();
+        Directory.CreateDirectory(database.DataDirectory);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", "avysen-0.2.5.db"), database.Location.DatabasePath);
+        await new SettingsService(new SettingsStore(database)).SetAsync(BackupService.IncludeAttachmentsSetting, include);
+
+        var backup = await database.CreateMigrator().MigrateAsync();
+
+        await Assert.That((await BackupArchive.VerifyAsync(backup!, CancellationToken.None)).AttachmentsLeftOut).IsEqualTo(!include);
     }
 
     [Test]

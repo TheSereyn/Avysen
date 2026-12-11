@@ -43,8 +43,9 @@ public sealed class BackupServiceTests : IDisposable
         await _backups.SetTimeAsync(new TimeOnly(21, 45));
         await _backups.SetKeepAsync(3);
         await _backups.SetSecondFolderAsync(_secondFolder);
+        await _backups.SetIncludeAttachmentsAsync(false);
 
-        await Assert.That(await _backups.GetSettingsAsync()).IsEqualTo(new BackupSettings(new TimeOnly(21, 45), 3, _secondFolder));
+        await Assert.That(await _backups.GetSettingsAsync()).IsEqualTo(new BackupSettings(new TimeOnly(21, 45), 3, _secondFolder, IncludeAttachments: false));
 
         await _backups.SetSecondFolderAsync(null);
         await Assert.That((await _backups.GetSettingsAsync()).SecondFolder).IsNull();
@@ -171,6 +172,34 @@ public sealed class BackupServiceTests : IDisposable
         await Assert.That(_store.List(_secondFolder).Select(backup => backup.CreatedAt))
             .IsEquivalentTo(_backups.List().Select(backup => backup.CreatedAt));
         await Assert.That(_store.List(_secondFolder)).Count().IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments(BackupKind.Daily, true)]
+    [Arguments(BackupKind.Manual, true)]
+    [Arguments(BackupKind.BeforeRestore, false)]
+    public async Task Leaves_attachments_out_by_choice_except_before_a_restore(BackupKind kind, bool leftOut)
+    {
+        await _backups.SetSecondFolderAsync(_secondFolder);
+        await Assert.That((await _backups.BackUpAsync(kind)).Backup.AttachmentsLeftOut).IsFalse();
+        await _backups.SetIncludeAttachmentsAsync(false);
+        _time.Advance(TimeSpan.FromMinutes(1));
+
+        var result = await _backups.BackUpAsync(kind);
+
+        await Assert.That(result.Backup.AttachmentsLeftOut).IsEqualTo(leftOut);
+        await Assert.That(result.Problem).IsNull();
+        await Assert.That(_store.List(_secondFolder)[0].AttachmentsLeftOut).IsEqualTo(leftOut);
+    }
+
+    [Test]
+    [Arguments(1, "1 attachment couldn't be backed up, because its file is missing or damaged.")]
+    [Arguments(2, "2 attachments couldn't be backed up, because their files are missing or damaged.")]
+    public async Task Reports_attachments_that_could_not_be_backed_up_without_failing_the_backup(int missing, string problem)
+    {
+        _store.MissingAttachments = missing;
+
+        await Assert.That((await _backups.BackUpAsync(BackupKind.Manual)).Problem).IsEqualTo(problem);
     }
 
     [Test]

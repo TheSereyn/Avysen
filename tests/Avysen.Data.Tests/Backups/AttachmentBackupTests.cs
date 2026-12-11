@@ -1,10 +1,14 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using Avysen.Core.Attachments;
 using Avysen.Core.Backups;
+using Avysen.Core.Settings;
+using Avysen.Core.Time;
 using Avysen.Data.Attachments;
 using Avysen.Data.Backups;
+using Avysen.Data.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -29,7 +33,7 @@ public class AttachmentBackupTests
         var manual = await attachments.AddAsync(new MemoryStream(_text), "manual.txt", "text/plain", _text.Length);
         await attachments.AddAsync(new MemoryStream(_text), "manual copy.txt", "text/plain", _text.Length);
 
-        var backup = await database.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await database.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
 
         var manifest = await BackupArchive.VerifyAsync(backup.Path, CancellationToken.None);
         await Assert.That(manifest.Files.Select(file => file.Path)).IsEquivalentTo(
@@ -54,10 +58,12 @@ public class AttachmentBackupTests
         File.Delete(folder.PathOf(missing.Hash));
         await File.WriteAllTextAsync(folder.PathOf(damaged.Hash), "changed");
 
-        var backup = await database.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var (backup, left) = await database.CreateBackupStore().CreateAsync(BackupKind.Manual);
 
+        await Assert.That(left).IsEqualTo(2);
         var manifest = await BackupArchive.VerifyAsync(backup.Path, CancellationToken.None);
         await Assert.That(manifest.Files.Select(file => file.Path)).IsEquivalentTo([BackupArchive.DatabaseEntry]);
+        await Assert.That(manifest.AttachmentsLeftOut).IsFalse();
     }
 
     [Test]
@@ -67,7 +73,7 @@ public class AttachmentBackupTests
         var attachments = Attachments(source);
         await attachments.AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
         await attachments.AddAsync(new MemoryStream(_text), "manual.txt", "text/plain", _text.Length);
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         // A clean install, holding an attachment of its own that the restore replaces.
         using var clean = await BackupStoreTests.MigratedAsync();
         await Attachments(clean).AddAsync(new MemoryStream("Only here"u8.ToArray()), "other.txt", "text/plain", 9);
@@ -82,13 +88,147 @@ public class AttachmentBackupTests
     }
 
     [Test]
+    public async Task Leaves_attachments_out_when_asked_and_says_so_in_the_manifest_the_name_and_the_list()
+    {
+        using var database = await BackupStoreTests.MigratedAsync();
+        var picture = await Attachments(database).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
+        // Not asked for, so it isn't missed either.
+        File.Delete(AttachmentFolder.InDirectory(database.DataDirectory).PathOf(picture.Hash));
+        var store = database.CreateBackupStore();
+
+        var (backup, left) = await store.CreateAsync(BackupKind.Daily, includeAttachments: false);
+
+        await Assert.That(left).IsEqualTo(0);
+        await Assert.That(Path.GetFileName(backup.Path)).IsEqualTo("avysen-backup-20261203T093000Z-daily-without-attachments.zip");
+        await Assert.That(store.List(store.Folder)).IsEquivalentTo([backup]);
+        await Assert.That(backup.AttachmentsLeftOut).IsTrue();
+        var manifest = await BackupArchive.VerifyAsync(backup.Path, CancellationToken.None);
+        await Assert.That(manifest.AttachmentsLeftOut).IsTrue();
+        await Assert.That(manifest.Files.Select(file => file.Path)).IsEquivalentTo([BackupArchive.DatabaseEntry]);
+        await Assert.That((await RestoreStore(database).CheckAsync(backup.Path)).AttachmentsLeftOut).IsTrue();
+    }
+
+    [Test]
+    public async Task Restoring_a_backup_without_attachments_keeps_those_there_now()
+    {
+        using var database = await BackupStoreTests.MigratedAsync();
+        await Attachments(database).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
+        var (backup, _) = await database.CreateBackupStore().CreateAsync(BackupKind.Manual, includeAttachments: false);
+        await Attachments(database).AddAsync(new MemoryStream(_text), "manual.txt", "text/plain", _text.Length);
+        var files = await HashesAsync(database);
+
+        await RestoreStore(database).StageAsync(backup.Path);
+        await Assert.That(PendingRestore(database).Apply()).IsTrue();
+
+        await Assert.That(await HashesAsync(database)).IsEquivalentTo(files);
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT Name FROM Attachments")).IsEquivalentTo(["garden.png"]);
+    }
+
+    [Test]
+    public async Task Restores_a_backup_without_attachments_into_a_clean_data_directory_where_they_are_then_missing()
+    {
+        using var source = await BackupStoreTests.MigratedAsync();
+        await Attachments(source).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
+        var (backup, _) = await source.CreateBackupStore().CreateAsync(BackupKind.Manual, includeAttachments: false);
+        using var clean = await BackupStoreTests.MigratedAsync();
+
+        await RestoreStore(clean).StageAsync(backup.Path);
+        await Assert.That(PendingRestore(clean).Apply()).IsTrue();
+
+        await Assert.That(await clean.CreateMigrator().MigrateAsync()).IsNull();
+        await Assert.That(RestoreStoreTests.Dump(clean.Location.DatabasePath)).IsEquivalentTo(RestoreStoreTests.Dump(source.Location.DatabasePath));
+        var (_, missing) = await clean.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        await Assert.That(missing).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task The_backup_taken_before_a_restore_undoes_it_with_attachments_left_out()
+    {
+        using var database = await BackupStoreTests.MigratedAsync();
+        var settings = new SettingsService(new SettingsStore(database));
+        using var backups = new BackupService(database.CreateBackupStore(), settings, new UserClock(database.Time));
+        await backups.SetIncludeAttachmentsAsync(false);
+        var old = (await backups.BackUpAsync(BackupKind.Manual)).Backup;
+        await Assert.That(old.AttachmentsLeftOut).IsTrue();
+        // Added since, so restoring leaves its file with no record, and housekeeping removes it.
+        var attachments = Attachments(database);
+        await attachments.AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
+        var rows = RestoreStoreTests.Dump(database.Location.DatabasePath);
+        var files = await HashesAsync(database);
+        var restore = new RestoreService(RestoreStore(database), backups, new AppRestart());
+
+        await restore.RestoreAsync(old.Path);
+        await Assert.That(PendingRestore(database).Apply()).IsTrue();
+        database.Time.Advance(TimeSpan.FromDays(2));
+        await new AttachmentCleanup(new AttachmentStore(database, AttachmentFolder.InDirectory(database.DataDirectory), database.Time), database.Time).RunAsync();
+        await Assert.That(await HashesAsync(database)).IsEmpty();
+
+        var before = backups.List().Single(backup => backup.Kind == BackupKind.BeforeRestore);
+        await Assert.That(before.AttachmentsLeftOut).IsFalse();
+        await restore.RestoreAsync(before.Path);
+        await Assert.That(PendingRestore(database).Apply()).IsTrue();
+
+        await Assert.That(await HashesAsync(database)).IsEquivalentTo(files);
+        await Assert.That(RestoreStoreTests.Dump(database.Location.DatabasePath)).IsEquivalentTo(rows);
+    }
+
+    [Test]
+    public async Task Reads_a_manifest_from_before_attachments_could_be_left_out_as_leaving_none_out()
+    {
+        using var folder = new TemporaryFolder();
+        using var source = await BackupStoreTests.MigratedAsync();
+        await Attachments(source).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
+        var (backup, _) = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        // The same archive, with the manifest as it was written before this property.
+        await using (var zip = await ZipFile.OpenAsync(backup.Path, ZipArchiveMode.Update))
+        {
+            var entry = zip.GetEntry(BackupManifest.FileName)!;
+            JsonNode json;
+            await using (var stream = await entry.OpenAsync())
+            {
+                json = (await JsonNode.ParseAsync(stream))!;
+            }
+
+            await Assert.That(json.AsObject().Remove("attachmentsLeftOut")).IsTrue();
+            entry.Delete();
+            await using var written = await zip.CreateEntry(BackupManifest.FileName).OpenAsync();
+            await written.WriteAsync(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        }
+
+        using var clean = await BackupStoreTests.MigratedAsync();
+        await Attachments(clean).AddAsync(new MemoryStream(_text), "manual.txt", "text/plain", _text.Length);
+
+        await Assert.That((await RestoreStore(clean).CheckAsync(backup.Path)).AttachmentsLeftOut).IsFalse();
+        await RestoreStore(clean).StageAsync(backup.Path);
+        await Assert.That(PendingRestore(clean).Apply()).IsTrue();
+
+        await Assert.That(await HashesAsync(clean)).IsEquivalentTo(await HashesAsync(source));
+    }
+
+    [Test]
+    public async Task Refuses_a_backup_holding_attachments_its_manifest_says_were_left_out()
+    {
+        using var folder = new TemporaryFolder();
+        using var source = await BackupStoreTests.MigratedAsync();
+        var picture = await Attachments(source).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
+        var (backup, _) = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var unpacked = Path.Combine(folder.Path, "unpacked");
+        var manifest = await BackupArchive.ExtractAsync(backup.Path, unpacked, CancellationToken.None);
+        var repacked = Path.Combine(folder.Path, "repacked.zip");
+        var entries = new[] { BackupArchive.DatabaseEntry, $"attachments/{picture.Hash}" };
+        await BackupArchive.WriteAsync(repacked, manifest with { AttachmentsLeftOut = true }, entries.ToDictionary(entry => entry, entry => Path.Combine(unpacked, entry)), CancellationToken.None);
+
+        await Assert.That(() => RestoreStore(source).CheckAsync(repacked)).Throws<BackupException>().WithMessageContaining("its manifest says were left out");
+    }
+
+    [Test]
     [MethodDataSource(typeof(RestoreStoreTests), nameof(RestoreStoreTests.ReleasedVersions))]
     public async Task Restores_a_backup_from_before_attachments_with_none(string version)
     {
         using var old = new TemporaryDatabase();
         Directory.CreateDirectory(old.DataDirectory);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", $"avysen-{version}.db"), old.Location.DatabasePath);
-        var backup = await old.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await old.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var current = await BackupStoreTests.MigratedAsync();
         await Attachments(current).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
 
@@ -110,7 +250,7 @@ public class AttachmentBackupTests
     {
         using var folder = new TemporaryFolder();
         using var source = await BackupStoreTests.MigratedAsync();
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         var unpacked = Path.Combine(folder.Path, "unpacked");
         var manifest = await BackupArchive.ExtractAsync(backup.Path, unpacked, CancellationToken.None);
         var extra = Path.Combine(folder.Path, "extra");
@@ -133,7 +273,7 @@ public class AttachmentBackupTests
     {
         using var source = await BackupStoreTests.MigratedAsync();
         await Attachments(source).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var current = await BackupStoreTests.MigratedAsync();
         await Attachments(current).AddAsync(new MemoryStream(_text), "manual.txt", "text/plain", _text.Length);
         await RestoreStore(current).StageAsync(backup.Path);
@@ -150,7 +290,7 @@ public class AttachmentBackupTests
     {
         using var source = await BackupStoreTests.MigratedAsync();
         await Attachments(source).AddAsync(new MemoryStream(_png), "garden.png", "image/png", _png.Length);
-        var backup = await source.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await source.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
         using var current = await BackupStoreTests.MigratedAsync();
         await Attachments(current).AddAsync(new MemoryStream(_text), "manual.txt", "text/plain", _text.Length);
         await RestoreStore(current).StageAsync(backup.Path);

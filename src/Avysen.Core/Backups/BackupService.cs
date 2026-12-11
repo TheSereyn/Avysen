@@ -19,6 +19,8 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
     public static readonly SettingKey<int> KeepSetting = new("backup.keep", 10);
     public static readonly SettingKey<string?> SecondFolderSetting = new("backup.secondFolder", null);
 
+    public static readonly SettingKey<bool> IncludeAttachmentsSetting = new("backup.includeAttachments", true);
+
     public static readonly TimeOnly DefaultTime = new(12, 0);
 
     private readonly SemaphoreSlim _running = new(1, 1);
@@ -35,7 +37,7 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
             : DefaultTime;
         var keep = Math.Clamp(await settings.GetAsync(KeepSetting, cancellationToken), MinimumKept, MaximumKept);
         var secondFolder = await settings.GetAsync(SecondFolderSetting, cancellationToken);
-        return new BackupSettings(time, keep, string.IsNullOrWhiteSpace(secondFolder) ? null : secondFolder);
+        return new BackupSettings(time, keep, string.IsNullOrWhiteSpace(secondFolder) ? null : secondFolder, await settings.GetAsync(IncludeAttachmentsSetting, cancellationToken));
     }
 
     /// <summary>Sets the local time of day the daily backup runs, to the minute.</summary>
@@ -78,6 +80,13 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
         await RaiseChangedAsync();
     }
 
+    /// <summary>Sets whether backups include attachments. The one taken before a restore always does.</summary>
+    public async Task SetIncludeAttachmentsAsync(bool include, CancellationToken cancellationToken = default)
+    {
+        await settings.SetAsync(IncludeAttachmentsSetting, include, cancellationToken);
+        await RaiseChangedAsync();
+    }
+
     /// <summary>The backups in the data directory's backup folder, newest first.</summary>
     /// <exception cref="BackupException">The folder couldn't be read.</exception>
     public IReadOnlyList<Backup> List() => store.List(store.Folder);
@@ -85,8 +94,8 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
     /// <summary>
     /// Takes a backup, then copies it to the second folder if one is set. A new daily backup then
     /// prunes daily backups beyond the number to keep in each folder; other kinds prune nothing, so
-    /// a backup being restored can't be pruned by the backup taken first. A failed copy, or an old
-    /// backup that can't be removed, is reported in the result, not thrown: the new backup is safe.
+    /// a backup being restored can't be pruned by the backup taken first. An attachment that is missing or
+    /// damaged, a failed copy, or an old backup that can't be removed is reported in the result, not thrown.
     /// </summary>
     /// <exception cref="BackupException">The backup could not be taken; nothing was pruned.</exception>
     public async Task<BackupResult> BackUpAsync(BackupKind kind, CancellationToken cancellationToken = default)
@@ -96,9 +105,18 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
         try
         {
             var current = await GetSettingsAsync(cancellationToken);
-            var backup = await store.CreateAsync(kind, cancellationToken);
+            // A restore can replace attachments, or leave them with no record and so to be removed, and only the
+            // backup taken first brings them back.
+            var (backup, missing) = await store.CreateAsync(kind, current.IncludeAttachments || kind == BackupKind.BeforeRestore, cancellationToken);
             var prune = kind == BackupKind.Daily;
             List<string> problems = [];
+            if (missing > 0)
+            {
+                problems.Add(missing == 1
+                    ? "1 attachment couldn't be backed up, because its file is missing or damaged."
+                    : $"{missing} attachments couldn't be backed up, because their files are missing or damaged.");
+            }
+
             if (prune && !Prune(store.Folder, current.Keep))
             {
                 problems.Add("Some old backups couldn't be removed. The logs have the details.");
@@ -220,5 +238,5 @@ public sealed class BackupService(IBackupStore store, SettingsService settings, 
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }
 
-/// <summary>The backup settings: the daily time in the user's zone, how many daily backups to keep, and the second folder.</summary>
-public sealed record BackupSettings(TimeOnly Time, int Keep, string? SecondFolder);
+/// <summary>The backup settings: the daily time in the user's zone, how many daily backups to keep, the second folder, and whether attachments go in.</summary>
+public sealed record BackupSettings(TimeOnly Time, int Keep, string? SecondFolder, bool IncludeAttachments = true);

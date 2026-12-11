@@ -18,7 +18,7 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
 
     public string Folder { get; } = Path.Combine(Path.GetDirectoryName(location.DatabasePath)!, FolderName);
 
-    public async Task<Backup> CreateAsync(BackupKind kind, CancellationToken cancellationToken = default)
+    public async Task<TakenBackup> CreateAsync(BackupKind kind, bool includeAttachments = true, CancellationToken cancellationToken = default)
     {
         var now = time.GetUtcNow();
         var createdAt = new DateTimeOffset(now.Ticks - (now.Ticks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
@@ -28,13 +28,13 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
         try
         {
             Directory.CreateDirectory(Folder);
-            var path = AvailablePath(Folder, createdAt, kind);
+            var path = AvailablePath(Folder, createdAt, kind, !includeAttachments);
             archive = path + Partial;
             database = Path.ChangeExtension(path, ".db") + Partial;
             await DatabaseSnapshot.TakeAsync(location.ConnectionString, database, cancellationToken);
             var sources = new Dictionary<string, string> { [BackupArchive.DatabaseEntry] = database };
             var files = new List<BackupFile> { await BackupArchive.DescribeAsync(BackupArchive.DatabaseEntry, database, cancellationToken) };
-            files.AddRange(await DescribeAttachmentsAsync(database, sources, cancellationToken));
+            var missing = includeAttachments ? await AddAttachmentsAsync(database, files, sources, cancellationToken) : 0;
             var manifest = new BackupManifest(
                 BackupManifest.CurrentFormat,
                 BackupNames.KindName(kind),
@@ -42,13 +42,14 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
                 options.AppVersion,
                 await DatabaseSnapshot.SchemaVersionAsync(database, cancellationToken),
                 await DatabaseSnapshot.CountRecordsAsync(database, cancellationToken),
-                files);
+                files,
+                AttachmentsLeftOut: !includeAttachments);
 
             await BackupArchive.WriteAsync(archive, manifest, sources, cancellationToken);
             await BackupArchive.VerifyAsync(archive, cancellationToken);
             File.Move(archive, path);
             LogCreated(BackupNames.KindName(kind));
-            return new Backup(path, createdAt, kind, new FileInfo(path).Length);
+            return new TakenBackup(new Backup(path, createdAt, kind, new FileInfo(path).Length, !includeAttachments), missing);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -67,7 +68,7 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
         string? partial = null;
         try
         {
-            var path = AvailablePath(folder, backup.CreatedAt, backup.Kind);
+            var path = AvailablePath(folder, backup.CreatedAt, backup.Kind, backup.AttachmentsLeftOut);
             partial = path + Partial;
             await using (var source = new FileStream(backup.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
             await using (var destination = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
@@ -102,8 +103,8 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
         try
         {
             return [.. new DirectoryInfo(folder).EnumerateFiles("avysen-backup-*" + BackupNames.Extension)
-                .Select(file => BackupNames.TryParse(file.Name, out var createdAt, out var kind)
-                    ? new Backup(file.FullName, createdAt, kind, file.Length)
+                .Select(file => BackupNames.TryParse(file.Name, out var createdAt, out var kind, out var attachmentsLeftOut)
+                    ? new Backup(file.FullName, createdAt, kind, file.Length, attachmentsLeftOut)
                     : null)
                 .OfType<Backup>()
                 .OrderByDescending(backup => backup.CreatedAt)
@@ -132,14 +133,13 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
     }
 
     /// <summary>
-    /// The attachments the snapshot records, each file once, as they are in the attachments folder. Files are named by
+    /// Adds the attachments the snapshot records to the files to back up, each file once, as they are in the attachments folder. Files are named by
     /// their bytes and never change, so they can be read while the app runs. One that is missing, or whose bytes no
-    /// longer match its name, is left out and counted in the log rather than stopping the backup.
+    /// longer match its name, is left out rather than stopping the backup. Gives how many were.
     /// </summary>
-    private async Task<List<BackupFile>> DescribeAttachmentsAsync(string database, Dictionary<string, string> sources, CancellationToken cancellationToken)
+    private async Task<int> AddAttachmentsAsync(string database, List<BackupFile> files, Dictionary<string, string> sources, CancellationToken cancellationToken)
     {
         var folder = AttachmentFolder.InDirectory(Path.GetDirectoryName(location.DatabasePath)!);
-        var files = new List<BackupFile>();
         var left = 0;
         foreach (var hash in await DatabaseSnapshot.AttachmentHashesAsync(database, cancellationToken))
         {
@@ -167,14 +167,14 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
             LogAttachmentsLeftOut(left);
         }
 
-        return files;
+        return left;
     }
 
-    private static string AvailablePath(string folder, DateTimeOffset createdAt, BackupKind kind)
+    private static string AvailablePath(string folder, DateTimeOffset createdAt, BackupKind kind, bool attachmentsLeftOut)
     {
         for (var number = 1; ; number++)
         {
-            var path = Path.Combine(folder, BackupNames.FileName(createdAt, kind, number));
+            var path = Path.Combine(folder, BackupNames.FileName(createdAt, kind, number, attachmentsLeftOut));
             if (!File.Exists(path) && !File.Exists(path + Partial))
             {
                 return path;

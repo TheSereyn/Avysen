@@ -27,6 +27,12 @@
                 <Field Label="Daily backups to keep" For="backup-keep" Hint="Older daily backups are deleted once a new one is safely written. Other backups are kept until you delete them.">
                     <NumberInput min="@BackupService.MinimumKept" max="@BackupService.MaximumKept" Value="_settings.Keep" ValueChanged="SetKeepAsync" />
                 </Field>
+                <Field Label="Attachments" For="backup-attachments" Hint="Images and files in your pages. Leaving them out makes backups smaller, but a backup can't bring them back.">
+                    <Select TValue="string" Value="@(_settings.IncludeAttachments ? Included : LeftOut)" ValueChanged="SetAttachmentsAsync">
+                        <option value="@Included">Included</option>
+                        <option value="@LeftOut">Left out</option>
+                    </Select>
+                </Field>
             </div>
 
             <div class="second">
@@ -73,7 +79,7 @@
                 {
                     <li @key="backup.Path">
                         <time datetime="@backup.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@TaskFormat.When(backup.CreatedAt, Clock)</time>
-                        <span class="kind">@BackupFormat.Kind(backup.Kind)</span>
+                        <span class="kind">@BackupFormat.Kind(backup)</span>
                         <span class="size">@BackupFormat.Size(backup.Size)</span>
                         <Button Small aria-label="@($"Restore the backup from {TaskFormat.When(backup.CreatedAt, Clock)}")"
                                 @onclick="() => CheckAsync(backup.Path)" disabled="@_working">Restore…</Button>
@@ -105,6 +111,10 @@
                 <Message role="group" aria-labelledby="restore-question">
                     <ChildContent>
                         <p id="restore-question"><strong>Restore the backup from @TaskFormat.When(restoring.Details.CreatedAt, Clock)?</strong></p>
+                        @if (restoring.Details.AttachmentsLeftOut)
+                        {
+                            <p>It holds no attachments. Images and files that are still on this computer stay, and any that aren't will be missing from your pages.</p>
+                        }
                         <p>@Describe(restoring.Details) Your data as it is now is backed up first, then @(Restore.CanRestart ? "Avysen restarts with the restored data." : "the restore finishes when you restart Avysen.")</p>
                     </ChildContent>
                     <Actions>
@@ -118,6 +128,9 @@
                 <Message Kind="MessageKind.Error">@_restoreError</Message>
             }
         </text>;
+
+    private const string Included = "included";
+    private const string LeftOut = "left-out";
 
     // The path of the backup chosen to restore. The question, or what's wrong with it, shows beside it.
     private string? _chosen;
@@ -195,6 +208,8 @@
 
         await SaveAsync(() => Backups.SetKeepAsync(number));
     }
+
+    private Task SetAttachmentsAsync(string? choice) => SaveAsync(() => Backups.SetIncludeAttachmentsAsync(choice != LeftOut));
 
     private async Task ChooseSecondFolderAsync()
     {

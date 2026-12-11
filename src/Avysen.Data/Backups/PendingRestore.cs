@@ -60,11 +60,11 @@ public sealed partial class PendingRestore(DatabaseLocation location, ILogger<Pe
         return true;
     }
 
-    /// <summary>Removes anything staged, ready or not.</summary>
     /// <summary>
     /// Puts the staged attachments in place of those there now, which go with the staging folder. Each step is a
     /// rename on one disk, and one that is interrupted is finished at the next start: once the staged folder has
-    /// moved, this does nothing more, so it never moves the restored attachments away.
+    /// moved, this does nothing more, so it never moves the restored attachments away. A backup taken without
+    /// attachments stages no folder, and those there now stay.
     /// </summary>
     private void SwapAttachments(string staging)
     {
@@ -90,6 +90,7 @@ public sealed partial class PendingRestore(DatabaseLocation location, ILogger<Pe
         LogAttachmentsSwapped();
     }
 
+    /// <summary>Removes anything staged, ready or not.</summary>
     public static void Discard(DatabaseLocation location)
     {
         var staging = StagingFolder(location);

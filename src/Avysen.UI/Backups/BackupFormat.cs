@@ -15,6 +15,9 @@ public static class BackupFormat
         _ => kind.ToString(),
     };
 
+    /// <summary>"Daily", or "Daily, without attachments".</summary>
+    public static string Kind(Backup backup) => Kind(backup.Kind) + (backup.AttachmentsLeftOut ? ", without attachments" : "");
+
     /// <summary>"820 KB" or "1.4 MB", in the culture's number format.</summary>
     public static string Size(long bytes) => bytes switch
     {

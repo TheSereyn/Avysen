@@ -14,11 +14,15 @@ public enum BackupKind
 /// <param name="CreatedAt">When it was taken, to the second, in UTC.</param>
 /// <param name="Kind">Why it was taken.</param>
 /// <param name="Size">The archive's size in bytes.</param>
-public sealed record Backup(string Path, DateTimeOffset CreatedAt, BackupKind Kind, long Size);
+/// <param name="AttachmentsLeftOut">Whether it was taken without attachments, by the user's choice.</param>
+public sealed record Backup(string Path, DateTimeOffset CreatedAt, BackupKind Kind, long Size, bool AttachmentsLeftOut = false);
+
+/// <summary>A backup just taken, and how many attachments couldn't go in it because their files are missing or damaged.</summary>
+public sealed record TakenBackup(Backup Backup, int MissingAttachments = 0);
 
 /// <summary>
-/// A finished backup, and what went wrong after it was taken, if anything did: copying it to the
-/// second folder, or removing old daily backups. The words can be shown as they are.
+/// A finished backup, and what went wrong, if anything did: attachments whose files are missing or damaged,
+/// copying it to the second folder, or removing old daily backups. The words can be shown as they are.
 /// </summary>
 public sealed record BackupResult(Backup Backup, string? Problem);
 

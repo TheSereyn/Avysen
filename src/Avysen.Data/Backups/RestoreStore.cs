@@ -21,7 +21,7 @@ public sealed partial class RestoreStore(
         var manifest = await ReadAsync(archivePath, extractTo: null, cancellationToken);
         CheckFiles(manifest);
         await CheckSchemaAsync(manifest, cancellationToken);
-        return new BackupDetails(manifest.CreatedAt, manifest.ParsedKind!.Value, manifest.AppVersion, manifest.Records.Values.Sum());
+        return new BackupDetails(manifest.CreatedAt, manifest.ParsedKind!.Value, manifest.AppVersion, manifest.Records.Values.Sum(), manifest.AttachmentsLeftOut);
     }
 
     public async Task StageAsync(string archivePath, CancellationToken cancellationToken = default)
@@ -35,8 +35,12 @@ public sealed partial class RestoreStore(
             await CheckSchemaAsync(manifest, cancellationToken);
 
             // The attachments come in together with the database, replacing those there now; a backup from before
-            // attachments has none, so it replaces them with none.
-            Directory.CreateDirectory(Path.Combine(staging, BackupArchive.AttachmentsFolder));
+            // attachments has none, so it replaces them with none. One taken without them stages no folder, and
+            // those there now stay.
+            if (!manifest.AttachmentsLeftOut)
+            {
+                Directory.CreateDirectory(Path.Combine(staging, BackupArchive.AttachmentsFolder));
+            }
 
             var database = Path.Combine(staging, BackupArchive.DatabaseEntry);
             await CheckStagedAsync(database, manifest, cancellationToken);
@@ -70,13 +74,17 @@ public sealed partial class RestoreStore(
         }
     }
 
-    /// <summary>Refuses a database from a newer version, or one that isn't Avysen's.</summary>
     /// <summary>
     /// A backup holds the database and attachments, each named by its SHA-256, which the archive has checked its
     /// bytes against. Anything else is refused.
     /// </summary>
     private void CheckFiles(BackupManifest manifest)
     {
+        if (manifest.AttachmentsLeftOut && manifest.Files.Count > 1)
+        {
+            throw Refused("This backup can't be restored. It holds files its manifest says were left out.");
+        }
+
         var prefix = BackupArchive.AttachmentsFolder + "/";
         foreach (var file in manifest.Files)
         {
@@ -88,6 +96,7 @@ public sealed partial class RestoreStore(
         }
     }
 
+    /// <summary>Refuses a database from a newer version, or one that isn't Avysen's.</summary>
     private async Task CheckSchemaAsync(BackupManifest manifest, CancellationToken cancellationToken)
     {
         if (manifest.SchemaVersion is not { } schema)

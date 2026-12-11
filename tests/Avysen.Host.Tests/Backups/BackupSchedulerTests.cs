@@ -160,6 +160,18 @@ public sealed class BackupSchedulerTests : IDisposable
         await Assert.That(_notices.Single()).IsEqualTo(("Backup needs attention", "Today's backup was taken. Some old backups couldn't be removed. The logs have the details."));
     }
 
+    [Test]
+    public async Task Says_when_attachments_could_not_be_backed_up()
+    {
+        _store.MissingAttachments = 3;
+
+        await _scheduler.StartAsync(CancellationToken.None);
+        await Until(() => _notices.Count == 1);
+
+        await _scheduler.StopAsync(CancellationToken.None);
+        await Assert.That(_notices.Single()).IsEqualTo(("Backup needs attention", "Today's backup was taken. 3 attachments couldn't be backed up, because their files are missing or damaged."));
+    }
+
     /// <summary>Moves the fake clock in steps no longer than the scheduler's longest wait, letting it run between them.</summary>
     private async Task Advance(TimeSpan by)
     {
@@ -219,11 +231,13 @@ public sealed class BackupSchedulerTests : IDisposable
 
         public bool FailDeletes { get; set; }
 
+        public int MissingAttachments { get; set; }
+
         public int Attempts { get; private set; }
 
         public void Add(DateTimeOffset at) => _backups.Add(new Backup(Path.Combine(Folder, $"{at.Ticks}"), at, BackupKind.Daily, 1));
 
-        public Task<Backup> CreateAsync(BackupKind kind, CancellationToken cancellationToken = default)
+        public Task<TakenBackup> CreateAsync(BackupKind kind, bool includeAttachments = true, CancellationToken cancellationToken = default)
         {
             Attempts++;
             if (Throw is { } exception)
@@ -240,7 +254,7 @@ public sealed class BackupSchedulerTests : IDisposable
             Taken.Add((kind, at));
             var backup = new Backup(Path.Combine(Folder, $"{at.Ticks}-{Taken.Count}"), at, kind, 1);
             _backups.Add(backup);
-            return Task.FromResult(backup);
+            return Task.FromResult(new TakenBackup(backup, MissingAttachments));
         }
 
         public Task<Backup> CopyAsync(Backup backup, string folder, CancellationToken cancellationToken = default) => Task.FromResult(backup);

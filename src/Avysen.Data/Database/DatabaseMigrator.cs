@@ -1,5 +1,7 @@
 using Avysen.Core.Backups;
+using Avysen.Core.Settings;
 using Avysen.Data.Backups;
+using Avysen.Data.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -41,7 +43,7 @@ public sealed partial class DatabaseMigrator(
         {
             try
             {
-                copy = (await backups.CreateAsync(BackupKind.BeforeMigration, cancellationToken)).Path;
+                copy = (await backups.CreateAsync(BackupKind.BeforeMigration, await IncludesAttachmentsAsync(cancellationToken), cancellationToken)).Backup.Path;
             }
             catch (BackupException exception)
             {
@@ -71,6 +73,20 @@ public sealed partial class DatabaseMigrator(
         await UseWriteAheadLogAsync(cancellationToken);
         LogMigrated(pending.Length);
         return copy;
+    }
+
+    /// <summary>Whether the user wants attachments in backups, read from the database before it is migrated.</summary>
+    private async Task<bool> IncludesAttachmentsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await new SettingsService(new SettingsStore(contextFactory)).GetAsync(BackupService.IncludeAttachmentsSetting, cancellationToken);
+        }
+        catch (SqliteException)
+        {
+            // Its settings aren't in a form this version reads before migrating, so the backup holds everything.
+            return true;
+        }
     }
 
     private async Task RestoreAsync(string? copy, CancellationToken cancellationToken)

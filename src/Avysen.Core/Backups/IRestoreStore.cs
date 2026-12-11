@@ -15,5 +15,5 @@ public interface IRestoreStore
     Task StageAsync(string archivePath, CancellationToken cancellationToken = default);
 }
 
-/// <summary>What a checked backup holds, for the user to confirm before restoring it.</summary>
-public sealed record BackupDetails(DateTimeOffset CreatedAt, BackupKind Kind, string AppVersion, long Records);
+/// <summary>What a checked backup holds, for the user to confirm before restoring it. One taken without attachments leaves those there now as they are.</summary>
+public sealed record BackupDetails(DateTimeOffset CreatedAt, BackupKind Kind, string AppVersion, long Records, bool AttachmentsLeftOut = false);

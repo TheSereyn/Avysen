@@ -15,7 +15,7 @@ public class BackupStoreTests
         await new SettingsStore(database).SaveValueAsync("synthetic.setting", "\"one\"");
         var store = database.CreateBackupStore();
 
-        var backup = await store.CreateAsync(BackupKind.Manual);
+        var backup = (await store.CreateAsync(BackupKind.Manual)).Backup;
 
         await Assert.That(backup.Path).IsEqualTo(Path.Combine(database.BackupDirectory, "avysen-backup-20261203T093000Z-manual.zip"));
         await Assert.That(backup.CreatedAt).IsEqualTo(new DateTimeOffset(2026, 12, 3, 9, 30, 0, TimeSpan.Zero));
@@ -55,7 +55,7 @@ public class BackupStoreTests
         await Assert.That(new FileInfo(database.Location.DatabasePath + "-wal").Length).IsGreaterThan(0);
         await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "PRAGMA journal_mode").Single()).IsEqualTo("wal");
 
-        var backup = await database.CreateBackupStore().CreateAsync(BackupKind.Manual);
+        var backup = (await database.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
 
         var unpacked = await UnpackAsync(database, backup);
         await Assert.That(TemporaryDatabase.Query(unpacked, "SELECT Key FROM Settings")).IsEquivalentTo(["synthetic.wal"]);
@@ -67,9 +67,9 @@ public class BackupStoreTests
         using var database = await MigratedAsync();
         var store = database.CreateBackupStore();
 
-        var first = await store.CreateAsync(BackupKind.Manual);
+        var first = (await store.CreateAsync(BackupKind.Manual)).Backup;
         database.Time.Advance(TimeSpan.FromMilliseconds(400));
-        var second = await store.CreateAsync(BackupKind.Manual);
+        var second = (await store.CreateAsync(BackupKind.Manual)).Backup;
 
         await Assert.That(Path.GetFileName(first.Path)).IsEqualTo("avysen-backup-20261203T093000Z-manual.zip");
         await Assert.That(Path.GetFileName(second.Path)).IsEqualTo("avysen-backup-20261203T093000Z-manual-2.zip");
@@ -93,7 +93,7 @@ public class BackupStoreTests
     {
         using var database = await MigratedAsync();
         var store = database.CreateBackupStore();
-        var backup = await store.CreateAsync(BackupKind.Daily);
+        var backup = (await store.CreateAsync(BackupKind.Daily)).Backup;
         var second = Directory.CreateDirectory(Path.Combine(database.DataDirectory, "second")).FullName;
 
         var copy = await store.CopyAsync(backup, second);
@@ -108,7 +108,7 @@ public class BackupStoreTests
     {
         using var database = await MigratedAsync();
         var store = database.CreateBackupStore();
-        var backup = await store.CreateAsync(BackupKind.Daily);
+        var backup = (await store.CreateAsync(BackupKind.Daily)).Backup;
 
         await Assert.That(() => store.CopyAsync(backup, Path.Combine(database.DataDirectory, "missing"))).Throws<BackupException>();
     }
@@ -118,9 +118,9 @@ public class BackupStoreTests
     {
         using var database = await MigratedAsync();
         var store = database.CreateBackupStore();
-        var older = await store.CreateAsync(BackupKind.Daily);
+        var older = (await store.CreateAsync(BackupKind.Daily)).Backup;
         database.Time.Advance(TimeSpan.FromDays(1));
-        var newer = await store.CreateAsync(BackupKind.Manual);
+        var newer = (await store.CreateAsync(BackupKind.Manual)).Backup;
         await File.WriteAllTextAsync(Path.Combine(database.BackupDirectory, "avysen-before-migration-20261101T090000Z.db"), "");
         await File.WriteAllTextAsync(Path.Combine(database.BackupDirectory, "avysen-backup-20261205T090000Z-daily.zip.partial"), "");
         await File.WriteAllTextAsync(Path.Combine(database.BackupDirectory, "notes.zip"), "");
@@ -134,7 +134,7 @@ public class BackupStoreTests
     {
         using var database = await MigratedAsync();
         var store = database.CreateBackupStore();
-        var backup = await store.CreateAsync(BackupKind.Daily);
+        var backup = (await store.CreateAsync(BackupKind.Daily)).Backup;
 
         store.Delete(backup);
 
@@ -146,7 +146,7 @@ public class BackupStoreTests
     {
         using var database = await MigratedAsync();
         var store = database.CreateBackupStore();
-        var backup = await store.CreateAsync(BackupKind.Daily);
+        var backup = (await store.CreateAsync(BackupKind.Daily)).Backup;
 
         // Held open without sharing on Windows, as a sync client might; a read-only folder elsewhere.
         await using var held = OperatingSystem.IsWindows() ? new FileStream(backup.Path, FileMode.Open, FileAccess.Read, FileShare.None) : null;

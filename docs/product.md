@@ -59,7 +59,7 @@ These eight workflows define "done" for the MVP. Each one is an end-to-end accep
 5. **Reuse knowledge.** Link one page from two projects. Both show it, there is one record, and its backlinks list both projects.
 6. **Plan time.** Drag a task onto the week view to create a work block. Moving the block never changes the due date. Add a repeating event. Receive a reminder notification with the window closed and the app in the tray.
 7. **Find anything.** Ctrl+K finds pages, tasks, projects and areas by title. Full search finds text inside pages and notes.
-8. **Stay safe.** A backup runs daily without being asked. Restoring a backup into a clean install brings everything back, including attachments. A project exported to Markdown reads correctly in any text editor.
+8. **Stay safe.** A backup runs daily without being asked. Restoring a backup into a clean install brings everything back, including attachments, unless the user chose to leave them out of backups. A backup says when it has none, and when one couldn't be backed up. A project exported to Markdown reads correctly in any text editor.
 
 ## Keyboard
 
