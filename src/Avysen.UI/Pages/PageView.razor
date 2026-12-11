@@ -8,6 +8,7 @@
 @inject ToastService Toasts
 @inject AttachmentService Attachments
 @inject PageExportService Export
+@inject CaptureService Captures
 @inject IJSRuntime JS
 @inject ILogger<PageView> Logger
 
@@ -83,6 +84,22 @@ else if (_node is not null)
                         <li><a href="@($"pages/{source.Id}")">@source.Title</a></li>
                     }
                 </ul>
+            </Section>
+        }
+
+        @if (_origin is not null)
+        {
+            <Section Heading="Origin" Id="origin-heading">
+                <MarginList>
+                    <MarginRow>
+                        <Margin>
+                            <span class="visually-hidden">Captured </span><MarginTime Instant="_origin.CreatedAt" />
+                        </Margin>
+                        <ChildContent>
+                            <blockquote><CapturedText Capture="_origin" /></blockquote>
+                        </ChildContent>
+                    </MarginRow>
+                </MarginList>
             </Section>
         }
 
@@ -210,6 +227,9 @@ else if (_node is not null)
     // While "Create task here" waits for the new task's title: its outcome, the task's ID or null.
     private TaskCompletionSource<Guid?>? _creatingTask;
     private IReadOnlyList<LibraryPage> _backlinks = [];
+
+    /// <summary>The capture the page was made from, if it was.</summary>
+    private Capture? _origin;
     private Func<ReadOnlyMemory<byte>, Task<DocumentSaveResult>>? _save;
     private DocumentEditor? _editor;
     private DocumentSaveStatus _saveStatus;
@@ -383,6 +403,7 @@ else if (_node is not null)
         _hiddenArea = page.AreaId is { } areaId && AreaTree.Find(areaId) is null ? await Areas.FindAsync(areaId) : null;
         _moveTargets = await Pages.GetMoveTargetsAsync(page);
         _backlinks = await Pages.GetBacklinksAsync(page);
+        _origin = await Captures.FindOriginAsync(page);
     }
 
     private Task RenameAsync() =>

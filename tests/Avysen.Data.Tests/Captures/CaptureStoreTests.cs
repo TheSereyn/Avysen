@@ -1,12 +1,14 @@
 using System.Data.Common;
 using Avysen.Core.Areas;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Records;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.Data.Areas;
 using Avysen.Data.Captures;
 using Avysen.Data.Database;
+using Avysen.Data.Pages;
 using Avysen.Data.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -109,6 +111,57 @@ public class CaptureStoreTests
     }
 
     [Test]
+    public async Task Processing_into_a_page_writes_the_page_its_content_the_capture_state_and_the_output_together()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (captures, service) = Services(database);
+        var area = new Area { Name = "Home" };
+        await new AreaStore(database).AddAsync(area);
+        var capture = await service.CaptureAsync("Fence repair\nPosts are rotten.", "https://example.com/fencing");
+        database.Time.Advance(TimeSpan.FromHours(2));
+
+        var page = await service.ProcessIntoPageAsync(capture, "Fence repair", area.Id);
+
+        var pages = new PageService(new PageStore(database), new AreaStore(database), database.Time);
+        var stored = (await pages.FindAsync(page.Id))!;
+        await Assert.That((stored.Title, stored.AreaId)).IsEqualTo(("Fence repair", (Guid?)area.Id));
+        var content = await pages.GetContentAsync(stored);
+        await Assert.That(content.Json).Contains("\"text\":\"Posts are rotten.\"");
+        await Assert.That(content.Json).Contains("\"href\":\"https://example.com/fencing\"");
+        var processed = (await captures.FindAsync(capture.Id))!;
+        await Assert.That((processed.State, processed.ProcessedAt)).IsEqualTo((CaptureState.Processed, (DateTimeOffset?)database.Time.GetUtcNow()));
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT Kind || ',' || RecordId FROM CaptureOutputs").Single())
+            .IsEqualTo($"1,{page.Id.ToString().ToUpperInvariant()}");
+        await Assert.That((await service.FindOriginAsync(stored))!.Id).IsEqualTo(capture.Id);
+    }
+
+    [Test]
+    public async Task A_failure_part_way_through_processing_into_a_page_leaves_nothing_half_written()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var capture = await Services(database).Service.CaptureAsync("Fence repair\nPosts are rotten.");
+
+        // The last row written, the link from the capture to its page, fails.
+        var failing = new FailingContextFactory(database, "INSERT INTO \"CaptureOutputs\"");
+        var (_, service) = Services(failing);
+        await Assert.That(() => service.ProcessIntoPageAsync(capture, "Fence repair", null)).Throws<DbUpdateException>();
+
+        await Assert.That(failing.Failures).IsEqualTo(1);
+        foreach (var table in new[] { "Pages", "PageContents", "CaptureOutputs" })
+        {
+            await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, $"SELECT COUNT(*) FROM {table}").Single()).IsEqualTo("0");
+        }
+
+        var stored = (await new CaptureStore(database).FindAsync(capture.Id))!;
+        await Assert.That((stored.State, stored.Revision)).IsEqualTo((CaptureState.New, 1));
+        await Assert.That(capture.State).IsEqualTo(CaptureState.New);
+
+        // Nothing is left over to get in the way of trying again.
+        var page = await Services(database).Service.ProcessIntoPageAsync(capture, "Fence repair", null);
+        await Assert.That(await new PageStore(database).FindAsync(page.Id)).IsNotNull();
+    }
+
+    [Test]
     public async Task Processing_a_capture_changed_elsewhere_saves_nothing()
     {
         using var database = await MigratedDatabaseAsync();
@@ -158,7 +211,8 @@ public class CaptureStoreTests
         var store = new CaptureStore(contexts);
         var clock = new UserClock(time);
         var tasks = new TaskService(new TaskStore(contexts), new AreaStore(contexts), clock);
-        return (store, new CaptureService(store, tasks, clock));
+        var pages = new PageService(new PageStore(contexts), new AreaStore(contexts), time);
+        return (store, new CaptureService(store, tasks, pages, clock));
     }
 
     private static async Task<TemporaryDatabase> MigratedDatabaseAsync()

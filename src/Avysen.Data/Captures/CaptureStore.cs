@@ -1,4 +1,5 @@
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 using Avysen.Data.Database;
 using Avysen.Data.Records;
@@ -50,6 +51,19 @@ public sealed class CaptureStore(IDbContextFactory<AvysenDbContext> contextFacto
         context.TaskActivity.AddRange(activity);
         context.Captures.Update(capture);
         context.CaptureOutputs.Add(new CaptureOutput { CaptureId = capture.Id, Kind = CaptureOutputKind.Task, RecordId = task.Id });
+        // One SaveChanges is one transaction: all of it is written, or none of it.
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        // Adding gives the page its ID, which its content and the output then refer to.
+        context.Pages.Add(page);
+        content.Id = page.Id;
+        context.PageContents.Add(content);
+        context.Captures.Update(capture);
+        context.CaptureOutputs.Add(new CaptureOutput { CaptureId = capture.Id, Kind = CaptureOutputKind.Page, RecordId = page.Id });
         // One SaveChanges is one transaction: all of it is written, or none of it.
         await context.SaveChangesAsync(cancellationToken);
     }

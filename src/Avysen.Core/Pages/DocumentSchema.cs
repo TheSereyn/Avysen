@@ -137,6 +137,28 @@ public static partial class DocumentSchema
     /// <summary>An empty document: one empty paragraph, as the editor makes one.</summary>
     public static DocumentNode Empty() => new() { Type = "doc", Content = [new DocumentNode { Type = "paragraph" }] };
 
+    /// <summary>A paragraph of plain text, or of a web link to <paramref name="href"/> showing the text.</summary>
+    public static DocumentNode Paragraph(string text, string? href = null) => new()
+    {
+        Type = "paragraph",
+        Content =
+        [
+            new DocumentNode
+            {
+                Type = "text",
+                Text = text,
+                Marks = href is null ? null :
+                [
+                    new DocumentMark
+                    {
+                        Type = "link",
+                        Attrs = new() { ["href"] = JsonSerializer.SerializeToElement(href), ["title"] = JsonSerializer.SerializeToElement<string?>(null) },
+                    },
+                ],
+            },
+        ],
+    };
+
     /// <summary>The records a document links to or embeds, each once.</summary>
     public static IReadOnlyList<(RecordKind Kind, Guid Id, LinkKind Link)> LinksOf(DocumentNode document)
     {

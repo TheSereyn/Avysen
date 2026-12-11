@@ -53,15 +53,17 @@
                             @if (_processing?.Id != capture.Id)
                             {
                                 <div class="buttons">
-                                    <Button Small aria-label="@($"Make a task from {title}")" @onclick="() => StartProcessing(capture)">Make task</Button>
+                                    <Button Small aria-label="@($"Make a task from {title}")" @onclick="() => StartProcessing(capture, Output.Task)">Make task</Button>
+                                    <Button Small aria-label="@($"Make a page from {title}")" @onclick="() => StartProcessing(capture, Output.Page)">Make page</Button>
                                     <Button Variant="ButtonVariant.Quiet" Small aria-label="@($"Discard {title}")" @onclick="() => DiscardAsync(capture)">Discard</Button>
                                 </div>
                             }
                             else
                             {
-                                <form class="process" role="group" aria-label="@($"Make a task from {title}")" @onsubmit="ProcessAsync">
+                                var what = _output == Output.Page ? "page" : "task";
+                                <form class="process" role="group" aria-label="@($"Make a {what} from {title}")" @onsubmit="ProcessAsync">
                                     <Field class="wide" Label="Title" For="process-title">
-                                        <TextInput maxlength="@WorkTask.TitleMaxLength" @bind-Value="_title" @ref="_titleInput" />
+                                        <TextInput maxlength="@(_output == Output.Page ? LibraryPage.TitleMaxLength : WorkTask.TitleMaxLength)" @bind-Value="_title" @ref="_titleInput" />
                                     </Field>
                                     <Field Label="Area" For="process-area">
                                         <Select @bind-Value="_areaId">
@@ -72,15 +74,18 @@
                                             }
                                         </Select>
                                     </Field>
-                                    <Field Label="Due date" For="process-due">
-                                        <DateInput @bind-Value="_dueDate" />
-                                    </Field>
+                                    @if (_output == Output.Task)
+                                    {
+                                        <Field Label="Due date" For="process-due">
+                                            <DateInput @bind-Value="_dueDate" />
+                                        </Field>
+                                    }
                                     @if (_processError is not null)
                                     {
                                         <Message Kind="MessageKind.Error" class="wide">@_processError</Message>
                                     }
                                     <div class="buttons wide">
-                                        <Button Type="submit" Variant="ButtonVariant.Primary" Small>Create task</Button>
+                                        <Button Type="submit" Variant="ButtonVariant.Primary" Small>Create @what</Button>
                                         <Button Small @onclick="CancelProcessing">Cancel</Button>
                                     </div>
                                 </form>
@@ -108,6 +113,7 @@
     private Func<TextInput?>? _opened;
 
     private Capture? _processing;
+    private Output _output;
     private string _title = "";
     private string _areaId = "";
     private DateOnly? _dueDate;
@@ -168,9 +174,17 @@
         }
     }
 
-    private void StartProcessing(Capture capture)
+    /// <summary>What a capture is being made into.</summary>
+    private enum Output
+    {
+        Task,
+        Page,
+    }
+
+    private void StartProcessing(Capture capture, Output output)
     {
         _processing = capture;
+        _output = output;
         _title = CaptureService.SuggestTitle(capture);
         _areaId = "";
         _dueDate = null;
@@ -188,19 +202,31 @@
             return;
         }
 
+        var areaId = Guid.TryParse(_areaId, out var chosen) ? chosen : (Guid?)null;
         try
         {
-            var details = new TaskDetails(_title, "", WorkTaskStatus.ToDo, Priority.None, _dueDate, null,
-                Guid.TryParse(_areaId, out var areaId) ? areaId : null);
-            var task = await Captures.ProcessIntoTaskAsync(capture, details);
-            (_processing, _error) = (null, null);
-            await ReloadAsync();
-            await TaskChanges.NotifyAsync();
-            Toasts.Show($"Task created: “{task.Title}”", "Open", () =>
+            if (_output == Output.Page)
             {
-                Navigation.NavigateTo($"tasks/{task.Id}");
-                return Task.CompletedTask;
-            });
+                var page = await Captures.ProcessIntoPageAsync(capture, _title, areaId);
+                await FinishProcessingAsync();
+                Toasts.Show($"Page created: “{page.Title}”", "Open", () =>
+                {
+                    Navigation.NavigateTo($"pages/{page.Id}");
+                    return Task.CompletedTask;
+                });
+            }
+            else
+            {
+                var details = new TaskDetails(_title, "", WorkTaskStatus.ToDo, Priority.None, _dueDate, null, areaId);
+                var task = await Captures.ProcessIntoTaskAsync(capture, details);
+                await FinishProcessingAsync();
+                await TaskChanges.NotifyAsync();
+                Toasts.Show($"Task created: “{task.Title}”", "Open", () =>
+                {
+                    Navigation.NavigateTo($"tasks/{task.Id}");
+                    return Task.CompletedTask;
+                });
+            }
         }
         catch (RuleException exception)
         {
@@ -208,8 +234,14 @@
         }
         catch (RecordConflictException)
         {
-            await ShowConflictAsync("no task was created");
+            await ShowConflictAsync(_output == Output.Page ? "no page was created" : "no task was created");
         }
+    }
+
+    private async Task FinishProcessingAsync()
+    {
+        (_processing, _error) = (null, null);
+        await ReloadAsync();
     }
 
     private async Task DiscardAsync(Capture capture)

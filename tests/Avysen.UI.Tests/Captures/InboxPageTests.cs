@@ -123,6 +123,49 @@ public class InboxPageTests
     }
 
     [Test]
+    public async Task Making_a_page_creates_it_with_an_area_and_the_rest_of_the_text_and_takes_the_capture_out_of_the_inbox()
+    {
+        using var context = new AppTestContext();
+        var area = await context.Areas.CreateAsync("Home");
+        var capture = await context.Captures.CaptureAsync("Fence repair\nPosts are rotten at the base.");
+        var layout = RenderInLayout(context);
+
+        layout.Find("button[aria-label='Make a page from Fence repair']").Click();
+        await Assert.That(layout.Find("form[role=group]").GetAttribute("aria-label")).IsEqualTo("Make a page from Fence repair");
+        await Assert.That(layout.Find("#process-title").GetAttribute("value")).IsEqualTo("Fence repair");
+        await Assert.That(layout.FindAll("#process-due")).IsEmpty();
+        layout.Find("#process-area").Change(area.Id.ToString());
+        layout.FindAll("form[role=group] button").Single(button => button.TextContent.Trim() == "Create page").Click();
+
+        var page = (await context.PageStore.ListAsync()).Single();
+        await Assert.That((page.Title, page.AreaId)).IsEqualTo(("Fence repair", (Guid?)area.Id));
+        await Assert.That((await context.PageStore.FindContentAsync(page.Id))!.Json).Contains("Posts are rotten at the base.");
+        await Assert.That((await context.Captures.FindAsync(capture.Id))!.State).IsEqualTo(CaptureState.Processed);
+        await Assert.That(await context.Tasks.ListAsync()).IsEmpty();
+        await Assert.That(layout.FindAll(".capture-list li")).IsEmpty();
+        await Assert.That(layout.Find(".toast").TextContent).Contains("Page created: “Fence repair”");
+
+        layout.Find(".toast-action").Click();
+        await Assert.That(context.CurrentUri).EndsWith($"/pages/{page.Id}");
+    }
+
+    [Test]
+    public async Task A_page_without_a_title_is_not_created()
+    {
+        using var context = new AppTestContext();
+        await context.Captures.CaptureAsync("Fence repair");
+        var inbox = context.Render<InboxPage>();
+
+        inbox.Find("button[aria-label='Make a page from Fence repair']").Click();
+        inbox.Find("#process-title").Change(" ");
+        inbox.Find("form[role=group]").Submit();
+
+        await Assert.That(inbox.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A page needs a title.");
+        await Assert.That(inbox.FindAll("form[role=group]").Count).IsEqualTo(1);
+        await Assert.That(await context.PageStore.ListAsync()).IsEmpty();
+    }
+
+    [Test]
     public async Task Cancelling_closes_the_form_without_creating_a_task()
     {
         using var context = new AppTestContext();

@@ -1,12 +1,14 @@
 using System.Data.Common;
 using Avysen.Core.Areas;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.Data.Areas;
 using Avysen.Data.Backups;
 using Avysen.Data.Captures;
 using Avysen.Data.Database;
+using Avysen.Data.Pages;
 using Avysen.Data.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -44,7 +46,7 @@ internal static class SampleData
         var generator = new SampleDataGenerator(
             new AreaService(areaStore, clock),
             tasks,
-            new CaptureService(new CaptureStore(contexts), tasks, userClock),
+            new CaptureService(new CaptureStore(contexts), tasks, new PageService(new PageStore(contexts), areaStore, clock), userClock),
             clock,
             new Random(options.Seed));
         return await generator.GenerateAsync(options.Tasks, now, cancellationToken);

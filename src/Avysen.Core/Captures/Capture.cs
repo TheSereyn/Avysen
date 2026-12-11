@@ -2,7 +2,7 @@ using Avysen.Core.Records;
 
 namespace Avysen.Core.Captures;
 
-/// <summary>Raw input waiting in the Inbox to be processed into tasks, or discarded.</summary>
+/// <summary>Raw input waiting in the Inbox to be processed into a task or a page, or discarded.</summary>
 public sealed class Capture : Record
 {
     public const int TextMaxLength = 10_000;
@@ -44,4 +44,5 @@ public sealed class CaptureOutput : Record
 public enum CaptureOutputKind
 {
     Task = 0,
+    Page = 1,
 }

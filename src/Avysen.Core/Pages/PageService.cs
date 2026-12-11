@@ -48,6 +48,26 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
         return created;
     }
 
+    /// <summary>
+    /// A new top-level Note and its content, checked but not saved, for a command that saves them with other
+    /// records in one transaction, such as processing a capture.
+    /// </summary>
+    /// <exception cref="RuleException">The title is empty or too long, or the Area no longer exists.</exception>
+    /// <exception cref="InvalidDocumentException">The document isn't one the schema allows.</exception>
+    public async Task<(LibraryPage Page, PageContent Content)> PrepareAsync(string title, Guid? areaId, DocumentNode document, CancellationToken cancellationToken = default)
+    {
+        var page = new LibraryPage { Title = ValidTitle(title), AreaId = areaId, DocumentType = DocumentType.Note };
+        if (areaId is { } id && (await areas.ListAsync(cancellationToken)).All(area => area.Id != id))
+        {
+            throw new RuleException("That area no longer exists.");
+        }
+
+        // Read back as the editor's would be, so it is held to the same rules.
+        var json = DocumentSchema.Write(document);
+        DocumentSchema.Read(json);
+        return (page, new PageContent { SchemaVersion = DocumentSchema.Version, Json = json });
+    }
+
     public async Task RenameAsync(LibraryPage page, string title, CancellationToken cancellationToken = default)
     {
         var validTitle = ValidTitle(title);
