@@ -46,4 +46,17 @@ internal sealed class MemoryAttachmentStore : IAttachmentStore
         Task.FromResult(_attachments.GetValueOrDefault(id));
 
     public Stream? OpenRead(string hash) => _files.TryGetValue(hash, out var bytes) ? new MemoryStream(bytes) : null;
+
+    public Task<IReadOnlyList<Attachment>> ListAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Attachment>>([.. _attachments.Values]);
+
+    public Task<IReadOnlySet<Guid>> ListUsedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
+
+    public IReadOnlyList<AttachmentFile> ListFiles() => [];
+
+    public Task<int> RemoveUnusedAsync(IReadOnlyCollection<Attachment> attachments, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public int RemoveFiles(IReadOnlyCollection<AttachmentFile> files, DateTimeOffset writtenBefore) => 0;
 }
