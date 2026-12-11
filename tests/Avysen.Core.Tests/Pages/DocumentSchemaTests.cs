@@ -126,6 +126,10 @@ public class DocumentSchemaTests
     [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":0,"rowspan":1,"colwidth":null,"align":null},"content":[{"type":"paragraph"}]}]}]}]}""", "no columns")]
     [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":1,"rowspan":1,"colwidth":null,"align":"justify"},"content":[{"type":"paragraph"}]}]}]}]}""", "unknown alignment")]
     [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":1,"rowspan":1,"colwidth":[null],"align":null},"content":[{"type":"paragraph"}]}]}]}]}""", "column width not a number")]
+    [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":2},"content":[{"type":"paragraph"}]}]}]}]}""", "merged columns")]
+    [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"rowspan":2},"content":[{"type":"paragraph"}]}]},{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph"}]}]}]}]}""", "merged rows")]
+    [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph"}]},{"type":"tableCell","content":[{"type":"paragraph"}]}]},{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph"}]}]}]}]}""", "rows of different lengths")]
+    [Arguments("""{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow"}]}]}""", "row without cells")]
     public async Task Refuses_a_document_that_breaks_a_rule(string json, string rule)
     {
         await Assert.That(() => DocumentSchema.Read(json)).Throws<InvalidDocumentException>().Because(rule);

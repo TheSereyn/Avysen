@@ -12,7 +12,6 @@ import Link from '@tiptap/extension-link';
 import { BulletList, ListItem, ListKeymap, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import Paragraph from '@tiptap/extension-paragraph';
 import Strike from '@tiptap/extension-strike';
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import Text from '@tiptap/extension-text';
 import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extensions';
 import { Attachment, Attachments, Image, type StoredAttachment } from './attachments.ts';
@@ -21,6 +20,7 @@ import { TaskQuery, TaskRef, type EmbedComponents, type EmbedContext } from './e
 import { LinkPicker } from './linkPicker.ts';
 import { RecordLink, type LinkKind, type LinkTarget } from './recordLink.ts';
 import { SlashMenu } from './slashMenu.ts';
+import { SimpleTable, SimpleTableCell, SimpleTableHeader, TableKeys, TableRow } from './tables.ts';
 
 /** What the page tells the editor when it creates it. */
 export interface ExtensionOptions {
@@ -103,11 +103,11 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     // A checklist item is page content, not a task, and its box is named by its text.
     TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => `Checklist item: ${node.textContent || 'empty'}` } }),
     ListKeymap,
-    // Without resizing, so columns are never sized by style attributes, which the Content Security Policy blocks.
-    Table.configure({ resizable: false }),
+    SimpleTable,
     TableRow,
-    TableHeader,
-    TableCell,
+    SimpleTableHeader,
+    SimpleTableCell,
+    TableKeys,
     Image,
     Attachment,
     Attachments.configure({ upload: options.uploadFile ?? null, refuse: options.refuseFile ?? null, maxSize: options.maxFileSize ?? 0 }),

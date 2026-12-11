@@ -234,6 +234,46 @@
     font-size: var(--size-small);
 }
 
+/* A table scrolls sideways inside the page column rather than widening it. */
+.document-editor ::deep .tableWrapper {
+    overflow-x: auto;
+}
+
+.document-editor ::deep table {
+    border-collapse: collapse;
+}
+
+.document-editor ::deep th,
+.document-editor ::deep td {
+    min-width: 6em;
+    padding: var(--space-4) var(--space-8);
+    border: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.document-editor ::deep th {
+    font-weight: var(--weight-control);
+    background: var(--sidebar);
+}
+
+.document-editor ::deep th > p,
+.document-editor ::deep td > p {
+    margin: 0;
+}
+
+.document-editor ::deep [data-align="center"] {
+    text-align: center;
+}
+
+.document-editor ::deep [data-align="right"] {
+    text-align: right;
+}
+
+.document-editor ::deep .selectedCell {
+    background: var(--accent-soft);
+}
+
 .document-editor ::deep hr {
     margin: var(--space-12) 0;
     border: none;

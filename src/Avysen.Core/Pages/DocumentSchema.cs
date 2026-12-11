@@ -237,6 +237,12 @@ public static partial class DocumentSchema
             throw new InvalidDocumentException("A node holds content its type doesn't allow.");
         }
 
+        // Tables are simple: every row has the same number of cells, and none is merged with another.
+        if (node.Type == "table" && children.Select(row => row.Content?.Count ?? 0).Distinct().ToList() is not [> 0])
+        {
+            throw new InvalidDocumentException("A table must be rectangular, with a cell in every row.");
+        }
+
         foreach (var child in children)
         {
             Check(child, spec, depth + 1);
@@ -326,8 +332,9 @@ public static partial class DocumentSchema
         attrs.ToFrozenDictionary(attr => attr.Name, attr => new AttrSpec(attr.Default, attr.IsValid));
 
     private static FrozenDictionary<string, AttrSpec> CellAttrs() => Attrs(
-        ("colspan", 1, value => IsInt(value, 1, 1000)),
-        ("rowspan", 1, value => IsInt(value, 1, 1000)),
+        // Kept for the editor's table extension; cells are never merged, so both are always 1.
+        ("colspan", 1, value => IsInt(value, 1, 1)),
+        ("rowspan", 1, value => IsInt(value, 1, 1)),
         ("colwidth", null, value => IsNull(value) || (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() <= 1000
             && value.EnumerateArray().All(width => IsInt(width, 0, 100_000)))),
         ("align", null, value => IsNull(value) || IsOneOf(value, "left", "center", "right")));
