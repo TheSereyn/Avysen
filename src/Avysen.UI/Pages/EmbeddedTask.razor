@@ -28,6 +28,7 @@
 
     private WorkTask? _task;
     private bool _loaded;
+    private int _reads;
 
     [Parameter]
     public Guid TaskId { get; set; }
@@ -40,10 +41,15 @@
         await LoadAsync();
     }
 
+    /// <summary>Reads the task. Reads can overlap and finish in any order, so only the newest one's result is kept.</summary>
     private async Task LoadAsync()
     {
-        _task = await Tasks.FindAsync(TaskId);
-        _loaded = true;
+        var read = ++_reads;
+        var task = await Tasks.FindAsync(TaskId);
+        if (read == _reads)
+        {
+            (_task, _loaded) = (task, true);
+        }
     }
 
     private Task ReloadAsync() => InvokeAsync(async () =>

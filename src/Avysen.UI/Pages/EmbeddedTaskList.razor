@@ -86,6 +86,7 @@
     private TaskListEmbed _settings = new();
     private IReadOnlyList<WorkTask> _tasks = [];
     private bool _loaded;
+    private int _reads;
     private bool _settingsOpen;
     private IJSObjectReference? _module;
 
@@ -142,10 +143,15 @@
         await LoadAsync();
     }
 
+    /// <summary>Reads the tasks. Reads can overlap and finish in any order, so only the newest one's result is kept.</summary>
     private async Task LoadAsync()
     {
-        _tasks = _settings.NeedsPageArea(PageArea) ? [] : await Tasks.FindAsync(_settings.ToFilter(PageArea));
-        _loaded = true;
+        var read = ++_reads;
+        var tasks = _settings.NeedsPageArea(PageArea) ? [] : await Tasks.FindAsync(_settings.ToFilter(PageArea));
+        if (read == _reads)
+        {
+            (_tasks, _loaded) = (tasks, true);
+        }
     }
 
     /// <summary>"Open tasks in Home and its sub-areas, due today, high priority".</summary>
