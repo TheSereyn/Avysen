@@ -174,6 +174,20 @@ public class DocumentSchemaTests
     }
 
     [Test]
+    public async Task Accepts_every_address_the_editor_keeps()
+    {
+        // The island's own test (npm test) checks that it keeps, mends or drops each of these.
+        var addresses = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Pages", "addresses.json")))!;
+        var kept = addresses["kept"]!.AsArray().Concat(addresses["mended"]!.AsObject().Select(mended => mended.Value)).ToList();
+
+        await Assert.That(kept.Count).IsGreaterThan(10);
+        foreach (var address in kept)
+        {
+            await Assert.That(() => DocumentSchema.Read(WithLink(address!.ToJsonString()))).ThrowsNothing().Because(address!.ToJsonString());
+        }
+    }
+
+    [Test]
     public async Task Refuses_a_document_nested_deeper_than_the_limit()
     {
         await Assert.That(() => DocumentSchema.Read(Nested(DocumentSchema.MaxDepth))).ThrowsNothing();
@@ -206,6 +220,14 @@ public class DocumentSchemaTests
     {
         await Assert.That(DocumentSchema.Write(DocumentSchema.Read(DocumentSchema.Write(DocumentSchema.Empty()))))
             .IsEqualTo("""{"type":"doc","content":[{"type":"paragraph"}]}""");
+    }
+
+    [Test]
+    public async Task Writes_a_document_as_deep_as_the_limit()
+    {
+        var json = Nested(DocumentSchema.MaxDepth);
+
+        await Assert.That(DocumentSchema.Write(DocumentSchema.Read(json))).IsEqualTo(json);
     }
 
     private static string WithLink(string href) =>

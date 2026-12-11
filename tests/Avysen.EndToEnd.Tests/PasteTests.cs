@@ -149,6 +149,94 @@ public class PasteTests
         await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
+    public static IEnumerable<(string Html, string Absent)> BeyondTheLimits() =>
+    [
+        ($"""<p><a href="https://example.com/{new string('a', 2048)}">Kept text</a></p>""", "example.com"),
+        ("""<p><a href="https://[bad">Kept text</a></p>""", "[bad"),
+        ($"""<p><a href="https://example.com/" title="{new string('t', 1001)}">Kept text</a></p>""", "tttt"),
+        ("""<ol type="disc"><li>Kept text</li></ol>""", "disc"),
+        ("""<ol start="abc"><li>Kept text</li></ol>""", "\"start\":null"),
+        ("""<pre><code class="language-a,b">Kept text</code></pre>""", "a,b"),
+        (string.Concat(Enumerable.Repeat("<blockquote>", 60)) + "<p>Kept text</p>" + string.Concat(Enumerable.Repeat("</blockquote>", 60)), "unused"),
+        (string.Concat(Enumerable.Repeat("<ul><li>Level", 30)) + " Kept text" + string.Concat(Enumerable.Repeat("</li></ul>", 30)), "unused"),
+    ];
+
+    [Test]
+    [MethodDataSource(nameof(BeyondTheLimits))]
+    public async Task What_a_page_cant_hold_is_pasted_within_its_limits_and_the_page_goes_on_saving(string html, string absent)
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var pages = host.Services.GetRequiredService<PageService>();
+        var page = await pages.CreateAsync("Pasted");
+        await OpenAsync(host, page);
+
+        await PasteAsync(host, html);
+        await host.Page.Keyboard.TypeAsync(" typed after");
+        await Editor(host).BlurAsync();
+
+        var content = await SavedAsync(pages, page, json => json.Contains("typed after", StringComparison.Ordinal));
+        await Assert.That(content.Json).Contains("Kept text");
+        await Assert.That(content.Json).Contains("typed after");
+        await Assert.That(content.Json).DoesNotContain(absent);
+        await Assertions.Expect(Status(host)).ToHaveTextAsync("Saved");
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+
+        // What was saved opens again, however deep.
+        await OpenAsync(host, page);
+        await Assertions.Expect(Editor(host)).ToContainTextAsync("typed after");
+    }
+
+    [Test]
+    [Arguments("99999999999. First")]
+    [Arguments("```a,b code")]
+    [Arguments("[site](https://a..b.example/) First")]
+    [Arguments("https://a..b.example/ First")]
+    public async Task What_a_page_cant_hold_is_kept_within_its_limits_when_typed(string typed)
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var pages = host.Services.GetRequiredService<PageService>();
+        var page = await pages.CreateAsync("Typed");
+        await OpenAsync(host, page);
+
+        await Editor(host).FocusAsync();
+        await host.Page.Keyboard.TypeAsync(typed);
+        await host.Page.Keyboard.TypeAsync(" and the rest");
+        await Editor(host).BlurAsync();
+
+        await Assert.That((await SavedAsync(pages, page, json => json.Contains("and the rest", StringComparison.Ordinal))).Json).Contains("and the rest");
+        await Assertions.Expect(Status(host)).ToHaveTextAsync("Saved");
+    }
+
+    [Test]
+    public async Task Undoing_what_was_refused_saves_the_page()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var pages = host.Services.GetRequiredService<PageService>();
+        var page = await pages.CreateAsync("Undone");
+        await OpenAsync(host, page);
+        await Editor(host).FocusAsync();
+        await host.Page.Keyboard.TypeAsync("Typed before");
+        await Editor(host).BlurAsync();
+        await Assertions.Expect(Status(host)).ToHaveTextAsync("Saved");
+
+        // Only markup made up to look like Avysen's own gets this far.
+        await PasteAsync(host, """<div data-task-query data-status="made-up"></div>""");
+        await Editor(host).BlurAsync();
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Undoing the last change may fix it");
+        await Assertions.Expect(Status(host)).ToHaveTextAsync("Not saved");
+
+        await Editor(host).FocusAsync();
+        await host.Page.Keyboard.PressAsync("Control+z");
+        await Assertions.Expect(Status(host)).ToHaveTextAsync("Saved");
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
+
+        await host.Page.Keyboard.TypeAsync(" and after");
+        await Editor(host).BlurAsync();
+        var content = await SavedAsync(pages, page, json => json.Contains("and after", StringComparison.Ordinal));
+        await Assert.That(content.Json).Contains("Typed before");
+        await Assert.That(content.Json).Contains("and after");
+    }
+
     private static async Task PasteAsync(BrowserHost host, string html, bool withFile = false)
     {
         await Editor(host).FocusAsync();

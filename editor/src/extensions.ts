@@ -17,6 +17,7 @@ import { Dropcursor, Gapcursor, TrailingNode, UndoRedo } from '@tiptap/extension
 import { Attachment, Attachments, Image, type StoredAttachment } from './attachments.ts';
 import { Callout } from './callout.ts';
 import { TaskQuery, TaskRef, type EmbedComponents, type EmbedContext } from './embeds.ts';
+import { Limits, webAddress } from './limits.ts';
 import { LinkPicker } from './linkPicker.ts';
 import { PasteCleanup } from './paste.ts';
 import { RecordLink, type LinkKind, type LinkTarget } from './recordLink.ts';
@@ -92,7 +93,7 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
           }),
         ];
       },
-    }).configure({ openOnClick: false, autolink: true, protocols: [], isAllowedUri: (url) => /^https?:\/\//i.test(url) }),
+    }).configure({ openOnClick: false, autolink: true, protocols: [], isAllowedUri: (url) => webAddress(url) !== null }),
     Blockquote,
     CodeBlock,
     HorizontalRule,
@@ -112,6 +113,7 @@ export function extensions(options: ExtensionOptions = { embeds: {} }): AnyExten
     Image,
     Attachment,
     PasteCleanup,
+    Limits,
     Attachments.configure({ upload: options.uploadFile ?? null, refuse: options.refuseFile ?? null, maxSize: options.maxFileSize ?? 0 }),
     TaskRef.configure({ component: options.embeds.taskRef ?? null, createTask: options.createTask ?? null }),
     TaskQuery.configure({ component: options.embeds.taskQuery ?? null, context: () => options.embedContext ?? {} }),

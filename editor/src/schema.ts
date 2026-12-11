@@ -1,11 +1,12 @@
 // The editor's schema described as data, for the test that checks it against the host's (editor/schema.json).
 import { getSchema } from '@tiptap/core';
 import { extensions } from './extensions.ts';
+import { limits } from './limits.ts';
 
 /** The version of the document schema the editor writes. The host's DocumentSchema.Version mirrors it. */
 export const schemaVersion = 1;
 
-/** Each node's attributes with their defaults, content expression, groups and marks, and each mark's attributes. */
+/** The limits, each node's attributes with their defaults, content expression, groups and marks, and each mark's attributes. */
 export function describeSchema(): unknown {
   const schema = getSchema(extensions());
   const attrs = (specs: Record<string, { default?: unknown }> | undefined) =>
@@ -17,5 +18,5 @@ export function describeSchema(): unknown {
     ...(type.spec.marks === undefined ? {} : { marks: type.spec.marks }),
   }]));
   const marks = Object.fromEntries(Object.entries(schema.marks).map(([name, type]) => [name, { attrs: attrs(type.spec.attrs) }]));
-  return { version: schemaVersion, nodes, marks };
+  return { version: schemaVersion, limits, nodes, marks };
 }

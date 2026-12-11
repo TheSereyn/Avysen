@@ -1,5 +1,15 @@
 {
   "version": 1,
+  "limits": {
+    "maxDepth": 40,
+    "hrefMaxLength": 2048,
+    "titleMaxLength": 1000,
+    "languagePattern": "^[A-Za-z0-9_+#.\\-]{1,64}$",
+    "listTypes": ["1", "a", "A", "i", "I"],
+    "listStartMin": -2147483648,
+    "listStartMax": 2147483647,
+    "columnWidthMax": 100000
+  },
   "nodes": {
     "paragraph": {
       "attrs": {},

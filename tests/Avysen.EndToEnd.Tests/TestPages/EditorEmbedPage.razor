@@ -19,7 +19,7 @@
 
 @if (_showEditor)
 {
-    <DocumentEditor @ref="_editor" Label="Test document" Content="Content" Embeds="_embeds" OnReady="() => _ready = true" />
+    <DocumentEditor @ref="_editor" Label="Test document" Content="@Content" Embeds="_embeds" OnReady="() => _ready = true" />
 }
 
 @code {
@@ -33,13 +33,13 @@
     [Parameter]
     public Guid TaskId { get; set; }
 
-    private JsonElement Content => JsonDocument.Parse($$$"""
+    private string Content => $$$"""
         {"type":"doc","content":[
           {"type":"paragraph","content":[{"type":"text","text":"Before the embed"}]},
           {"type":"taskRef","attrs":{"taskId":"{{{TaskId}}}"}},
           {"type":"paragraph","content":[{"type":"text","text":"After the embed"}]}
         ]}
-        """).RootElement;
+        """;
 
     protected override void OnInitialized() => Mounted.Changed += Refresh;
 
@@ -58,7 +58,7 @@
         _reads++;
     }
 
-    private Task LoadEveryBlockAsync() => _editor!.SetContentAsync(JsonDocument.Parse($$$"""
+    private Task LoadEveryBlockAsync() => _editor!.SetContentAsync($$$"""
         {"type":"doc","content":[
           {"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Heading one"}]},
           {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Heading two"}]},
@@ -86,7 +86,7 @@
           {"type":"taskRef","attrs":{"taskId":"{{{TaskId}}}"}},
           {"type":"paragraph"}
         ]}
-        """).RootElement);
+        """);
 
     public void Dispose() => Mounted.Changed -= Refresh;
 }
