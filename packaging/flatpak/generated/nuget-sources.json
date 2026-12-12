@@ -121,180 +121,180 @@
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite.core/10.0.15/microsoft.data.sqlite.core.10.0.15.nupkg",
-    "sha512": "78691ea2d0824e8c7a5cb1b9b38d8ab6c721265c664c99cf3f396676f23ca1cf10e1be1e2f8624bbc437f41b73434e3e7adcda5b7e186dda95b132f9cb9cdb18",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite.core/10.0.16/microsoft.data.sqlite.core.10.0.16.nupkg",
+    "sha512": "c34a87e7e260c63380f338b737324b4f91506742c6f7e48d797ff24bd968ae2f20347cbc06b9a52abb2b9f9b091c6b4e9ec813c0d92c030d5fda49eee2e327c6",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.data.sqlite.core.10.0.15.nupkg",
+    "dest-filename": "microsoft.data.sqlite.core.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore/10.0.15/microsoft.entityframeworkcore.10.0.15.nupkg",
-    "sha512": "31dcfcdea6e1065b0789dccb191f589f87ed8b7991e41626a3b0e722b7d52bf6d9f1fbd7c44c50d4e867fcb423b5f419b171ad307b400e58f734a66d5bc5de6b",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore/10.0.16/microsoft.entityframeworkcore.10.0.16.nupkg",
+    "sha512": "872edb75583c275d87c3b445c7bb36627784c24aecb26b8ed80cb210a9fbe384ee240ca9df340e088db659117a2d1fd3ecbafa626fd8b8bafa700d1e73acdad9",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.abstractions/10.0.15/microsoft.entityframeworkcore.abstractions.10.0.15.nupkg",
-    "sha512": "a11c96cbd122da5bede4820bcd86f32eb3f8c409faa79182b3733e6c2f25fc3e0c931c6d530f3e63ac6df6778d5b8edd017053f9044f73e9d70ef4e6d589493c",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.abstractions/10.0.16/microsoft.entityframeworkcore.abstractions.10.0.16.nupkg",
+    "sha512": "7b42f6ad9179d9f5fe11fe6b588173c2d7a047f73841bb7654f6304e21f611656f6fa7d7250593b54f77469f560ea0c23f1a0b7c42579fd0999287ae4bab7c1c",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.abstractions.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.abstractions.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.analyzers/10.0.15/microsoft.entityframeworkcore.analyzers.10.0.15.nupkg",
-    "sha512": "4783b581091e46f6b83c1b28d4abadb99923ea70fefbbdb1146e710422690a371988c2ebae9f8f09d87fff65b7544fa88f55e14bc055539b5a404996504ca75b",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.analyzers/10.0.16/microsoft.entityframeworkcore.analyzers.10.0.16.nupkg",
+    "sha512": "98c4c92e5363862fcb8560093409f93d4d3e3af35b149ebfb8a6340ad90dd5c9df3dbf96bdf82c6c3215adb544d46b525ff04e36fb8684da95934685078312db",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.analyzers.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.analyzers.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.design/10.0.15/microsoft.entityframeworkcore.design.10.0.15.nupkg",
-    "sha512": "fcc899e25236ef697b03bddf720935322a81102cf81dc519516a0fcb59eb2c1359d6c929a2d41c162ae54acd67d654f0139489dedf467de926ded2adf39512b5",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.design/10.0.16/microsoft.entityframeworkcore.design.10.0.16.nupkg",
+    "sha512": "264cf4f9985199fcbee5dc70b4442bc8ec9e0cc8d2cddebc5cfc2ba5c7980832001bef22732d3594f46d5c0628280d1a26eb985ff76a792a3907b21cdc50a706",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.design.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.design.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.relational/10.0.15/microsoft.entityframeworkcore.relational.10.0.15.nupkg",
-    "sha512": "670cb385e1608ccfc526e3c978f4da4b739e5f7eaa7b59d94512274042af305d247dda62f961ace86879d5bc3dc82047ce5da2466cd79b306e62ead8c3775f27",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.relational/10.0.16/microsoft.entityframeworkcore.relational.10.0.16.nupkg",
+    "sha512": "7d398842fa34dd852fc53a82f2e535c86c0d4191ce42d7e138ee33767b71ed1a1cff0bbb423dc63d69b719f14f6e5045793396d88e5fd7fd4c2a18f2ca137180",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.relational.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.relational.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.sqlite/10.0.15/microsoft.entityframeworkcore.sqlite.10.0.15.nupkg",
-    "sha512": "be5609e5e980ed9408b3496073298fe1ebbfcf37ff3ea700831d965d2e32165a85c4084a9dce360e00e9084fd38c1ab9ca11c973eb225e7a30df36a3a716de6d",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.sqlite/10.0.16/microsoft.entityframeworkcore.sqlite.10.0.16.nupkg",
+    "sha512": "8ea4193e586163c0ddf934f6088affdd91702a8b139b219b9fe2620b04f055d235844364b7583458978935c197532d705e161d97889765723408f92bd5b42287",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.sqlite.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.sqlite.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.sqlite.core/10.0.15/microsoft.entityframeworkcore.sqlite.core.10.0.15.nupkg",
-    "sha512": "dec614cbedd8368f39baa3f5c3fc99ded66d482813a0f011e9a058a990ee0dda11a6b5f16ea5e23b4f0b95cbbb6702791432fd82dc9e48244b21b904d41b7758",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.entityframeworkcore.sqlite.core/10.0.16/microsoft.entityframeworkcore.sqlite.core.10.0.16.nupkg",
+    "sha512": "98f3e4f28ce785009e3207f329522ae8ad6e66c194e67857390e544e5c6c82ca43ce10ddf505883b16140fd4c73493a23ce50f478dd78994f367d70816211dbb",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.entityframeworkcore.sqlite.core.10.0.15.nupkg",
+    "dest-filename": "microsoft.entityframeworkcore.sqlite.core.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.caching.abstractions/10.0.15/microsoft.extensions.caching.abstractions.10.0.15.nupkg",
-    "sha512": "67be07d311cdc5a7258bd7f00339beda89c868c7bca3f1bc9e31c170328e4fd5c1fb781baaee6d2db003c0c612c808051aff7e9def2cd613eb24c03ff6d8ff4c",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.caching.abstractions/10.0.16/microsoft.extensions.caching.abstractions.10.0.16.nupkg",
+    "sha512": "264f1ccee350dc139b7eb562e626f101b4785114fb63d29ddf2a8333f8d80c7b01e687f88513ff68aef8b41ed46f08c5bdac07b19e9b06a28f24baa8cffeda32",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.caching.abstractions.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.caching.abstractions.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.caching.memory/10.0.15/microsoft.extensions.caching.memory.10.0.15.nupkg",
-    "sha512": "a512637ebef677f5ad3f905ba2f19bf627fb3d75a03904c0f11c51b94da609467e98a7f890aa09d91e7feaec11232b77be01417ca1a92e126d5f2e8ed7cf1fc9",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.caching.memory/10.0.16/microsoft.extensions.caching.memory.10.0.16.nupkg",
+    "sha512": "fdafd7209a6800bb7a3b8e939cfe25d8df3b911e1893504a42d47adc200e60bea01c366a3af707daa0bee4e65d1fa07e5d49a0c053f33270c52d470fd64d3a75",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.caching.memory.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.caching.memory.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.configuration.abstractions/10.0.15/microsoft.extensions.configuration.abstractions.10.0.15.nupkg",
-    "sha512": "64161b1543424b42a798338220889549e7e8892776839af2bc75ce2db448ec88a37c2a881cf7334502640bce75cbfee79a8814750c17447838a46f362c4d1f2e",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.10.0.16.nupkg",
+    "sha512": "85993eef1f7aa05a1abeb73787024d232f00ce7642d4f999629957a979be1366ac38c0f1be027411a7c5d5957dd584381d84290519162d88da3bea256b709866",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.configuration.abstractions.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.configuration.abstractions.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.15/microsoft.extensions.dependencyinjection.10.0.15.nupkg",
-    "sha512": "92ca2b0f25e731a9ec65d9ef91d43bb554f7e79599bb98b84db059fdd9b307d44c362e6fbeef9fa4f6665a740f3a9c763590a9610ef658b29ba929e09a77b155",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.dependencyinjection/10.0.16/microsoft.extensions.dependencyinjection.10.0.16.nupkg",
+    "sha512": "78713f643d7fbcc0c2efd789455cbd38f7e1d769631348bcfc13db7763e22380e537123edb7703e46a15cd307d87dbc764484acc875f6ac5b9bdebafb4e6fcdf",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.dependencyinjection.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.dependencyinjection.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.dependencyinjection.abstractions/10.0.15/microsoft.extensions.dependencyinjection.abstractions.10.0.15.nupkg",
-    "sha512": "fc18009e926a1994a152198df35f5e3badfc5e29c28927c085dea6b04fd66b71e9d7c6e3fbd62957b3d0899457b54625116cbe7ee47c74a0860f1b93b661b54f",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.dependencyinjection.abstractions/10.0.16/microsoft.extensions.dependencyinjection.abstractions.10.0.16.nupkg",
+    "sha512": "308fc3cb41db89ff19b95826c93d20a56aaad92e06a58ebeb0964034f89feff0d8249122afd4ab90c33ca523845fc38656cb195d738b19d124febc15ed3de8dc",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.dependencyinjection.abstractions.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.dependencyinjection.abstractions.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.dependencymodel/10.0.15/microsoft.extensions.dependencymodel.10.0.15.nupkg",
-    "sha512": "1d39ebfb65eac31638fcc18993442cc9ec98c92881df16430464f9b040c5caedf64a533f01d91094266513ad550c5b4c4ecef18bee494eae7505391e78fb810f",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.dependencymodel/10.0.16/microsoft.extensions.dependencymodel.10.0.16.nupkg",
+    "sha512": "c7c16af5c365e7f6004bbcfe00a9760b9f0978f87c8e0e613960e43feef6538c09e5e8011375e3b8e813b870aff3e443adba46cb2f27cc8e5aaab1a676b6615e",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.dependencymodel.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.dependencymodel.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.logging/10.0.15/microsoft.extensions.logging.10.0.15.nupkg",
-    "sha512": "a4899c5791b232e7602a9ffce8e87f847485fe010566c63e40b53884172908d391c3873291f52229c3492f604dfd0104f9d2e1c120be91acdd844a53948ada9f",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.logging/10.0.16/microsoft.extensions.logging.10.0.16.nupkg",
+    "sha512": "6e899d2d354510790f4913976e082720638fd6929d964522d644cf274c17e4bbcf15f33f39bc093a15997536a59188c408af3dfc3fa34f9281f87ed41608a178",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.logging.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.logging.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.logging.abstractions/10.0.15/microsoft.extensions.logging.abstractions.10.0.15.nupkg",
-    "sha512": "0710dc53a9f41d6969ad41705aba6436872c4a6a23413f616fe9b00ea29d9370adc13bb29c63ccd339912e8597ac4ed9ffa4182b94c055c18b3d1a7faae91806",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.logging.abstractions/10.0.16/microsoft.extensions.logging.abstractions.10.0.16.nupkg",
+    "sha512": "fbe1cdfab9f1cb2407e68509b3a60515b4a5f1afbde33291717567b8c9b6d9402ab43bc58fe2b2d5299b8aaf21f6f805ac640f620c1a2b7069f8bbbd589ced17",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.logging.abstractions.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.logging.abstractions.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.options/10.0.15/microsoft.extensions.options.10.0.15.nupkg",
-    "sha512": "4a808ee809e27284f154d82cde7d74419878b7d697cc73dd933cad5bac8b9e0e77cba59578ff35255966981957541860134429c769b3dda10c51ec0ab123105b",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.options/10.0.16/microsoft.extensions.options.10.0.16.nupkg",
+    "sha512": "c4ddd33bf03e5c21a5bc527dbeeb684366d3127f0eace4cda066e5422e57e3bacae0853a36c0e0d78cd0369d42a2167a450cc89a36a088bb56e09c913d3692a5",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.options.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.options.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.primitives/10.0.15/microsoft.extensions.primitives.10.0.15.nupkg",
-    "sha512": "33850928f4155d2e2e2087fb837704c8f4d26aed21296a7ac177453a867d8bbfb088071f89e023bde634aa4d49634ddcdcea718f7afe88b4734ca75f5cb000b3",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.10.0.16.nupkg",
+    "sha512": "62fe8fa2c8d920745af959f0753a32cadd242b20d5a29177bcaf1682c0be2e2d436b88c5be59491a43dbf67c33fc779e8eed85b111c8bd8afb022e81680a8075",
     "dest": "nuget-sources",
-    "dest-filename": "microsoft.extensions.primitives.10.0.15.nupkg",
+    "dest-filename": "microsoft.extensions.primitives.10.0.16.nupkg",
     "only-arches": [
       "x86_64"
     ]
@@ -381,40 +381,40 @@
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.bundle_e_sqlite3/2.1.13/sqlitepclraw.bundle_e_sqlite3.2.1.13.nupkg",
-    "sha512": "b1e7faaaedc7b8a76e5ce83bdcb3afaaa68cd7c589f781d5c0285618c96c8055bfe16ef6b6aa4c86c3cf7559100a5d581c3af17ee6237f266914c6450a105d8a",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.bundle_e_sqlite3/2.1.14/sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg",
+    "sha512": "8ff83d17c5db7269cd6eb96527dc138f7f823f63e3c0a58501282dacef029523d3dea42b000c1b8635211de7f7b388b82f86da22b247e443df6e7d6c471fca1e",
     "dest": "nuget-sources",
-    "dest-filename": "sqlitepclraw.bundle_e_sqlite3.2.1.13.nupkg",
+    "dest-filename": "sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.core/2.1.13/sqlitepclraw.core.2.1.13.nupkg",
-    "sha512": "0cd8e19fb092ed60e7067adc211fba88a2d66602233318ffd579cf335dc8b9d146935223ab8d409bd7c14e26b22aeff37c80524ad6eebafc807ab67c8d43f175",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.core/2.1.14/sqlitepclraw.core.2.1.14.nupkg",
+    "sha512": "bf142a52ff5c26ba857054f3b9fa11006ddeba68ecc8efc5115705952471a7f05ff03ed8ed34c2d9a162d203d025c71cb2d368e2c96248df7f4c70870e0216bb",
     "dest": "nuget-sources",
-    "dest-filename": "sqlitepclraw.core.2.1.13.nupkg",
+    "dest-filename": "sqlitepclraw.core.2.1.14.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.lib.e_sqlite3/2.1.13/sqlitepclraw.lib.e_sqlite3.2.1.13.nupkg",
-    "sha512": "daf6cf72b2f4d33d41c4029897db8600f8435dd04f03e7fc74d34569159b8e58db997efe57ea6634b32d3def254e245d23393ae82b849bea1bd3a8e89651123d",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.lib.e_sqlite3/2.1.14/sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg",
+    "sha512": "ea821cdad2dd3792458c7826e82b1afcd6ca31fcb6534cb0c3454de653bbbb92b474f0bc128e4cc0f8d92a91784072eb840169cbaec2071d4bb9702b95080327",
     "dest": "nuget-sources",
-    "dest-filename": "sqlitepclraw.lib.e_sqlite3.2.1.13.nupkg",
+    "dest-filename": "sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg",
     "only-arches": [
       "x86_64"
     ]
   },
   {
     "type": "file",
-    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.provider.e_sqlite3/2.1.13/sqlitepclraw.provider.e_sqlite3.2.1.13.nupkg",
-    "sha512": "c3d74c078d2045e30bccec5f083baf8d48544ee488f78e374361f1ae9f125bfbc81a1eaa3fc4e390e4d9f69e7d987e74369cd033b177861a7c300076a72f4da3",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.provider.e_sqlite3/2.1.14/sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg",
+    "sha512": "104465773e527c2836bc97ffc9a1ecb6fb8648cf420f9ac7496ab7e1f9f7a320032cc227ae5439ab091e9a6cb60a9d1e106be99766b0605b1f5a13d2ecfb4b94",
     "dest": "nuget-sources",
-    "dest-filename": "sqlitepclraw.provider.e_sqlite3.2.1.13.nupkg",
+    "dest-filename": "sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg",
     "only-arches": [
       "x86_64"
     ]
