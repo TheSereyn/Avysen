@@ -427,7 +427,7 @@
       "avysen.ui": {
         "type": "Project",
         "dependencies": {
-          "Avysen.Core": "[0.2.5, )"
+          "Avysen.Core": "[0.3.0, )"
         }
       },
       "Microsoft.Extensions.Validation": {
