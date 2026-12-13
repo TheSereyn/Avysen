@@ -12,9 +12,9 @@
                 @onclick="() => Open(0)" @onkeydown="OnTriggerKeyDown" @ref="_trigger" />
     @if (_open)
     {
-        <div class="backdrop" @onclick="Close"></div>
+        <div class="backdrop no-drag" @onclick="Close"></div>
         @* Every key is used here, and none reaches what's behind: Escape must not also close a dialog around the menu. *@
-        <div id="@_listId" class="list" role="menu" aria-label="@Label" @ref="_list"
+        <div id="@_listId" class="list no-drag" role="menu" aria-label="@Label" @ref="_list"
              @onkeydown="OnKeyDown" @onkeydown:preventDefault @onkeydown:stopPropagation>
             <CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
         </div>

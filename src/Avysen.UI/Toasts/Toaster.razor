@@ -5,7 +5,7 @@
 <div class="toaster" role="status" aria-live="polite">
     @if (Toasts.Current is { } toast)
     {
-        <div class="toast">
+        <div class="toast no-drag">
             <span>@toast.Message</span>
             @if (toast.ActionLabel is not null)
             {

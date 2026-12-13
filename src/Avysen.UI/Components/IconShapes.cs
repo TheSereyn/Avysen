@@ -44,6 +44,12 @@ internal static class IconShapes
         IconName.FileText => """<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />""",
         // ellipsis
         IconName.Ellipsis => """<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />""",
+        // minus
+        IconName.Minimise => """<path d="M5 12h14" />""",
+        // square
+        IconName.Maximise => """<rect width="18" height="18" x="3" y="3" rx="2" />""",
+        // copy
+        IconName.Restore => """<rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />""",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "This icon has no shape."),
     });
 }

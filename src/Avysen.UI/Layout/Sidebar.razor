@@ -1,6 +1,6 @@
 @* The app's name, New task and the main navigation. In a narrow window it becomes a rail of icons. *@
 <div class="sidebar">
-    <div class="brand"><span class="brand-ring" aria-hidden="true"></span><span class="app-name">Avysen</span></div>
+    <div class="brand drag-region"><span class="brand-ring" aria-hidden="true"></span><span class="app-name">Avysen</span></div>
 
     <Button class="new-task" Variant="ButtonVariant.Primary" Icon="IconName.Plus" aria-keyshortcuts="@KeyboardShortcuts.NewTask.AriaKeys"
             @onclick="OnNewTask" @ref="_newTask"><span class="sidebar-label">New task</span></Button>

@@ -65,6 +65,64 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     // The app frame: Ctrl+/ lists the keyboard shortcuts and Escape closes them.
     await untilInteractive(page);
 
+    // The window has no title bar: the page draws its controls, and the shell offers only the decided members.
+    assert.deepEqual(
+      await page.evaluate(() => Object.keys((window as unknown as { avysen: object }).avysen).sort()),
+      ['chooseBackup', 'chooseFolder', 'closeWindow', 'getWindowState', 'minimizeWindow', 'onWindowState', 'toggleMaximizeWindow'],
+    );
+    const controls = page.getByRole('group', { name: 'Window' });
+    for (const name of ['Minimise', 'Maximise', 'Close']) {
+      await controls.getByRole('button', { name }).waitFor();
+      assert.equal(await controls.getByRole('button', { name }).getAttribute('title'), name);
+    }
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { avysen: { getWindowState(): Promise<object> } }).avysen.getWindowState()), { maximized: false, focused: await window.evaluate((w) => w.isFocused()) });
+    // The sidebar's top and a strip across the content move the window, at the widest and the smallest sizes.
+    for (const size of [[1200, 800], [640, 480]] as const) {
+      await window.evaluate((w, [width, height]) => w.setContentSize(width, height), size);
+      await until(async () => (await page.evaluate(() => innerWidth)) === size[0], `the window to be ${size[0]} px wide`);
+      for (const region of ['.brand', '.window-drag']) {
+        assert.equal(await page.locator(region).evaluate((element) => getComputedStyle(element).getPropertyValue('-webkit-app-region')), 'drag', `${region} at ${size[0]} px`);
+      }
+      assert.deepEqual(await clickablesUnderDragRegions(page), [], `something clickable lies under a drag region at ${size[0]} px`);
+      assert.deepEqual(await page.locator('.window-controls button').evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).getPropertyValue('-webkit-app-region'))), ['none', 'none', 'none']);
+    }
+
+    // The buttons reach the shell and its state reaches the page. With no window manager to maximise the window,
+    // a stand-in plays its part: it maximises or restores when asked, and the shell reports it as it does for the real one.
+    await window.evaluate((w) => {
+      const stood = { maximized: false, minimized: 0 };
+      Object.assign(globalThis, { standIn: stood });
+      w.isMaximized = () => stood.maximized;
+      w.maximize = () => {
+        stood.maximized = true;
+        w.emit('maximize');
+      };
+      w.unmaximize = () => {
+        stood.maximized = false;
+        w.emit('unmaximize');
+      };
+      w.minimize = () => void (stood.minimized += 1);
+    });
+    await controls.getByRole('button', { name: 'Maximise' }).click();
+    await controls.getByRole('button', { name: 'Restore' }).waitFor();
+    assert.equal(await controls.getAttribute('data-maximized'), 'true');
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { avysen: { getWindowState(): Promise<object> } }).avysen.getWindowState()), { maximized: true, focused: await window.evaluate((w) => w.isFocused()) });
+    await controls.getByRole('button', { name: 'Restore' }).click();
+    await controls.getByRole('button', { name: 'Maximise' }).waitFor();
+    await window.evaluate((w) => {
+      w.isFocused = () => false;
+      w.emit('blur');
+    });
+    await page.locator('.window-controls[data-focused="false"]').waitFor();
+    await controls.getByRole('button', { name: 'Minimise' }).click();
+    await until(() => window.evaluate(() => (globalThis as unknown as { standIn: { minimized: number } }).standIn.minimized === 1), 'Minimise to reach the window');
+    await window.evaluate((w) => {
+      for (const name of ['isMaximized', 'maximize', 'unmaximize', 'minimize', 'isFocused'] as const) {
+        delete (w as unknown as Record<string, unknown>)[name];
+      }
+      w.setContentSize(1200, 800);
+    });
+
     // The app's own font loads, and the licences of the font and icons come with it.
     assert.ok(await page.evaluate(async () => (await document.fonts.load('1rem "Atkinson Hyperlegible Next"')).length > 0), 'the font did not load');
 
@@ -250,7 +308,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.locator('h1', { hasText: 'Today' }).waitFor();
 
     // Close to the tray: the window hides, the app and host keep running, and the notice is recorded.
-    await window.evaluate((w) => w.close());
+    await controls.getByRole('button', { name: 'Close' }).click();
     await until(async () => !(await window.evaluate((w) => w.isVisible())), 'the window to hide');
     assert.equal(electronProcess.exitCode, null, 'Avysen quit when its window was closed');
     assert.deepEqual(readJson(path.join(dataDirectory, 'shell', 'state.json')), { trayNoticeShown: true });
@@ -545,6 +603,21 @@ async function rowsInView(page: Page) {
  * which closes them. Keys and clicks before then go unhandled, so press until the list shows. Pressing again
  * would hide it, so each press is given time to work. Escape reaches the list once it has focus.
  */
+/** What can be clicked, focused or selected by pointer that lies under a drag region, which would take its clicks. */
+async function clickablesUnderDragRegions(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const regions = [...document.querySelectorAll('.drag-region')].map((region) => region.getBoundingClientRect());
+    const clickable = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return [...document.querySelectorAll(clickable)]
+      .filter((element) => !element.closest('.drag-region') && getComputedStyle(element).visibility === 'visible')
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && regions.some((region) => box.left < region.right && box.right > region.left && box.top < region.bottom && box.bottom > region.top);
+      })
+      .map((element) => `${element.tagName.toLowerCase()}.${element.className} ${element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 30) ?? ''}`);
+  });
+}
+
 async function untilInteractive(page: Page): Promise<void> {
   const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await until(async () => {

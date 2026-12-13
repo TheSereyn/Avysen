@@ -6,7 +6,7 @@
   display: flex;
 }
 
-.app-content {
+.app-column {
   flex: 1;
   min-width: 0;
 }

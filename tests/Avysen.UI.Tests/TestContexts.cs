@@ -10,6 +10,7 @@ using Avysen.Core.Tasks;
 using Avysen.Core.Time;
 using Avysen.UI.Areas;
 using Avysen.UI.Captures;
+using Avysen.UI.Layout;
 using Avysen.UI.Settings;
 using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
@@ -64,6 +65,10 @@ internal sealed class AppTestContext : BunitContext
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
         JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
+        // A plain browser has no window to control, which the helper answers with nothing.
+        var windowControls = JSInterop.SetupModule("./_content/Avysen.UI/Layout/WindowControls.razor.js");
+        windowControls.Setup<WindowControls.WindowState?>("start", _ => true).SetResult(null);
+        windowControls.SetupVoid("stop", _ => true).SetVoidResult();
         Editor = new TestEditor(JSInterop);
         // Getting the renderer builds the services, so this comes after every one is added.
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));

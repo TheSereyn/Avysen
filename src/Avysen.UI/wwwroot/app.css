@@ -128,6 +128,24 @@ h1:focus {
   white-space: nowrap;
 }
 
+/* The desktop app's window has no title bar, so the page says what moves it (DESIGN.md, Window). A drag region
+   ignores the pointer, so nothing to click may lie under one; whatever must sit inside one, or over one, is no-drag. */
+.drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Where the window has its own strip along the top, focus doesn't stop beneath it. */
+html:has(.window-strip) {
+  scroll-padding-top: var(--window-strip);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

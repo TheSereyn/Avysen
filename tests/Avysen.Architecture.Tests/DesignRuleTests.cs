@@ -43,6 +43,19 @@ public partial class DesignRuleTests
     }
 
     [Test]
+    public async Task Fixed_overlays_do_not_move_the_window()
+    {
+        // The window's drag regions ignore the pointer and stacking order, so whatever is laid over the top of the
+        // window must be no-drag (DESIGN.md, Window). The component marks it with the no-drag class, or its styles do.
+        var sources = Sources(".razor", ".css").ToDictionary(file => file.Name, file => file.Text);
+        var found = sources.Where(file => file.Key.EndsWith(".razor.css", StringComparison.Ordinal) && FixedPosition().IsMatch(CssComment().Replace(file.Value, "")))
+            .Where(file => !file.Value.Contains("no-drag", StringComparison.Ordinal) && !sources.GetValueOrDefault(file.Key[..^".css".Length], "").Contains("no-drag", StringComparison.Ordinal))
+            .Select(file => file.Key);
+
+        await Assert.That(found).IsEmpty();
+    }
+
+    [Test]
     [Arguments("a { color: #fff; }")]
     [Arguments("a { border: 1px solid #0B6B4Fcc; }")]
     [Arguments("a { color: White; }")]
@@ -104,6 +117,9 @@ public partial class DesignRuleTests
 
     private static IEnumerable<string> RawControls(string razor) =>
         RawControl().Matches(RazorComment().Replace(razor, "")).Select(match => match.Groups["name"].Value);
+
+    [GeneratedRegex(@"position:\s*fixed")]
+    private static partial Regex FixedPosition();
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex CssComment();

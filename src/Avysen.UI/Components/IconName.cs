@@ -20,4 +20,7 @@ public enum IconName
     Flag,
     FileText,
     Ellipsis,
+    Minimise,
+    Maximise,
+    Restore,
 }
