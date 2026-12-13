@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AreaActions AreaActions
+@inject PageActions PageActions
 
 @* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. It says when the
    page has become interactive, which browser tests wait for. *@
@@ -41,6 +42,12 @@
         }
     }
 
+    @* A new dialog each time one opens, so that it starts from the page as it is now. *@
+    @if (PageActions.Current is { } pageDialog)
+    {
+        <MovePageDialog @key="pageDialog" Page="pageDialog.Page" />
+    }
+
     <Toaster />
 </div>
 
@@ -58,8 +65,9 @@
     // It waits for the render, because until then the rest of the app is inert and can't take it.
     private Func<ValueTask>? _focusNext;
     private Func<ValueTask>? _areaDialogReturnFocus;
+    private Func<ValueTask>? _pageDialogReturnFocus;
 
-    private bool DialogOpen => _helpOpen || _newTaskOpen || AreaActions.Current is not null;
+    private bool DialogOpen => _helpOpen || _newTaskOpen || AreaActions.Current is not null || PageActions.Current is not null;
 
     private void OnKeyDown(KeyboardEventArgs e)
     {
@@ -75,7 +83,7 @@
                 _helpOpenedFromButton = false;
             }
         }
-        else if (KeyboardShortcuts.IsNewTask(e) && !_helpOpen && AreaActions.Current is null)
+        else if (KeyboardShortcuts.IsNewTask(e) && !_helpOpen && AreaActions.Current is null && PageActions.Current is null)
         {
             _newTaskOpen = true;
             _newTaskOpenedFromButton = false;
@@ -116,7 +124,11 @@
 
     private ValueTask FocusFrameAsync() => _frame.FocusAsync();
 
-    protected override void OnInitialized() => AreaActions.Changed += OnAreaDialogChanged;
+    protected override void OnInitialized()
+    {
+        AreaActions.Changed += OnAreaDialogChanged;
+        PageActions.Changed += OnPageDialogChanged;
+    }
 
     private void OnAreaDialogChanged()
     {
@@ -129,7 +141,18 @@
         InvokeAsync(StateHasChanged);
     }
 
-    // The button that opened the dialog can have gone, such as an area that was moved.
+    private void OnPageDialogChanged()
+    {
+        if (PageActions.Current is null)
+        {
+            _focusNext = _pageDialogReturnFocus ?? FocusFrameAsync;
+        }
+
+        _pageDialogReturnFocus = PageActions.Current?.ReturnFocus is { } returnFocus ? () => FocusOrFrameAsync(returnFocus) : null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    // The button that opened the dialog can have gone, such as an area or a page that was moved.
     private async ValueTask FocusOrFrameAsync(Func<ValueTask> focus)
     {
         try
@@ -142,7 +165,11 @@
         }
     }
 
-    public void Dispose() => AreaActions.Changed -= OnAreaDialogChanged;
+    public void Dispose()
+    {
+        AreaActions.Changed -= OnAreaDialogChanged;
+        PageActions.Changed -= OnPageDialogChanged;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

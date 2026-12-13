@@ -4,14 +4,22 @@
 
 @* A tree of items for a page's margin, such as the pages in a library or an Area. It follows the ARIA tree
    pattern: one row can be tabbed to, and the arrow keys, Home, End and Enter do the rest. Rows are drawn only
-   when in view, so a tree can hold thousands. The line beside the margin shows where the open item is. *@
-<div class="margin-tree" @ref="_tree">
+   when in view, so a tree can hold thousands. The line beside the margin shows where the open item is.
+
+   Given OnMove, an item can be dragged onto another to go inside it. The row beneath the pointer shows where it would
+   go, and a line saying where the top level is shows beneath the tree while an item inside another is dragged. It comes
+   after the rows so that nothing moves under the pointer when it appears. *@
+<div class="margin-tree @(_dragged is not null ? "dragging" : null)" @ref="_tree">
     <VirtualList Items="_rows" RowHeight="RowHeight" HoldPlace="false" class="tree" role="tree" aria-label="@Label" Context="row">
         <li @key="row.Id" class="item">
-            <div class="row @(row.Id == OpenId ? "open" : null)" role="treeitem" aria-label="@row.Item.Title" data-id="@row.Id" tabindex="@(row.Id == TabStopId ? 0 : -1)"
+            <div class="row @(row.Id == OpenId ? "open" : null) @(row.Id == _over ? "over" : null)" role="treeitem" aria-label="@row.Item.Title" data-id="@row.Id" tabindex="@(row.Id == TabStopId ? 0 : -1)"
                  aria-level="@row.Level" aria-setsize="@row.SiblingCount" aria-posinset="@row.Position"
                  aria-expanded="@(row.HasChildren ? (row.IsExpanded ? "true" : "false") : null)"
                  aria-selected="@(row.Id == OpenId ? "true" : "false")"
+                 draggable="@(OnMove.HasDelegate ? "true" : null)"
+                 @ondragstart="() => StartDrag(row.Item)" @ondragend="EndDrag"
+                 @ondragenter="() => Enter(row.Item)" @ondragleave="() => Leave(row.Id)"
+                 @ondragover:preventDefault="OnMove.HasDelegate" @ondrop="() => DropAsync(row.Item)" @ondrop:preventDefault="OnMove.HasDelegate"
                  @onclick="() => ClickAsync(row)" @onkeydown="e => KeyAsync(e, row)">
                 @for (var level = 1; level < row.Level; level++)
                 {
@@ -44,6 +52,14 @@
             }
         </li>
     </VirtualList>
+    @if (_dragged?.ParentId is not null && OnMove.HasDelegate)
+    {
+        <div class="drop-top @(_over == TopLevelId ? "over" : null)"
+             @ondragenter="() => _over = TopLevelId" @ondragleave="() => Leave(TopLevelId)"
+             @ondragover:preventDefault @ondrop="() => DropAsync(null)" @ondrop:preventDefault>
+            @TopLevelLabel
+        </div>
+    }
 </div>
 
 @code {
@@ -57,6 +73,15 @@
     private Guid? _focusNext;
     private Guid? _revealed;
     private bool _reveal;
+    private MarginTreeItem? _dragged;
+    private HashSet<Guid> _draggedInside = [];
+    private Guid? _over;
+    private IReadOnlyList<MarginTreeItem>? _flattenedItems;
+    private Guid? _flattenedOpen;
+    private bool _flattenedForced;
+
+    // Stands for the top level while something is dragged over it.
+    private static readonly Guid TopLevelId = Guid.Empty;
 
     /// <summary>Names the tree, so each one remembers which of its items are collapsed.</summary>
     [Parameter, EditorRequired]
@@ -81,8 +106,35 @@
     [Parameter]
     public RenderFragment<MarginTreeItem>? Actions { get; set; }
 
+    /// <summary>
+    /// Raised when an item is dropped onto another, or onto the top level. Giving it makes the items draggable. A drop
+    /// is raised for any item but the dragged one and the one it's already in, including those inside it, which the
+    /// receiver can refuse and say why.
+    /// </summary>
+    [Parameter]
+    public EventCallback<MarginTreeMove> OnMove { get; set; }
+
+    /// <summary>What the line beneath the tree says while an item inside another is dragged.</summary>
+    [Parameter]
+    public string TopLevelLabel { get; set; } = "Move to the top level";
+
+    /// <summary>Shows every item's children, whatever has been collapsed, such as while the tree is filtered. Nothing can be collapsed then.</summary>
+    [Parameter]
+    public bool ForceExpanded { get; set; }
+
     /// <summary>The height of a row in pixels. Every row is this high, as the list needs.</summary>
     private const float RowHeight = 34;
+
+    /// <summary>Puts focus on an item's row, such as when a dialog it opened has closed. Nothing happens if it isn't in the tree.</summary>
+    public async ValueTask FocusItemAsync(Guid id)
+    {
+        if (_index.ContainsKey(id))
+        {
+            _tabStop = id;
+            _focusNext = id;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private Guid? TabStopId =>
         _tabStop is { } stop && _index.ContainsKey(stop) ? stop
@@ -100,7 +152,11 @@
             _collapsed = [.. await Settings.GetAsync(CollapsedSetting(TreeId))];
         }
 
-        Flatten();
+        // Drawn again only when what it shows has changed, since the rows are many and the page around them is busy.
+        if (!ReferenceEquals(Items, _flattenedItems) || OpenId != _flattenedOpen || ForceExpanded != _flattenedForced)
+        {
+            Flatten();
+        }
 
         // Where the user is should be in view, however far down the tree it is.
         if (OpenId != _revealed)
@@ -143,7 +199,8 @@
 
     private void Flatten()
     {
-        _rows = MarginTreeRows.Flatten(Items, _collapsed, OpenId);
+        (_flattenedItems, _flattenedOpen, _flattenedForced) = (Items, OpenId, ForceExpanded);
+        _rows = MarginTreeRows.Flatten(Items, ForceExpanded ? [] : _collapsed, OpenId);
         _index = new Dictionary<Guid, int>(_rows.Count);
         for (var i = 0; i < _rows.Count; i++)
         {
@@ -227,6 +284,11 @@
 
     private async Task SetExpandedAsync(MarginTreeRow row, bool expanded)
     {
+        if (ForceExpanded)
+        {
+            return;
+        }
+
         if (expanded)
         {
             _collapsed.Remove(row.Id);
@@ -244,6 +306,59 @@
         _focusNext = row.Id;
         Flatten();
         await Settings.SetAsync(CollapsedSetting(TreeId), [.. _collapsed]);
+    }
+
+    private void StartDrag(MarginTreeItem item)
+    {
+        _dragged = item;
+        var children = Items.ToLookup(candidate => candidate.ParentId);
+        var inside = new HashSet<Guid>();
+        var pending = new Stack<Guid>([item.Id]);
+        while (pending.TryPop(out var current))
+        {
+            foreach (var child in children[current])
+            {
+                if (inside.Add(child.Id))
+                {
+                    pending.Push(child.Id);
+                }
+            }
+        }
+
+        _draggedInside = inside;
+    }
+
+    private void EndDrag()
+    {
+        _dragged = null;
+        _over = null;
+    }
+
+    private void Enter(MarginTreeItem item)
+    {
+        // Only where the item could go: not onto itself, one inside it, or the one it is already in.
+        if (_dragged is not null && item.Id != _dragged.Id && item.Id != _dragged.ParentId && !_draggedInside.Contains(item.Id))
+        {
+            _over = item.Id;
+        }
+    }
+
+    private void Leave(Guid id)
+    {
+        if (_over == id)
+        {
+            _over = null;
+        }
+    }
+
+    private async Task DropAsync(MarginTreeItem? target)
+    {
+        var dragged = _dragged;
+        EndDrag();
+        if (dragged is not null && target?.Id != dragged.Id && target?.Id != dragged.ParentId && (target is not null || dragged.ParentId is not null))
+        {
+            await OnMove.InvokeAsync(new MarginTreeMove(dragged.Id, target?.Id));
+        }
     }
 
     public async ValueTask DisposeAsync()

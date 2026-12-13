@@ -1,3 +1,4 @@
+@page "/pages"
 @page "/pages/{Id:guid}"
 @implements IDisposable
 @using Microsoft.Extensions.Logging
@@ -6,24 +7,52 @@
 @inject NavigationManager Navigation
 @inject ToastService Toasts
 @inject AttachmentService Attachments
-@inject PageExportService Export
 @inject CaptureService Captures
-@inject IJSRuntime JS
+@inject PageActions Actions
 @inject ILogger<PageView> Logger
 
-@if (_loaded && _node is null)
-{
-    <PageTitle>Page not found · Avysen</PageTitle>
-    <Page>
+@* Pages and each page share this screen, so that moving from one to another keeps the tree in the margin, and its place in
+   it, instead of drawing it again. *@
+<PageTitle>@TitleText · Avysen</PageTitle>
+<Page MarginId="pages" NavigationLabel="Pages" Wide="@(_node is { Page.Width: not PageWidth.Readable })">
+    <Navigation>
+        <PagesMargin Tree="_tree" OpenId="Id" />
+    </Navigation>
+    <ChildContent>
+    @if (Id is null)
+    {
+        <PageHeader Title="Pages" />
+
+        @if (_recent.Count == 0)
+        {
+            <EmptyState>No pages yet. Pages hold what you write: notes, references, meetings and decisions. Make the first with + beside Pages.</EmptyState>
+        }
+        else
+        {
+            <Section Heading="Recently edited" Id="recent-heading">
+                <ul class="recent" aria-labelledby="recent-heading">
+                    @foreach (var recent in _recent)
+                    {
+                        <li>
+                            <a href="@($"pages/{recent.Id}")">@recent.Title</a>
+                            @if (PathTo(recent) is { Length: > 0 } path)
+                            {
+                                <span class="path">in @path</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </Section>
+        }
+    }
+    else if (_loaded && _node is null)
+    {
         <PageHeader Title="Page not found" />
         <p>This page has been archived, deleted or never existed. <a href="pages">See all pages</a>.</p>
-    </Page>
-}
-else if (_node is not null)
-{
-    var shownPage = _node.Page;
-    <PageTitle>@shownPage.Title · Avysen</PageTitle>
-    <Page Wide="@(shownPage.Width != PageWidth.Readable)">
+    }
+    else if (_node is not null)
+    {
+        var shownPage = _node.Page;
         <PageHeader Title="@shownPage.Title" Summary="@SummaryLine(shownPage)">
             <Breadcrumbs>
                 <a href="pages">Pages</a>
@@ -189,8 +218,9 @@ else if (_node is not null)
                 </Message>
             }
         </Section>
-    </Page>
-}
+    }
+    </ChildContent>
+</Page>
 
 @code {
     private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
@@ -266,19 +296,53 @@ else if (_node is not null)
     private bool _conflict;
     private bool _confirmingDelete;
 
+    /// <summary>The open page, or null on Pages itself, which lists the pages edited lately.</summary>
     [Parameter]
-    public Guid Id { get; set; }
+    public Guid? Id { get; set; }
 
-    protected override void OnInitialized() => AreaTree.Changed += OnAreasChanged;
+    private const int RecentCount = 20;
+
+    private IReadOnlyList<LibraryPage> _recent = [];
+    private Dictionary<Guid, LibraryPage> _pagesById = [];
+
+    private string TitleText => _node is { } node ? node.Page.Title : Id is not null && _loaded ? "Page not found" : "Pages";
+
+    protected override void OnInitialized()
+    {
+        AreaTree.Changed += OnTreeChanged;
+        Actions.PagesChanged += OnTreeChanged;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         await AreaTree.EnsureLoadedAsync();
         await ReloadAsync();
-        if (_node is not null && _content?.Id != Id)
+        Actions.SetOpenPage(_node?.Page.Id, SaveOpenPageAsync);
+        if (Id is null)
+        {
+            // Nothing is open, and the next page opened starts from what is stored.
+            _content = null;
+            _document = null;
+        }
+        else if (_node is not null && _content?.Id != Id)
         {
             await ReloadContentAsync();
         }
+    }
+
+    // Exporting the open page waits for what has been typed in it to be saved.
+    private async Task<bool> SaveOpenPageAsync() => _editor is null || await _editor.SaveAllAsync();
+
+    /// <summary>Where a page is, as the titles of the pages it's inside, for the list of recent pages.</summary>
+    private string PathTo(LibraryPage page)
+    {
+        var titles = new List<string>();
+        for (var parent = page.ParentId; parent is { } id && _pagesById.TryGetValue(id, out var above) && titles.Count < _pagesById.Count; parent = above.ParentId)
+        {
+            titles.Insert(0, above.Title);
+        }
+
+        return string.Join(" / ", titles);
     }
 
     /// <summary>Opens the page's content as stored, replacing what the editor has.</summary>
@@ -389,7 +453,10 @@ else if (_node is not null)
     {
         var shown = _node?.Page.Id == Id ? _shown : null;
         _tree = await Pages.GetTreeAsync();
-        _node = PageService.Flatten(_tree).FirstOrDefault(node => node.Page.Id == Id);
+        var every = PageService.Flatten(_tree).ToList();
+        _pagesById = every.ToDictionary(node => node.Page.Id, node => node.Page);
+        _node = Id is { } open ? every.FirstOrDefault(node => node.Page.Id == open) : null;
+        _recent = Id is null ? await Pages.GetRecentAsync(RecentCount) : [];
         _loaded = true;
         if (_node is not { Page: var page })
         {
@@ -487,50 +554,7 @@ else if (_node is not null)
         }
     }
 
-    /// <summary>
-    /// Saves the page, then exports it to Markdown in a folder chosen with the system's chooser. Without the
-    /// desktop app there is no chooser, so it goes in the data directory's exports folder, and the toast says where.
-    /// </summary>
-    private async Task ExportAsync()
-    {
-        if (_node is null)
-        {
-            return;
-        }
-
-        var page = _node.Page;
-        if (_editor is not null && !await _editor.SaveAllAsync())
-        {
-            Toasts.Show($"“{page.Title}” has changes that aren't saved, so it wasn't exported.");
-            return;
-        }
-
-        string? folder;
-        try
-        {
-            folder = await JS.InvokeAsync<string?>("avysen.chooseFolder", "export");
-            if (folder is null)
-            {
-                return;
-            }
-        }
-        catch (JSException)
-        {
-            folder = null;
-        }
-
-        try
-        {
-            var path = await Export.ExportAsync(page, folder);
-            Toasts.Show(folder is null ? $"Exported to {path}, in Avysen's data folder." : $"Exported to {path}.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDocumentException)
-        {
-            // The folder's path isn't logged: it can be personal.
-            Logger.LogWarning("A page couldn't be exported: {Failure}", exception.GetType().Name);
-            Toasts.Show($"“{page.Title}” couldn't be exported. Choose another folder, or try again.");
-        }
-    }
+    private Task ExportAsync() => _node is null ? Task.CompletedTask : Actions.ExportAsync(_node.Page);
 
     private void ShowFileTooLarge(string name) =>
         Toasts.Show($"“{AttachmentService.CleanName(name)}” is larger than {AttachmentService.MaxSizeText}, so it can't be added.");
@@ -637,7 +661,7 @@ else if (_node is not null)
         await ShowAsync(resetFields: false);
     }
 
-    private void OnAreasChanged() => InvokeAsync(async () =>
+    private void OnTreeChanged() => InvokeAsync(async () =>
     {
         await ShowAsync(resetFields: false);
         StateHasChanged();
@@ -646,6 +670,8 @@ else if (_node is not null)
     public void Dispose()
     {
         _disposed = true;
-        AreaTree.Changed -= OnAreasChanged;
+        AreaTree.Changed -= OnTreeChanged;
+        Actions.PagesChanged -= OnTreeChanged;
+        Actions.SetOpenPage(null, null);
     }
 }

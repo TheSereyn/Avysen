@@ -165,6 +165,7 @@ public static class AvysenHost
         builder.Services.AddSingleton<InboxChanges>();
         builder.Services.AddScoped<AreaTreeState>();
         builder.Services.AddScoped<AreaActions>();
+        builder.Services.AddScoped<PageActions>();
         builder.Services.AddScoped<TaskChanges>();
         builder.Services.AddScoped<DayChanges>();
         builder.Services.AddScoped<ToastService>();

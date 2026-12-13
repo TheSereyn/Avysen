@@ -1,0 +1,106 @@
+@inject PageActions Actions
+@inject NavigationManager Navigation
+
+@* The tree of pages for the margin of Pages: its name, + for a new top-level page, a field that narrows the tree to the
+   pages whose titles match and the pages they're inside, and each page's own + and ⋯ at the end of its row. The
+   tree lives as long as this does, so opening one page from another keeps its place. *@
+<div class="pages-margin">
+    <div class="heading">
+        <h2>Pages</h2>
+        <IconButton Icon="IconName.Plus" Label="New page" Tooltip="New page" @onclick="() => Actions.NewPageAsync(null)" />
+    </div>
+    <div class="find">
+        <TextInput type="search" aria-label="Find a page" placeholder="Find a page" Value="@_filter" ValueChanged="SetFilter" @oninput="OnFilterInput" @onkeydown="OnFilterKey" />
+    </div>
+    @* Drawn once the page is interactive: until then it would be empty, and its spacers are styled with a style attribute
+       the policy blocks. *@
+    <div class="tree">
+        @if (RendererInfo.IsInteractive)
+        {
+            <MarginTree @ref="_tree" TreeId="pages" Label="Pages" Items="_shown" OpenId="OpenId" OnOpen="Open" OnMove="MoveAsync" ForceExpanded="Filtering">
+                <Actions Context="item">
+                    @if (_byId.GetValueOrDefault(item.Id) is { } page)
+                    {
+                        <IconButton Icon="IconName.Plus" Label="@($"New page inside {page.Title}")" Tooltip="New page inside" @onclick="() => Actions.NewPageAsync(page.Id)" />
+                        <PageMenu Page="page" ReturnFocus="() => FocusRowAsync(page.Id)" />
+                    }
+                </Actions>
+            </MarginTree>
+            @if (Filtering && _shown.Count == 0)
+            {
+                <p class="none" role="status">No pages match.</p>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<PageNode>? _builtFrom;
+    private MarginTreeItem[] _all = [];
+    private Dictionary<Guid, LibraryPage> _byId = [];
+    private IReadOnlyList<MarginTreeItem> _shown = [];
+    private string _filter = "";
+    private MarginTree? _tree;
+
+    private bool Filtering => _filter.Trim().Length > 0;
+
+    /// <summary>Every live page as a tree.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PageNode> Tree { get; set; } = [];
+
+    /// <summary>The open page.</summary>
+    [Parameter]
+    public Guid? OpenId { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // The items are made only when the tree has changed, so that the tree beneath isn't drawn again for nothing.
+        if (!ReferenceEquals(Tree, _builtFrom))
+        {
+            _builtFrom = Tree;
+            var nodes = PageService.Flatten(Tree).ToList();
+            _all = [.. nodes.Select(node => new MarginTreeItem(node.Page.Id, node.Page.ParentId, node.Page.Title))];
+            _byId = nodes.ToDictionary(node => node.Page.Id, node => node.Page);
+            _shown = Filtering ? Filter() : _all;
+        }
+    }
+
+    // The buttons at the end of a row are hidden until the row is pointed at or focused, so the row is where focus returns to.
+    private ValueTask FocusRowAsync(Guid id) => _tree?.FocusItemAsync(id) ?? ValueTask.CompletedTask;
+
+    private void Open(Guid id) => Navigation.NavigateTo($"pages/{id}");
+
+    private Task MoveAsync(MarginTreeMove move) =>
+        _byId.TryGetValue(move.ItemId, out var page) ? Actions.MoveAsync(page, move.ParentId) : Task.CompletedTask;
+
+    private void OnFilterInput(ChangeEventArgs e) => SetFilter(e.Value?.ToString() ?? "");
+
+    private void OnFilterKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && _filter.Length > 0)
+        {
+            SetFilter("");
+        }
+    }
+
+    private void SetFilter(string value)
+    {
+        _filter = value;
+        _shown = Filtering ? Filter() : _all;
+    }
+
+    // The pages whose titles hold what was typed, and the pages they are inside, which keep them in their place.
+    private IReadOnlyList<MarginTreeItem> Filter()
+    {
+        var query = _filter.Trim();
+        var keep = new HashSet<Guid>();
+        foreach (var item in _all.Where(item => item.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            for (Guid? id = item.Id; id is { } current && keep.Add(current); id = _byId.GetValueOrDefault(current)?.ParentId)
+            {
+            }
+        }
+
+        return [.. _all.Where(item => keep.Contains(item.Id))];
+    }
+}
