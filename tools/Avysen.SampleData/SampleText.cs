@@ -67,6 +67,23 @@ internal static class SampleText
         "Buy the parts", "Take photos before starting",
     ];
 
+    /// <summary>The first words of a page's title; a subject follows.</summary>
+    public static readonly string[] PageKinds =
+    [
+        "Notes on", "Plan for", "Ideas for", "Checklist for", "Questions about", "Summary of", "Reading list for",
+        "Decisions about", "Meeting about", "Research into", "Draft of", "Ideas about", "Log of", "How to handle",
+    ];
+
+    /// <summary>What a page's title is about.</summary>
+    public static readonly string[] PageSubjects =
+    [
+        "the kitchen", "the garden", "the quarterly report", "the spring trip", "the new bike", "the budget", "the course",
+        "the team offsite", "the photo library", "the boiler", "the garage", "the reading group", "the weekly review",
+        "the meal plan", "the language course", "the allotment", "the house move", "the supplier contract", "the workshop",
+        "the tax return", "the wardrobe", "the shed", "the book club", "the recipe collection", "the training plan",
+        "the website", "the move to the loft", "the car service", "the birthday party", "the summer reading",
+    ];
+
     /// <summary>Short notes, added to some tasks.</summary>
     public static readonly string[] Notes =
     [

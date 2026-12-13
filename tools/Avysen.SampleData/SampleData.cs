@@ -19,7 +19,7 @@ namespace Avysen.SampleData;
 /// <summary>Creates or upgrades the database in a data directory, then fills it with synthetic data.</summary>
 internal static class SampleData
 {
-    /// <exception cref="InvalidOperationException">The database already holds areas, tasks or captures; nothing was written.</exception>
+    /// <exception cref="InvalidOperationException">The database already holds areas, tasks, captures or pages; nothing was written.</exception>
     public static async Task<SampleSummary> FillAsync(SampleOptions options, DateTimeOffset now, TimeZoneInfo zone, CancellationToken cancellationToken = default)
     {
         var clock = new SampleClock(now - SampleDataGenerator.History, zone);
@@ -33,23 +33,26 @@ internal static class SampleData
         {
             if (await context.Areas.IgnoreQueryFilters().AnyAsync(cancellationToken)
                 || await context.Tasks.IgnoreQueryFilters().AnyAsync(cancellationToken)
-                || await context.Captures.IgnoreQueryFilters().AnyAsync(cancellationToken))
+                || await context.Captures.IgnoreQueryFilters().AnyAsync(cancellationToken)
+                || await context.Pages.IgnoreQueryFilters().AnyAsync(cancellationToken))
             {
                 throw new InvalidOperationException(
-                    $"The database in {options.DataDirectory} already holds areas, tasks or captures. Choose an empty or new data directory.");
+                    $"The database in {options.DataDirectory} already holds areas, tasks, captures or pages. Choose an empty or new data directory.");
             }
         }
 
         var areaStore = new AreaStore(contexts);
         var userClock = new UserClock(clock);
         var tasks = new TaskService(new TaskStore(contexts), areaStore, userClock);
+        var pages = new PageService(new PageStore(contexts), areaStore, clock);
         var generator = new SampleDataGenerator(
             new AreaService(areaStore, clock),
             tasks,
-            new CaptureService(new CaptureStore(contexts), tasks, new PageService(new PageStore(contexts), areaStore, clock), userClock),
+            new CaptureService(new CaptureStore(contexts), tasks, pages, userClock),
+            pages,
             clock,
             new Random(options.Seed));
-        return await generator.GenerateAsync(options.Tasks, now, cancellationToken);
+        return await generator.GenerateAsync(options.Tasks, options.Pages, now, cancellationToken);
     }
 
     private sealed class ContextFactory(DatabaseLocation location, TimeProvider clock) : IDbContextFactory<AvysenDbContext>

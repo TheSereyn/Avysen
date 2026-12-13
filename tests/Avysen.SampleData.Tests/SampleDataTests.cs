@@ -1,4 +1,5 @@
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 using Avysen.Data.Database;
 using Microsoft.Data.Sqlite;
@@ -122,6 +123,82 @@ public class SampleDataTests
     }
 
     [Test]
+    public async Task Makes_no_pages_unless_asked_to()
+    {
+        using var directory = new TemporaryDirectory();
+
+        var summary = await SampleData.FillAsync(new SampleOptions(directory.Path, 50, 1), _now, _london);
+
+        await using var context = directory.CreateDbContext();
+        await Assert.That(summary.Pages).IsEqualTo(0);
+        await Assert.That(await context.Pages.IgnoreQueryFilters().CountAsync()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Makes_a_tree_of_pages_several_levels_deep_with_some_in_areas()
+    {
+        using var directory = new TemporaryDirectory();
+
+        var summary = await SampleData.FillAsync(new SampleOptions(directory.Path, 20, 1, Pages: 300), _now, _london);
+
+        await using var context = directory.CreateDbContext();
+        var pages = await context.Pages.IgnoreQueryFilters().ToDictionaryAsync(page => page.Id);
+        var areaIds = (await context.Areas.Select(area => area.Id).ToListAsync()).ToHashSet();
+        await Assert.That(summary.Pages).IsEqualTo(300);
+        await Assert.That(pages.Count).IsEqualTo(300);
+
+        int Depth(LibraryPage page) => page.ParentId is { } parent ? 1 + Depth(pages[parent]) : 0;
+        var depths = pages.Values.Select(Depth).ToList();
+        await Assert.That(depths.Max()).IsGreaterThanOrEqualTo(4);
+        await Assert.That(depths.Max()).IsLessThan(SampleDataGenerator.MaxPageDepth);
+        await Assert.That(pages.Values.Count(page => page.ParentId is null)).IsGreaterThan(5);
+
+        // Some pages are about an area, and some are not; every area they name exists.
+        var inAreas = pages.Values.Where(page => page.AreaId is not null).ToList();
+        await Assert.That(inAreas.Count).IsBetween(50, 250);
+        await Assert.That(inAreas.All(page => areaIds.Contains(page.AreaId!.Value))).IsTrue();
+
+        // A page made inside another starts in the same area, so many nested pages share their parent's.
+        var nested = pages.Values.Where(page => page.ParentId is not null && pages[page.ParentId.Value].AreaId is not null).ToList();
+        await Assert.That(nested.Count(page => page.AreaId == pages[page.ParentId!.Value].AreaId)).IsGreaterThan(nested.Count / 2);
+
+        // Every page has the content of its type's template, as one made in the app does.
+        await Assert.That(await context.PageContents.IgnoreQueryFilters().CountAsync()).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task The_same_seed_gives_the_same_pages()
+    {
+        using var first = new TemporaryDirectory();
+        using var second = new TemporaryDirectory();
+
+        await SampleData.FillAsync(new SampleOptions(first.Path, 10, 3, Pages: 80), _now, _london);
+        await SampleData.FillAsync(new SampleOptions(second.Path, 10, 3, Pages: 80), _now, _london);
+
+        await Assert.That(await first.DescribePagesAsync()).IsEquivalentTo(await second.DescribePagesAsync(), CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Refuses_a_database_that_already_holds_pages()
+    {
+        using var directory = new TemporaryDirectory();
+        await SampleData.FillAsync(new SampleOptions(directory.Path, 1, 1, Pages: 5), _now, _london);
+
+        await Assert.That(() => SampleData.FillAsync(new SampleOptions(directory.Path, 1, 1, Pages: 5), _now, _london))
+            .Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task Reads_the_pages_option_and_keeps_it_in_range()
+    {
+        await Assert.That(SampleOptions.Parse(["--data", "d"]).Pages).IsEqualTo(0);
+        await Assert.That(SampleOptions.Parse(["--data", "d", "--pages", "250"]).Pages).IsEqualTo(250);
+        await Assert.That(() => SampleOptions.Parse(["--data", "d", "--pages", "-1"])).Throws<ArgumentException>();
+        await Assert.That(() => SampleOptions.Parse(["--data", "d", "--pages", "10001"])).Throws<ArgumentException>();
+        await Assert.That(() => SampleOptions.Parse(["--data", "d", "--pages", "many"])).Throws<ArgumentException>();
+    }
+
+    [Test]
     public async Task Refuses_a_database_that_already_holds_data()
     {
         using var directory = new TemporaryDirectory();
@@ -152,6 +229,18 @@ public class SampleDataTests
             return [.. tasks
                 .OrderBy(task => task.CreatedAt).ThenBy(task => task.Title)
                 .Select(task => $"{task.Title}|{task.Status}|{task.Priority}|{task.DueDate}|{(task.AreaId is { } id ? areas[id] : "")}")];
+        }
+
+        /// <summary>Each page's title, type and area name and its parent's title, in creation order.</summary>
+        public async Task<List<string>> DescribePagesAsync()
+        {
+            await using var context = CreateDbContext();
+            var areas = await context.Areas.ToDictionaryAsync(area => area.Id, area => area.Name);
+            var pages = await context.Pages.IgnoreQueryFilters().ToListAsync();
+            var titles = pages.ToDictionary(page => page.Id, page => page.Title);
+            return [.. pages
+                .OrderBy(page => page.CreatedAt).ThenBy(page => page.Title)
+                .Select(page => $"{page.Title}|{page.DocumentType}|{(page.AreaId is { } id ? areas[id] : "")}|{(page.ParentId is { } parent ? titles[parent] : "")}")];
         }
 
         public void Dispose()

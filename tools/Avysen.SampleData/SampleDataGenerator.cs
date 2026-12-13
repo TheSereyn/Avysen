@@ -1,5 +1,6 @@
 using Avysen.Core.Areas;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 
 namespace Avysen.SampleData;
@@ -9,10 +10,14 @@ namespace Avysen.SampleData;
 /// the app would, so every record follows the app's rules and has its activity log. The clock moves
 /// through the last six months while it works: tasks are created, started, completed and deleted on
 /// different days, some come from processing captures, and open tasks are due around today. A few
-/// recent captures are left in the Inbox.
+/// recent captures are left in the Inbox. Pages, when asked for, are a tree several levels deep, made
+/// over the same months, with some of them about an area.
 /// </summary>
-internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, CaptureService captures, SampleClock clock, Random random)
+internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, CaptureService captures, PageService pages, SampleClock clock, Random random)
 {
+    /// <summary>How many levels the page tree goes down to, the top level being the first.</summary>
+    public const int MaxPageDepth = 6;
+
     /// <summary>How far back the generated history starts.</summary>
     public static readonly TimeSpan History = TimeSpan.FromDays(180);
 
@@ -20,11 +25,12 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
     private int _captures;
     private DateTimeOffset _last;
 
-    /// <summary>Creates the area tree, then <paramref name="taskCount"/> tasks, subtasks included.</summary>
+    /// <summary>Creates the area tree, then <paramref name="taskCount"/> tasks, subtasks included, and <paramref name="pageCount"/> pages.</summary>
     /// <param name="taskCount">The number of tasks, subtasks included.</param>
+    /// <param name="pageCount">The number of pages.</param>
     /// <param name="now">The end of the history, normally the current time.</param>
     /// <param name="cancellationToken">Stops the generator between tasks.</param>
-    public async Task<SampleSummary> GenerateAsync(int taskCount, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task<SampleSummary> GenerateAsync(int taskCount, int pageCount, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var start = now - History;
         // Every step happens a minute or more before now, so the clock's millisecond steps never pass it.
@@ -40,6 +46,7 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         }
 
         PlanInbox(taskCount, start, now);
+        PlanPages(pageCount, tree.SelectMany(entry => entry.SubAreas.Prepend(entry.Area)).ToArray(), start, now);
 
         // Each step runs at its own time, in time order, so later steps see the state earlier ones left.
         foreach (var step in _steps.OrderBy(step => step.At).ThenBy(step => step.Order))
@@ -50,7 +57,7 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         }
 
         clock.MoveTo(now);
-        return new SampleSummary(tree.Sum(theme => 1 + theme.SubAreas.Length), planned, _captures);
+        return new SampleSummary(tree.Sum(theme => 1 + theme.SubAreas.Length), planned, _captures, pageCount);
     }
 
     private async Task<List<(AreaTheme Theme, Area Area, Area[] SubAreas)>> CreateAreasAsync(CancellationToken cancellationToken)
@@ -192,6 +199,55 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         _captures += Math.Max(1, taskCount / 100) + Math.Clamp(taskCount / 40, 3, 60);
     }
 
+    /// <summary>
+    /// Plans <paramref name="count"/> pages in a tree. The first few nest one inside another, so that a tree
+    /// of any size is at least a few levels deep; after that each page goes under a random earlier page, or
+    /// at the top level now and then, down to <see cref="MaxPageDepth"/> levels. About half of the top-level
+    /// pages are about an Area, which the pages under them share, and a few nested ones are about another.
+    /// </summary>
+    private void PlanPages(int count, Area[] areaChoices, DateTimeOffset start, DateTimeOffset now)
+    {
+        var created = Enumerable.Range(0, count).Select(_ => Between(start, now - TimeSpan.FromMinutes(5))).Order().ToArray();
+        var planned = new List<PlannedPage>();
+        foreach (var at in created)
+        {
+            var parent = planned.Count switch
+            {
+                0 => null,
+                < 4 => planned[^1],
+                _ => random.NextDouble() < 0.1 ? null : PickParent(planned),
+            };
+            var page = new PlannedPage(parent is null ? 0 : parent.Depth + 1);
+            var title = $"{Pick(SampleText.PageKinds)} {Pick(SampleText.PageSubjects)}";
+            var type = Weighted((DocumentType.Note, 55), (DocumentType.Reference, 15), (DocumentType.Meeting, 15), (DocumentType.Journal, 5), (DocumentType.Decision, 10));
+            Add(at, async cancellationToken =>
+                page.Page = await pages.CreateAsync(title, parent?.Page!.Id, type, cancellationToken));
+            planned.Add(page);
+
+            var area = (parent, random.NextDouble()) switch
+            {
+                (null, < 0.55) or (not null, < 0.08) => Pick(areaChoices),
+                _ => null,
+            };
+            if (area is not null)
+            {
+                Add(at, async cancellationToken => await pages.SetAreaAsync(page.Page!, area.Id, cancellationToken));
+            }
+        }
+    }
+
+    private PlannedPage PickParent(List<PlannedPage> planned)
+    {
+        // Pages already at the deepest level can't hold more; the first few are never that deep.
+        PlannedPage parent;
+        do
+        {
+            parent = planned[random.Next(planned.Count)];
+        }
+        while (parent.Depth >= MaxPageDepth - 1);
+        return parent;
+    }
+
     /// <summary>Most open tasks have a date: some overdue, some today, most in the next few weeks.</summary>
     private DateOnly? DueWhenOpen(DateOnly today, DateTimeOffset created)
     {
@@ -251,6 +307,14 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         public Guid Id { get; set; }
     }
 
+    /// <summary>A page to be made, and how far down the tree it is; known once its step has run.</summary>
+    private sealed class PlannedPage(int depth)
+    {
+        public int Depth { get; } = depth;
+
+        public LibraryPage? Page { get; set; }
+    }
+
     /// <summary>A capture to be made; known once its step has run.</summary>
     private sealed class PlannedCapture
     {
@@ -261,4 +325,4 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
 }
 
 /// <summary>What the generator wrote.</summary>
-internal sealed record SampleSummary(int Areas, int Tasks, int Captures);
+internal sealed record SampleSummary(int Areas, int Tasks, int Captures, int Pages = 0);
