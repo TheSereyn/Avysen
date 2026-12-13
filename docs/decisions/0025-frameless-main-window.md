@@ -1,6 +1,6 @@
 # 0025: A frameless main window with app-drawn controls
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-13
 - Issue: #189
 
