@@ -12,6 +12,23 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
     public async Task<IReadOnlyList<PageNode>> GetTreeAsync(CancellationToken cancellationToken = default) =>
         BuildTree(await store.ListAsync(cancellationToken));
 
+    /// <summary>
+    /// The live pages most recently edited, newest first: a page is edited when it is made, renamed or moved, and when
+    /// its content is saved. Pages edited at the same moment are in title order.
+    /// </summary>
+    public async Task<IReadOnlyList<LibraryPage>> GetRecentAsync(int count, CancellationToken cancellationToken = default)
+    {
+        var pages = await store.ListAsync(cancellationToken);
+        var contentEdited = await store.ListContentEditedAsync(cancellationToken);
+        return pages
+            .Select(page => (Page: page, Edited: contentEdited.TryGetValue(page.Id, out var edited) && edited > page.UpdatedAt ? edited : page.UpdatedAt))
+            .OrderByDescending(entry => entry.Edited)
+            .ThenBy(entry => entry.Page.Title, AreaService.NameOrder)
+            .Take(count)
+            .Select(entry => entry.Page)
+            .ToList();
+    }
+
     /// <summary>The page with this ID, even if it is archived or deleted.</summary>
     public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         store.FindAsync(id, cancellationToken);

@@ -79,3 +79,37 @@
 blockquote {
   margin: 0;
 }
+
+/* The pages edited lately, as the Area page lists its pages, each with where it is. */
+.recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-8);
+}
+
+.recent a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  min-height: var(--control-height);
+  color: var(--text);
+  font-size: var(--size-row);
+  text-decoration: none;
+}
+
+.recent a:hover {
+  text-decoration: underline;
+}
+
+.recent .path {
+  color: var(--muted);
+  font-size: var(--size-small);
+}

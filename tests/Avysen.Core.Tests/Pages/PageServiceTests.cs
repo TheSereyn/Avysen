@@ -22,6 +22,30 @@ public class PageServiceTests
     }
 
     [Test]
+    public async Task Recent_pages_are_the_latest_edited_first_counting_content_saves_and_leaving_out_the_trash()
+    {
+        var oldest = await _pages.CreateAsync("Alarm codes");
+        var renamed = await _pages.CreateAsync("Garden");
+        var typedIn = await _pages.CreateAsync("Weekly review");
+        var trashed = await _pages.CreateAsync("Old notes");
+        var other = await _pages.CreateAsync("Boiler");
+        var start = _time.GetUtcNow();
+        _store.SetUpdatedAt(oldest.Id, start);
+        _store.SetUpdatedAt(renamed.Id, start.AddHours(2));
+        _store.SetUpdatedAt(typedIn.Id, start.AddHours(1));
+        _store.SetContentEditedAt(typedIn.Id, start.AddHours(3));
+        _store.SetUpdatedAt(trashed.Id, start.AddHours(9));
+        _store.SetUpdatedAt(other.Id, start.AddHours(2));
+        await _pages.DeleteAsync((await _store.FindAsync(trashed.Id))!);
+
+        var recent = await _pages.GetRecentAsync(10);
+
+        // Garden and Boiler were edited at the same moment, so they are in title order.
+        await Assert.That(recent.Select(page => page.Title)).IsEquivalentTo(["Weekly review", "Boiler", "Garden", "Alarm codes"], CollectionOrdering.Matching);
+        await Assert.That((await _pages.GetRecentAsync(2)).Select(page => page.Title)).IsEquivalentTo(["Weekly review", "Boiler"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Creating_a_page_trims_its_title_and_starts_as_a_readable_note()
     {
         var page = await _pages.CreateAsync("  Meeting notes  ");

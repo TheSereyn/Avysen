@@ -8,15 +8,12 @@ namespace Avysen.EndToEnd.Tests;
 public class PageTypeAndWidthTests
 {
     [Test]
-    public async Task A_meeting_made_on_the_pages_screen_opens_with_its_template_and_a_type_change_keeps_it()
+    public async Task A_meeting_opens_with_its_template_and_a_type_change_keeps_it()
     {
         await using var host = await BrowserHost.StartAsync();
-        await host.OpenAsync("/pages");
-
-        await host.Page.GetByRole(AriaRole.Textbox, new() { Name = "New page" }).FillAsync("Weekly catch-up");
-        await host.Page.GetByRole(AriaRole.Combobox, new() { Name = "Type" }).SelectOptionAsync("Meeting");
-        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Create" }).ClickAsync();
-        await host.Page.GetByRole(AriaRole.Link, new() { Name = "Weekly catch-up" }).ClickAsync();
+        var pages = host.Services.GetRequiredService<PageService>();
+        var meeting = await pages.CreateAsync("Weekly catch-up", type: DocumentType.Meeting);
+        await host.OpenAsync($"/pages/{meeting.Id}");
 
         var editor = host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Content" });
         await Assertions.Expect(editor.Locator("h3")).ToHaveTextAsync(["Who's there", "Agenda", "Notes", "Actions"]);

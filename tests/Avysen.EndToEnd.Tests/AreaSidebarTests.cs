@@ -33,6 +33,23 @@ public class AreaSidebarTests
     }
 
     [Test]
+    public async Task An_areas_menu_is_as_tall_as_its_items()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        await host.OpenAsync("/inbox");
+
+        await Row(host, "Home").HoverAsync();
+        await Row(host, "Home").GetByRole(AriaRole.Button, new() { Name = "Actions for Home" }).ClickAsync();
+
+        var menu = host.Page.GetByRole(AriaRole.Menu);
+        await Assertions.Expect(menu).ToBeVisibleAsync();
+        var list = await menu.BoundingBoxAsync();
+        var last = await menu.GetByRole(AriaRole.Menuitem).Last.BoundingBoxAsync();
+        await Assert.That(list!.Y + list.Height - (last!.Y + last.Height)).IsLessThan(16);
+    }
+
+    [Test]
     public async Task Creating_an_area_and_one_inside_it_from_the_sidebar()
     {
         await using var host = await BrowserHost.StartAsync();

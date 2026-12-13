@@ -1,0 +1,118 @@
+@inject PageService Pages
+@inject PageActions Actions
+
+@* Finds the page a page goes inside, or the top level. The page and the pages inside it aren't offered, since that would
+   make a loop, and neither is the page it is already in. Choosing one moves the page at once. *@
+<Dialog Title="@($"Move “{Page.Title}” to…")" OnClose="Actions.Close" TakeFocus="false">
+    <form class="move-page" @onsubmit="ChooseFirstAsync">
+        <Field Label="Find a page" For="move-page-find">
+            @* The browser owns the field's text while it is typed, so it is never given back as a value (see PagesMargin). *@
+            <TextInput Value="" @oninput="OnInput" @ref="_find" />
+        </Field>
+
+        <ul class="targets" aria-label="Move to">
+            @foreach (var target in _shown)
+            {
+                <li @key="target.Id ?? Guid.Empty">
+                    <Button Variant="ButtonVariant.Quiet" class="target" @onclick="() => ChooseAsync(target.Id)">
+                        @if (target.Path.Length > 0)
+                        {
+                            <span class="path">@target.Path</span>
+                        }
+                        <span class="name">@target.Title</span>
+                    </Button>
+                </li>
+            }
+        </ul>
+        @if (_shown.Count == 0)
+        {
+            <p class="none">No pages match.</p>
+        }
+        else if (_matches > Limit)
+        {
+            <p class="none">Showing the first @Limit of @_matches pages. Type more to narrow them.</p>
+        }
+
+        <div class="buttons">
+            <Button @onclick="Actions.Close">Cancel</Button>
+        </div>
+    </form>
+</Dialog>
+
+@code {
+    private const int Limit = 50;
+
+    private sealed record Target(Guid? Id, string Title, string Path);
+
+    private TextInput? _find;
+    private List<Target> _targets = [];
+    private List<Target> _shown = [];
+    private string _query = "";
+    private int _matches;
+
+    [Parameter, EditorRequired]
+    public LibraryPage Page { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var nodes = await Pages.GetMoveTargetsAsync(Page);
+        _targets = [];
+        if (Page.ParentId is not null)
+        {
+            _targets.Add(new Target(null, "The top level", ""));
+        }
+
+        // Nodes come parents first, so what is above each is the path to it.
+        var path = new List<string>();
+        foreach (var node in nodes)
+        {
+            path.RemoveRange(Math.Min(node.Depth, path.Count), path.Count - Math.Min(node.Depth, path.Count));
+            if (node.Page.Id != Page.ParentId)
+            {
+                _targets.Add(new Target(node.Page.Id, node.Page.Title, path.Count == 0 ? "" : string.Join(" / ", path) + " / "));
+            }
+
+            path.Add(node.Page.Title);
+        }
+
+        Filter();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _find is not null)
+        {
+            await _find.FocusAsync();
+        }
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        Filter();
+    }
+
+    private void Filter()
+    {
+        var query = _query.Trim();
+        var matching = _targets.Where(target => target.Id is null ? query.Length == 0 || "the top level".Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            : target.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        _matches = matching.Count;
+        _shown = [.. matching.Take(Limit)];
+    }
+
+    // Enter in the field chooses the first page listed.
+    private async Task ChooseFirstAsync()
+    {
+        if (_shown.Count > 0)
+        {
+            await ChooseAsync(_shown[0].Id);
+        }
+    }
+
+    private async Task ChooseAsync(Guid? parentId)
+    {
+        Actions.Close();
+        await Actions.MoveAsync(Page, parentId);
+    }
+}

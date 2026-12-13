@@ -89,6 +89,15 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         }
     }
 
+    public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListContentEditedAsync(CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var edited = await context.PageContents.IgnoreQueryFilters().AsNoTracking()
+            .Select(content => new { content.Id, content.UpdatedAt })
+            .ToListAsync(cancellationToken);
+        return edited.ToDictionary(content => content.Id, content => content.UpdatedAt);
+    }
+
     public async Task<IReadOnlyList<RecordLink>> ListLinksToAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
