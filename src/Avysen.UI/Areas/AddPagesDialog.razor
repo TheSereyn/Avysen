@@ -13,7 +13,7 @@
         <div class="tree">
             @if (_loaded && _shown.Count > 0)
             {
-                <MarginTree TreeId="add-pages" Label="Pages to add" Items="_shown" OnOpen="ChooseAsync" ForceExpanded="Filtering" />
+                <MarginTree TreeId="add-pages" Label="Pages to add" Items="_shown" OnOpen="ChooseAsync" ForceExpanded="Filtering" ReserveIconSpace />
             }
             else if (_loaded)
             {

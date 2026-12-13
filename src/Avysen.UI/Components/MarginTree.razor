@@ -35,6 +35,10 @@
                 {
                     <span class="item-icon" aria-hidden="true"><Icon Name="icon" /></span>
                 }
+                else if (ReserveIconSpace)
+                {
+                    <span class="item-icon" aria-hidden="true"></span>
+                }
                 <span class="title @(row.Item.Muted ? "muted" : null) @(row.Item.Italic ? "italic" : null)" title="@row.Item.Title">@row.Item.Title</span>
                 @if (row.Item.Note is { } note)
                 {
@@ -101,6 +105,10 @@
     /// <summary>The item that is open: marked on the line, and where Tab arrives in the tree.</summary>
     [Parameter]
     public Guid? OpenId { get; set; }
+
+    /// <summary>Leaves room for an icon before the title of an item that has none, so that titles line up when only some items have one.</summary>
+    [Parameter]
+    public bool ReserveIconSpace { get; set; }
 
     /// <summary>Raised with an item's ID when it is clicked, or when Enter is pressed on it.</summary>
     [Parameter]

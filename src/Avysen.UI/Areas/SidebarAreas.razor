@@ -39,7 +39,7 @@
                          @ondragstart="() => StartDrag(node)" @ondragend="EndDrag"
                          @ondragenter="() => Enter(node.Area)" @ondragleave="() => Leave(node.Area.Id)"
                          @ondragover:preventDefault @ondrop="() => DropAsync(node.Area)" @ondrop:preventDefault>
-                        <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All" draggable="true"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></NavLink>
+                        <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.Prefix" draggable="true"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></NavLink>
                         <span class="row-actions"><AreaMenu Area="node.Area" /></span>
                     </div>
                     @if (node.Children.Count > 0)
