@@ -1,5 +1,4 @@
 using Avysen.Core.Pages;
-using Avysen.UI.Areas;
 using Avysen.UI.Layout;
 using Avysen.UI.Pages;
 using Bunit;
@@ -103,10 +102,9 @@ public class PageScreensTests
         await Assert.That((await context.Pages.ListAreasAsync(page)).Select(pageArea => pageArea.Area.Name)).IsEquivalentTo(["Home"]);
         await Assert.That(screen.Find(".areas .field").TextContent).Contains("In Home.");
         await Assert.That(screen.Find("#page-area").GetAttribute("value")).IsEqualTo("");
-        var areaPage = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
-        await Assert.That(areaPage.Find("#area-pages-heading").TextContent).Contains("Pages");
-        await Assert.That(areaPage.Find(".pages a").TextContent).IsEqualTo("Boiler manual");
-        await Assert.That(areaPage.Find(".pages a").GetAttribute("href")).IsEqualTo($"pages/{page.Id}");
+        var areaPage = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id));
+        await Assert.That(areaPage.Find(".area-margin .pages-heading h3").TextContent).IsEqualTo("Pages");
+        await Assert.That(areaPage.Find(".area-margin [role=treeitem]").GetAttribute("aria-label")).IsEqualTo("Boiler manual");
 
         screen.FindAll(".areas button").Single(button => button.TextContent.Trim() == "Remove from Home").Click();
 
@@ -130,17 +128,6 @@ public class PageScreensTests
         await Assert.That(screen.Find(".areas .field").TextContent).Contains("In Work, and in Home through a page it's inside.");
         await Assert.That(screen.FindAll(".areas button").Select(button => button.TextContent.Trim()))
             .IsEquivalentTo(["Add", "Remove from Work"], CollectionOrdering.Matching);
-    }
-
-    [Test]
-    public async Task An_area_without_pages_shows_no_pages_section()
-    {
-        using var context = new AppTestContext();
-        var home = await context.Areas.CreateAsync("Home");
-
-        var areaPage = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
-
-        await Assert.That(areaPage.FindAll("#area-pages-heading")).IsEmpty();
     }
 
     [Test]

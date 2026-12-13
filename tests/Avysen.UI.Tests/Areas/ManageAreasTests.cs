@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Avysen.Core.Areas;
 using Avysen.UI.Areas;
 using Avysen.UI.Layout;
+using Avysen.UI.Pages;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -388,7 +389,7 @@ public class ManageAreasTests
         var home = await context.Areas.CreateAsync("Home");
         await context.Areas.CreateAsync("Garden", home.Id);
 
-        var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
+        var page = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id));
 
         await Assert.That(page.FindAll(".area-list button")).IsEmpty();
     }

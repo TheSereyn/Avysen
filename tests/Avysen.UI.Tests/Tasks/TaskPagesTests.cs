@@ -1,6 +1,6 @@
 using Avysen.Core.Tasks;
-using Avysen.UI.Areas;
 using Avysen.UI.Layout;
+using Avysen.UI.Pages;
 using Avysen.UI.Tasks;
 using Avysen.UI.Toasts;
 using Bunit;
@@ -185,7 +185,7 @@ public class TaskPagesTests
         var home = await context.Areas.CreateAsync("Home");
         await context.Tasks.CreateAsync("Elsewhere");
         await context.Tasks.CreateAsync("Mow the lawn", home.Id);
-        var page = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
+        var page = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id));
 
         await Assert.That(page.FindAll(".task-row a").Select(link => link.TextContent)).IsEquivalentTo(["Mow the lawn"]);
 
