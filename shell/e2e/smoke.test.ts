@@ -521,9 +521,9 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     await page.locator('.page-tree a', { hasText: longWord }).click();
     await page.waitForURL(/\/pages\/.+/);
     const pagePath = new URL(page.url()).pathname;
-    await page.getByLabel('Area', { exact: true }).selectOption({ label: longWord });
-    await page.getByRole('button', { name: 'Set area' }).click();
-    // The area's page lists the page once the area is saved, and the long title is one more thing that must fit.
+    await page.getByLabel('Add to area', { exact: true }).selectOption({ label: longWord });
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    // The area's page lists the page once it is added, and the long title is one more thing that must fit.
     await until(async () => {
       await page.goto(origin + areaPath);
       return page.locator('.pages a', { hasText: longWord }).waitFor({ timeout: 2_000 }).then(() => true, () => false);
