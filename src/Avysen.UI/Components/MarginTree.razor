@@ -12,10 +12,10 @@
 <div class="margin-tree @(_dragged is not null ? "dragging" : null)" @ref="_tree">
     <VirtualList Items="_rows" RowHeight="RowHeight" HoldPlace="false" class="tree" role="tree" aria-label="@Label" Context="row">
         <li @key="row.Id" class="item">
-            <div class="row @(row.Id == OpenId ? "open" : null) @(row.Id == _over ? "over" : null)" role="treeitem" aria-label="@row.Item.Title" data-id="@row.Id" tabindex="@(row.Id == TabStopId ? 0 : -1)"
+            <div class="row @(row.Id == OpenId ? "open" : null) @(row.Id == _over ? "over" : null)" role="treeitem" aria-label="@(row.Item.Note is null ? row.Item.Title : $"{row.Item.Title}, {row.Item.Note}")" data-id="@row.Id" tabindex="@(row.Id == TabStopId ? 0 : -1)"
                  aria-level="@row.Level" aria-setsize="@row.SiblingCount" aria-posinset="@row.Position"
                  aria-expanded="@(row.HasChildren ? (row.IsExpanded ? "true" : "false") : null)"
-                 aria-selected="@(row.Id == OpenId ? "true" : "false")"
+                 aria-selected="@(row.Id == OpenId || row.Item.Selected ? "true" : "false")"
                  draggable="@(OnMove.HasDelegate ? "true" : null)"
                  @ondragstart="() => StartDrag(row.Item)" @ondragend="EndDrag"
                  @ondragenter="() => Enter(row.Item)" @ondragleave="() => Leave(row.Id)"
@@ -36,6 +36,10 @@
                     <span class="item-icon" aria-hidden="true"><Icon Name="icon" /></span>
                 }
                 <span class="title @(row.Item.Muted ? "muted" : null) @(row.Item.Italic ? "italic" : null)" title="@row.Item.Title">@row.Item.Title</span>
+                @if (row.Item.Note is { } note)
+                {
+                    <span class="note" aria-hidden="true">@note</span>
+                }
                 @if (Actions is not null)
                 {
                     @* Keys and clicks here belong to the actions, not the row. *@

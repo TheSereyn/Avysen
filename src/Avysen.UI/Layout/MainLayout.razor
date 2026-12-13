@@ -36,6 +36,10 @@
         {
             <MoveAreaDialog @key="areaDialog" Area="areaDialog.Area!" />
         }
+        else if (areaDialog.Kind == AreaDialogKind.AddPages)
+        {
+            <AddPagesDialog @key="areaDialog" Area="areaDialog.Area!" />
+        }
         else
         {
             <AreaSettingsDialog @key="areaDialog" Area="areaDialog.Area" ParentId="areaDialog.ParentId" />

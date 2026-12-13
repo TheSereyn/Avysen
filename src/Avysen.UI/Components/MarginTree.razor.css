@@ -96,6 +96,14 @@
   font-style: italic;
 }
 
+/* A few words after the title, such as how an item was chosen. */
+.note {
+  flex: none;
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
 /* Hidden, not just faint, so that the buttons of rows out of reach are not stops on the way through the page. */
 .actions {
   display: none;

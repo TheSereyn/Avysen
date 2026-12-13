@@ -1,5 +1,7 @@
 @page "/pages"
 @page "/pages/{Id:guid}"
+@page "/areas/{AreaId:guid}"
+@page "/areas/{AreaId:guid}/pages/{Id:guid}"
 @implements IDisposable
 @using Microsoft.Extensions.Logging
 @inject PageService Pages
@@ -9,17 +11,44 @@
 @inject AttachmentService Attachments
 @inject CaptureService Captures
 @inject PageActions Actions
+@inject AreaActions AreaActions
 @inject ILogger<PageView> Logger
 
 @* Pages and each page share this screen, so that moving from one to another keeps the tree in the margin, and its place in
-   it, instead of drawing it again. *@
+   it, instead of drawing it again. So do an area and the pages opened from it, with the area's margin in place of the
+   page tree: the address carries the area, which is how the page knows which one it was opened from. *@
 <PageTitle>@TitleText · Avysen</PageTitle>
-<Page MarginId="pages" NavigationLabel="Pages" Wide="@(_node is { Page.Width: not PageWidth.Readable })">
+<Page MarginId="@(AreaId is null ? "pages" : "area")" NavigationLabel="@(AreaId is null ? "Pages" : _areaNode?.Area.Name ?? "Area")"
+      Wide="@(_node is { Page.Width: not PageWidth.Readable } && !ShowsArea)">
     <Navigation>
-        <PagesMargin Tree="_tree" OpenId="Id" />
+        @if (AreaId is not null)
+        {
+            @if (_areaNode is not null)
+            {
+                <AreaMargin Area="_areaNode.Area" OpenPageId="Id" />
+            }
+        }
+        else
+        {
+            <PagesMargin Tree="_tree" OpenId="Id" />
+        }
     </Navigation>
     <ChildContent>
-    @if (Id is null)
+    @if (AreaId is not null && _loaded && _areaNode is null)
+    {
+        <PageHeader Title="Area not found" />
+        <p>This area has been archived, deleted or never existed. <a href="areas">See all areas</a>.</p>
+    }
+    else if (AreaId is not null && _areaNode is not null && Id is null)
+    {
+        <AreaOverview Node="_areaNode" />
+    }
+    else if (AreaId is not null && _areaNode is not null && _node is not null && !_areaPages.ContainsKey(_node.Page.Id))
+    {
+        <PageHeader Title="@_node.Page.Title" />
+        <p>This page isn't in @_areaNode.Area.Name. <a href="@($"pages/{_node.Page.Id}")">Open it from Pages</a> or <a href="@($"areas/{AreaId}")">go back to @_areaNode.Area.Name</a>.</p>
+    }
+    else if (Id is null)
     {
         <PageHeader Title="Pages" />
 
@@ -55,11 +84,18 @@
         var shownPage = _node.Page;
         <PageHeader Title="@shownPage.Title" Summary="@SummaryLine(shownPage)">
             <Breadcrumbs>
-                <a href="pages">Pages</a>
-                @foreach (var ancestor in PageService.AncestorsOf(shownPage.Id, _tree))
+                @if (_areaNode is { } openedFrom)
+                {
+                    <a href="@($"areas/{openedFrom.Area.Id}")">@openedFrom.Area.Name</a>
+                }
+                else
+                {
+                    <a href="pages">Pages</a>
+                }
+                @foreach (var ancestor in PageService.AncestorsOf(shownPage.Id, _tree).Where(ancestor => _areaNode is null || _areaPages.ContainsKey(ancestor.Id)))
                 {
                     <span aria-hidden="true">/</span>
-                    <a href="@($"pages/{ancestor.Id}")">@ancestor.Title</a>
+                    <a href="@PageHref(ancestor.Id)">@ancestor.Title</a>
                 }
             </Breadcrumbs>
             <TitleField>
@@ -300,17 +336,36 @@
     [Parameter]
     public Guid? Id { get; set; }
 
+    /// <summary>The area the page is opened from, or that is open itself when there is no page. It brings its own margin.</summary>
+    [Parameter]
+    public Guid? AreaId { get; set; }
+
+    private AreaNode? _areaNode;
+
+    /// <summary>The pages the area holds, hidden ones too, which are the pages that can be opened from it.</summary>
+    private Dictionary<Guid, LibraryPage> _areaPages = [];
+
+    private bool ShowsArea => AreaId is not null && Id is null;
+
+    private string PageHref(Guid id) => AreaId is { } area ? $"areas/{area}/pages/{id}" : $"pages/{id}";
+
     private const int RecentCount = 20;
 
     private IReadOnlyList<LibraryPage> _recent = [];
     private Dictionary<Guid, LibraryPage> _pagesById = [];
 
-    private string TitleText => _node is { } node ? node.Page.Title : Id is not null && _loaded ? "Page not found" : "Pages";
+    private string TitleText =>
+        AreaId is not null && _loaded && _areaNode is null ? "Area not found"
+        : ShowsArea ? _areaNode?.Area.Name ?? "Area"
+        : _node is { } node ? node.Page.Title
+        : Id is not null && _loaded ? "Page not found"
+        : "Pages";
 
     protected override void OnInitialized()
     {
         AreaTree.Changed += OnTreeChanged;
         Actions.PagesChanged += OnTreeChanged;
+        AreaActions.PagesChanged += OnTreeChanged;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -456,7 +511,9 @@
         var every = PageService.Flatten(_tree).ToList();
         _pagesById = every.ToDictionary(node => node.Page.Id, node => node.Page);
         _node = Id is { } open ? every.FirstOrDefault(node => node.Page.Id == open) : null;
-        _recent = Id is null ? await Pages.GetRecentAsync(RecentCount) : [];
+        _recent = Id is null && AreaId is null ? await Pages.GetRecentAsync(RecentCount) : [];
+        _areaNode = AreaId is { } areaId ? AreaTree.Find(areaId) : null;
+        _areaPages = _areaNode is null ? [] : PageService.Flatten(await Pages.GetAreaTreeAsync(_areaNode.Area.Id, includeHidden: true)).ToDictionary(node => node.Page.Id, node => node.Page);
         _loaded = true;
         if (_node is not { Page: var page })
         {
@@ -672,6 +729,7 @@
         _disposed = true;
         AreaTree.Changed -= OnTreeChanged;
         Actions.PagesChanged -= OnTreeChanged;
+        AreaActions.PagesChanged -= OnTreeChanged;
         Actions.SetOpenPage(null, null);
     }
 }

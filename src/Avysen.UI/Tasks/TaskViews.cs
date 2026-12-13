@@ -39,4 +39,11 @@ public static class TaskViews
         Group = TaskGrouping.Status,
         Sort = new TaskSort(TaskSortField.Created),
     };
+
+    /// <summary>The open tasks in one area, not those in the areas inside it, the soonest due first.</summary>
+    public static TaskFilter OpenIn(Guid areaId) => new()
+    {
+        Statuses = TaskFilter.OpenStatuses,
+        AreaIds = [areaId],
+    };
 }

@@ -1,0 +1,58 @@
+@implements IDisposable
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject AreaTreeState AreaTree
+
+@* An area's own screen, beside its margin: its open tasks, with when each is due at the end of its row because the
+   margin holds the area's navigation, and the areas inside it after them. *@
+<PageHeader Title="@Node.Area.Name" Colour="Node.Area.Colour">
+    <Breadcrumbs>
+        <a href="areas">Areas</a>
+        @foreach (var ancestor in AreaTree.AncestorsOf(Node.Area.Id))
+        {
+            <span aria-hidden="true">/</span>
+            <a href="@($"areas/{ancestor.Id}")">@ancestor.Name</a>
+        }
+    </Breadcrumbs>
+</PageHeader>
+
+<Section Heading="Open tasks" Id="tasks-heading" Count="_tasks.Count">
+    <QuickAddTask AreaId="Node.Area.Id" />
+    <TaskList Tasks="_tasks" ShowArea="false" DateAtEnd EmptyText="No open tasks in this area." />
+</Section>
+
+@if (Node.Children.Count > 0)
+{
+    <Section Heading="Sub-areas" Id="sub-areas-heading">
+        <AreaList Nodes="Node.Children" />
+    </Section>
+}
+
+@code {
+    private IReadOnlyList<WorkTask> _tasks = [];
+    private Guid _loadedFor;
+
+    [Parameter, EditorRequired]
+    public AreaNode Node { get; set; } = default!;
+
+    protected override void OnInitialized() => Changes.Changed += OnTasksChangedAsync;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor != Node.Area.Id)
+        {
+            _loadedFor = Node.Area.Id;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync() => _tasks = await Tasks.FindAsync(TaskViews.OpenIn(Node.Area.Id));
+
+    private Task OnTasksChangedAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Changes.Changed -= OnTasksChangedAsync;
+}

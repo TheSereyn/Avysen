@@ -7,7 +7,7 @@
 else
 {
     <VirtualList Items="_items" RowHeight="61" class="task-list" Context="task">
-        <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" />
+        <TaskRow @key="task.Id" Task="task" ShowArea="ShowArea" DateAtEnd="DateAtEnd" />
     </VirtualList>
 }
 
@@ -19,6 +19,10 @@ else
 
     [Parameter]
     public bool ShowArea { get; set; } = true;
+
+    /// <summary>Puts each task's date at the end of its row, for a page whose margin holds navigation instead.</summary>
+    [Parameter]
+    public bool DateAtEnd { get; set; }
 
     [Parameter]
     public string EmptyText { get; set; } = "No tasks.";
