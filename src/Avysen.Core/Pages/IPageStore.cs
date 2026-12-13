@@ -6,6 +6,9 @@ public interface IPageStore
     /// <summary>Every page that is neither archived nor deleted.</summary>
     Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Every page, archived and deleted ones too.</summary>
+    Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default);
+
     /// <summary>The page with this ID, even if it is archived or deleted.</summary>
     Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -31,4 +34,18 @@ public interface IPageStore
 
     /// <summary>The links from a record.</summary>
     Task<IReadOnlyList<RecordLink>> ListLinksFromAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>An Area's entries: the pages added to it and those hidden in it.</summary>
+    Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesAsync(Guid areaId, CancellationToken cancellationToken = default);
+
+    /// <summary>The entries on these pages, in every Area.</summary>
+    Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesForPagesAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds, changes and removes Area entries in one transaction.</summary>
+    /// <exception cref="Records.RecordConflictException">An entry changed or removed was changed since it was read; nothing was saved.</exception>
+    Task SaveAreaEntriesAsync(
+        IReadOnlyCollection<AreaPageEntry> added,
+        IReadOnlyCollection<AreaPageEntry> changed,
+        IReadOnlyCollection<AreaPageEntry> removed,
+        CancellationToken cancellationToken = default);
 }

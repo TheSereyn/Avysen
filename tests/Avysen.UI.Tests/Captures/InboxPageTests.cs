@@ -1,4 +1,5 @@
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 using Avysen.UI.Captures;
 using Avysen.UI.Layout;
@@ -138,7 +139,9 @@ public class InboxPageTests
         layout.FindAll("form[role=group] button").Single(button => button.TextContent.Trim() == "Create page").Click();
 
         var page = (await context.PageStore.ListAsync()).Single();
-        await Assert.That((page.Title, page.AreaId)).IsEqualTo(("Fence repair", (Guid?)area.Id));
+        await Assert.That(page.Title).IsEqualTo("Fence repair");
+        await Assert.That((await context.Pages.ListAreasAsync(page)).Select(pageArea => (pageArea.Area.Id, pageArea.State)))
+            .IsEquivalentTo([(area.Id, AreaPageState.Added)]);
         await Assert.That((await context.PageStore.FindContentAsync(page.Id))!.Json).Contains("Posts are rotten at the base.");
         await Assert.That((await context.Captures.FindAsync(capture.Id))!.State).IsEqualTo(CaptureState.Processed);
         await Assert.That(await context.Tasks.ListAsync()).IsEmpty();

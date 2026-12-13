@@ -62,7 +62,7 @@ public class TaskEmbedTests
         var (pages, tasks) = Services(host);
         var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
         var page = await pages.CreateAsync("Boiler");
-        await pages.SetAreaAsync(page, home.Id);
+        await pages.AddToAreaAsync(page, home.Id);
         await OpenAsync(host, page);
         var keyboard = host.Page.Keyboard;
 
@@ -109,7 +109,7 @@ public class TaskEmbedTests
         await tasks.CompleteAsync(done);
         await tasks.CreateAsync("Elsewhere");
         var page = await pages.CreateAsync("House jobs");
-        await pages.SetAreaAsync(page, home.Id);
+        await pages.AddToAreaAsync(page, home.Id);
         await OpenAsync(host, page);
         var keyboard = host.Page.Keyboard;
 
@@ -146,7 +146,7 @@ public class TaskEmbedTests
     }
 
     [Test]
-    public async Task A_task_list_for_this_area_follows_the_page_to_a_new_area()
+    public async Task A_task_list_for_this_area_follows_the_page_into_an_area()
     {
         await using var host = await BrowserHost.StartAsync();
         var (pages, tasks) = Services(host);
@@ -161,8 +161,8 @@ public class TaskEmbedTests
         var embed = Editor(host).Locator(".embedded-task-list");
         await Assertions.Expect(embed.Locator(".note")).ToContainTextAsync("This page has no area");
 
-        await host.Page.GetByLabel("Area", new() { Exact = true }).Last.SelectOptionAsync("Work");
-        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Set area" }).ClickAsync();
+        await host.Page.GetByLabel("Add to area", new() { Exact = true }).SelectOptionAsync("Work");
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
 
         await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Send the report"]);
     }

@@ -1,4 +1,3 @@
-using Avysen.Core.Areas;
 using Avysen.Core.Pages;
 using Avysen.Core.Records;
 using Avysen.Data.Areas;
@@ -36,8 +35,6 @@ public class PageStoreTests
     public async Task Stores_every_field_and_the_record_stamps()
     {
         using var database = await MigratedDatabaseAsync();
-        var area = new Area { Name = "Home" };
-        await new AreaStore(database).AddAsync(area);
         var store = new PageStore(database);
         var parent = new LibraryPage { Title = "Garden" };
         await store.AddAsync(parent);
@@ -45,7 +42,6 @@ public class PageStoreTests
         {
             Title = "Planting plan",
             ParentId = parent.Id,
-            AreaId = area.Id,
             DocumentType = DocumentType.Reference,
             Width = PageWidth.Wide,
         };
@@ -55,7 +51,6 @@ public class PageStoreTests
 
         await Assert.That(stored.Title).IsEqualTo("Planting plan");
         await Assert.That(stored.ParentId).IsEqualTo(parent.Id);
-        await Assert.That(stored.AreaId).IsEqualTo(area.Id);
         await Assert.That(stored.DocumentType).IsEqualTo(DocumentType.Reference);
         await Assert.That(stored.Width).IsEqualTo(PageWidth.Wide);
         await Assert.That(stored.Id.Version).IsEqualTo(7);
@@ -66,13 +61,12 @@ public class PageStoreTests
     }
 
     [Test]
-    public async Task A_parent_and_an_area_must_exist()
+    public async Task A_parent_must_exist()
     {
         using var database = await MigratedDatabaseAsync();
         var store = new PageStore(database);
 
         await Assert.That(() => store.AddAsync(new LibraryPage { Title = "Orphan", ParentId = Guid.CreateVersion7() })).Throws<DbUpdateException>();
-        await Assert.That(() => store.AddAsync(new LibraryPage { Title = "Nowhere", AreaId = Guid.CreateVersion7() })).Throws<DbUpdateException>();
     }
 
     [Test]

@@ -3,6 +3,20 @@
   gap: var(--space-24);
 }
 
+/* Adding the page to an Area, then a button to remove it from each it was added to. */
+.areas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+/* An Area's name can be one long word, which wraps in the hint and its button rather than widening the page. */
+.areas ::deep .hint,
+.areas .buttons ::deep .button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .line {
   display: flex;
   flex-wrap: wrap;

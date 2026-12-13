@@ -45,7 +45,7 @@ public sealed class PageExportService(
             Files = await ExportFilesAsync(nodes, folder, FilesFolder(name), cancellationToken),
             LinkTexts = await LinkTextsAsync(nodes, cancellationToken),
             Tasks = await TasksAsync(nodes, cancellationToken),
-            TaskLists = await TaskListsAsync(nodes, page.AreaId, cancellationToken),
+            TaskLists = await TaskListsAsync(nodes, (await pages.FindContextAreaAsync(page, cancellationToken))?.Id, cancellationToken),
         };
 
         var path = Path.Combine(folder, name + ".md");

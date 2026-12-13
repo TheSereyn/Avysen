@@ -203,7 +203,9 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
     /// Plans <paramref name="count"/> pages in a tree. The first few nest one inside another, so that a tree
     /// of any size is at least a few levels deep; after that each page goes under a random earlier page, or
     /// at the top level now and then, down to <see cref="MaxPageDepth"/> levels. About half of the top-level
-    /// pages are about an Area, which the pages under them share, and a few nested ones are about another.
+    /// pages are added to an Area, bringing the pages under them, and a few nested ones are added to another. The
+    /// first page is in two Areas, and the third, inside it, is hidden in one of them; now and then another page
+    /// is hidden in an Area a page above it brings it into.
     /// </summary>
     private void PlanPages(int count, Area[] areaChoices, DateTimeOffset start, DateTimeOffset now)
     {
@@ -211,29 +213,55 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         var planned = new List<PlannedPage>();
         foreach (var at in created)
         {
+            var index = planned.Count;
             var parent = planned.Count switch
             {
                 0 => null,
                 < 4 => planned[^1],
                 _ => random.NextDouble() < 0.1 ? null : PickParent(planned),
             };
-            var page = new PlannedPage(parent is null ? 0 : parent.Depth + 1);
+            var page = new PlannedPage(parent is null ? 0 : parent.Depth + 1, parent?.Areas ?? []);
             var title = $"{Pick(SampleText.PageKinds)} {Pick(SampleText.PageSubjects)}";
             var type = Weighted((DocumentType.Note, 55), (DocumentType.Reference, 15), (DocumentType.Meeting, 15), (DocumentType.Journal, 5), (DocumentType.Decision, 10));
             Add(at, async cancellationToken =>
                 page.Page = await pages.CreateAsync(title, parent?.Page!.Id, type, cancellationToken));
             planned.Add(page);
 
-            var area = (parent, random.NextDouble()) switch
+            // The Areas the page comes into through the page above it, before any are added here.
+            var inherited = page.Areas.ToList();
+            Area[] added = index == 0 && areaChoices.Length > 1
+                ? TwoOf(areaChoices)
+                : (parent, random.NextDouble()) switch
+                {
+                    (null, < 0.55) or (not null, < 0.08) => [Pick(areaChoices)],
+                    _ => [],
+                };
+            foreach (var area in added.Where(area => !page.Areas.Contains(area.Id)))
             {
-                (null, < 0.55) or (not null, < 0.08) => Pick(areaChoices),
-                _ => null,
-            };
-            if (area is not null)
+                page.Areas.Add(area.Id);
+                Add(at, async cancellationToken => await pages.AddToAreaAsync(page.Page!, area.Id, cancellationToken));
+            }
+
+            if (inherited.Count > 0 && (index == 2 || random.NextDouble() < 0.05))
             {
-                Add(at, async cancellationToken => await pages.SetAreaAsync(page.Page!, area.Id, cancellationToken));
+                var hidden = inherited[random.Next(inherited.Count)];
+                page.Areas.Remove(hidden);
+                Add(at, async cancellationToken => await pages.HideInAreaAsync(page.Page!, hidden, cancellationToken));
             }
         }
+    }
+
+    /// <summary>Two different Areas.</summary>
+    private Area[] TwoOf(Area[] choices)
+    {
+        var first = Pick(choices);
+        Area second;
+        do
+        {
+            second = Pick(choices);
+        }
+        while (second == first);
+        return [first, second];
     }
 
     private PlannedPage PickParent(List<PlannedPage> planned)
@@ -307,10 +335,15 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
         public Guid Id { get; set; }
     }
 
-    /// <summary>A page to be made, and how far down the tree it is; known once its step has run.</summary>
-    private sealed class PlannedPage(int depth)
+    /// <summary>
+    /// A page to be made, how far down the tree it is, and the Areas it will be in, starting with those of the page
+    /// above it; the page is known once its step has run.
+    /// </summary>
+    private sealed class PlannedPage(int depth, IEnumerable<Guid> areas)
     {
         public int Depth { get; } = depth;
+
+        public List<Guid> Areas { get; } = [.. areas];
 
         public LibraryPage? Page { get; set; }
     }

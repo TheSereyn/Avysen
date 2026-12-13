@@ -14,6 +14,12 @@ public partial class UpgradeTests
 {
     private static readonly string _fixtureFolder = Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures");
 
+    /// <summary>
+    /// Columns a migration moved into another form, which a test of their own checks: each page's Area became an
+    /// entry in AreaPages (decision 0026), which <see cref="Every_page_keeps_exactly_the_areas_it_had"/> checks.
+    /// </summary>
+    private static readonly HashSet<(string Table, string Column)> _moved = [("Pages", "AreaId")];
+
     public static IEnumerable<string> Fixtures() =>
         Directory.EnumerateFiles(_fixtureFolder, "avysen-*.db").Select(Path.GetFileName).Order()!;
 
@@ -62,7 +68,7 @@ public partial class UpgradeTests
             foreach (var row in rows)
             {
                 await Assert.That(upgraded.ContainsKey(row["Id"]!)).IsTrue().Because($"row {row["Id"]} of {table} must still exist");
-                foreach (var (column, value) in row)
+                foreach (var (column, value) in row.Where(cell => !_moved.Contains((table, cell.Key))))
                 {
                     await Assert.That(upgraded[row["Id"]!].GetValueOrDefault(column)).IsEqualTo(value)
                         .Because($"{table}.{column} of row {row["Id"]} must keep its value");
@@ -94,6 +100,8 @@ public partial class UpgradeTests
         await CheckAsync(context.PageContents, Rows("PageContents"));
         await CheckAsync(context.Links, Rows("Links"));
         await CheckAsync(context.Attachments, Rows("Attachments"));
+        // Upgrading from before Areas held pages makes this table's rows, so they are counted afterwards.
+        await CheckAsync(context.AreaPages, int.Parse(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT COUNT(*) FROM AreaPages").Single(), System.Globalization.CultureInfo.InvariantCulture));
         foreach (var record in records)
         {
             await Assert.That(record.Id).IsNotEqualTo(Guid.Empty);
@@ -106,6 +114,34 @@ public partial class UpgradeTests
             var read = await set.IgnoreQueryFilters().ToListAsync();
             await Assert.That(read.Count).IsEqualTo(expected).Because($"every {typeof(T).Name} row must be read");
             records.AddRange(read);
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Fixtures))]
+    public async Task Every_page_keeps_exactly_the_areas_it_had(string fixture)
+    {
+        using var database = DatabaseFrom(fixture);
+        var before = ReadAllRows(database.Location.DatabasePath);
+        var hadAreas = before.TryGetValue("Pages", out var pageRows)
+            ? pageRows.Where(row => row.GetValueOrDefault("AreaId") is not null).ToDictionary(row => Guid.Parse((string)row["Id"]!), row => Guid.Parse((string)row["AreaId"]!))
+            : [];
+        if (Version.Parse(Path.GetFileNameWithoutExtension(fixture)["avysen-".Length..]) >= new Version(0, 3, 0))
+        {
+            await Assert.That(hadAreas).IsNotEmpty().Because("a fixture from a release with pages must hold pages in Areas");
+        }
+
+        await database.CreateMigrator().MigrateAsync();
+
+        // Archived and deleted Areas count too, so the Areas are worked out from the entries rather than listed.
+        var store = new Data.Pages.PageStore(database);
+        var pages = await store.ListAllAsync();
+        var entries = await store.ListAreaEntriesForPagesAsync(pages.Select(page => page.Id).ToList());
+        foreach (var page in pages)
+        {
+            var areas = AreaMembership.AreasOf(page.Id, pages, entries).Keys.ToList();
+            await Assert.That(areas).IsEquivalentTo(hadAreas.TryGetValue(page.Id, out var area) ? [area] : new List<Guid>())
+                .Because($"page {page.Id} must be in exactly the Areas it was in");
         }
     }
 

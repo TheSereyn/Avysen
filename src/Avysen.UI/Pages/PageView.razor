@@ -2,7 +2,6 @@
 @implements IDisposable
 @using Microsoft.Extensions.Logging
 @inject PageService Pages
-@inject AreaService Areas
 @inject AreaTreeState AreaTree
 @inject NavigationManager Navigation
 @inject ToastService Toasts
@@ -55,7 +54,7 @@ else if (_node is not null)
             @* Made anew for other content, so that what is typed always saves to the content it was typed in. *@
             <DocumentEditor @key="_content" @ref="_editor" Content="@document" Label="Content" Width="shownPage.Width" Save="_save" OnTooLarge="ShowTooLarge"
                             LinkTargets="_linkTargets" FindLinkTargets="FindLinkTargetsAsync" DescribeLinkTarget="DescribeLinkTargetAsync"
-                            Embeds="_embeds" PageAreaId="shownPage.AreaId" CreateTask="CreateTaskHereAsync"
+                            Embeds="_embeds" PageAreaId="_contextAreaId" CreateTask="CreateTaskHereAsync"
                             AttachFile="AttachFileAsync" FileTooLarge="ShowFileTooLarge"
                             StatusChanged="status => _saveStatus = status" />
         }
@@ -72,7 +71,7 @@ else if (_node is not null)
 
         @if (_creatingTask is not null)
         {
-            <NewTaskDialog AreaId="shownPage.AreaId" OnCreated="TaskCreated" OnClose="CancelCreateTask" />
+            <NewTaskDialog AreaId="_contextAreaId" OnCreated="TaskCreated" OnClose="CancelCreateTask" />
         }
 
         @if (_backlinks.Count > 0)
@@ -105,22 +104,30 @@ else if (_node is not null)
 
         <Section Heading="Manage">
             <div class="manage">
-                <form class="line" @onsubmit="SetAreaAsync">
-                    <Field Label="Area" For="page-area" Hint="@AreaHint">
-                        <Select @bind-Value="_areaId">
-                            <option value="">No area</option>
-                            @if (_hiddenArea is not null)
+                <div class="areas">
+                    <form class="line" @onsubmit="AddToAreaAsync">
+                        <Field Label="Add to area" For="page-area" Hint="@AreasHint">
+                            <Select @bind-Value="_areaId">
+                                <option value="">Choose an area</option>
+                                @foreach (var node in AreaService.Flatten(AreaTree.Tree))
+                                {
+                                    <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
+                                }
+                            </Select>
+                        </Field>
+                        <Button Type="submit">Add</Button>
+                    </form>
+
+                    @if (_areas.Any(pageArea => pageArea.State == AreaPageState.Added))
+                    {
+                        <div class="buttons">
+                            @foreach (var pageArea in _areas.Where(pageArea => pageArea.State == AreaPageState.Added))
                             {
-                                <option value="@_hiddenArea.Id">@_hiddenArea.Name (@HiddenAreaState)</option>
+                                <Button @key="pageArea.Area.Id" Small @onclick="() => RemoveFromAreaAsync(pageArea.Area)">Remove from @pageArea.Area.Name</Button>
                             }
-                            @foreach (var node in AreaService.Flatten(AreaTree.Tree))
-                            {
-                                <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
-                            }
-                        </Select>
-                    </Field>
-                    <Button Type="submit">Set area</Button>
-                </form>
+                        </div>
+                    }
+                </div>
 
                 <form class="line" @onsubmit="SetTypeAsync">
                     <Field Label="Type" For="page-type">
@@ -240,11 +247,14 @@ else if (_node is not null)
     private IReadOnlyList<PageNode> _tree = [];
     private PageNode? _node;
     private IReadOnlyList<PageNode> _moveTargets = [];
-    private Area? _hiddenArea;
+    private IReadOnlyList<PageArea> _areas = [];
+
+    /// <summary>What "this area" means on the page, for its task list embeds and the tasks made in it.</summary>
+    private Guid? _contextAreaId;
     private bool _loaded;
 
     // The page as its fields last showed it, so a change saved since resets them and other edits stay.
-    private (string Title, Guid? AreaId, Guid? ParentId, DocumentType Type, PageWidth Width)? _shown;
+    private (string Title, Guid? ParentId, DocumentType Type, PageWidth Width)? _shown;
     private string _title = "";
     private DocumentType _type;
     private PageWidth _width;
@@ -346,10 +356,25 @@ else if (_node is not null)
         StateHasChanged();
     }
 
-    /// <summary>Archived or deleted, for the area the page is about when the area tree doesn't show it.</summary>
-    private string HiddenAreaState => _hiddenArea?.DeletedAt is null ? "archived" : "deleted";
+    /// <summary>The Areas the page is in, such as "In Home, and in Garden through a page it's inside."</summary>
+    private string AreasHint
+    {
+        get
+        {
+            var added = _areas.Where(pageArea => pageArea.State == AreaPageState.Added).Select(pageArea => pageArea.Area.Name).ToList();
+            var included = _areas.Where(pageArea => pageArea.State != AreaPageState.Added).Select(pageArea => pageArea.Area.Name).ToList();
+            return (added.Count, included.Count) switch
+            {
+                (0, 0) => "This page isn't in any area.",
+                (_, 0) => $"In {Join(added)}.",
+                (0, _) => $"In {Join(included)} through a page it's inside.",
+                _ => $"In {Join(added)}, and in {Join(included)} through a page it's inside.",
+            };
 
-    private string? AreaHint => _hiddenArea is null ? null : $"This page's area is {HiddenAreaState}. The page stays as it is.";
+            static string Join(List<string> names) =>
+                names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+        }
+    }
 
     private async Task ReloadAsync()
     {
@@ -376,11 +401,6 @@ else if (_node is not null)
             _title = page.Title;
         }
 
-        if (resetFields || page.AreaId != shown?.AreaId)
-        {
-            _areaId = page.AreaId?.ToString() ?? "";
-        }
-
         if (resetFields || page.ParentId != shown?.ParentId)
         {
             _parent = page.ParentId?.ToString() ?? "";
@@ -396,10 +416,9 @@ else if (_node is not null)
             _width = page.Width;
         }
 
-        _shown = (page.Title, page.AreaId, page.ParentId, page.DocumentType, page.Width);
-
-        // An archived or deleted area isn't in the tree, so it is named here rather than shown as "No area".
-        _hiddenArea = page.AreaId is { } areaId && AreaTree.Find(areaId) is null ? await Areas.FindAsync(areaId) : null;
+        _shown = (page.Title, page.ParentId, page.DocumentType, page.Width);
+        _areas = await Pages.ListAreasAsync(page);
+        _contextAreaId = PageService.ContextAreaOf(_areas)?.Id;
         _moveTargets = await Pages.GetMoveTargetsAsync(page);
         _backlinks = await Pages.GetBacklinksAsync(page);
         _origin = await Captures.FindOriginAsync(page);
@@ -408,7 +427,18 @@ else if (_node is not null)
     private Task RenameAsync() =>
         _node is not null && _title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, _title));
 
-    private Task SetAreaAsync() => RunAsync(page => Pages.SetAreaAsync(page, Guid.TryParse(_areaId, out var areaId) ? areaId : null));
+    private async Task AddToAreaAsync()
+    {
+        if (!Guid.TryParse(_areaId, out var areaId))
+        {
+            return;
+        }
+
+        await RunAsync(page => Pages.AddToAreaAsync(page, areaId));
+        _areaId = "";
+    }
+
+    private Task RemoveFromAreaAsync(Area area) => RunAsync(page => Pages.RemoveFromAreaAsync(page, area.Id));
 
     private Task<IReadOnlyList<LinkTarget>> FindLinkTargetsAsync(string query) => Pages.FindLinkTargetsAsync(query, Id);
 

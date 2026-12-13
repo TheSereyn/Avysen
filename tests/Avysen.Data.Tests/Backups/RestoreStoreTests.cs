@@ -3,10 +3,12 @@ using System.Security.Cryptography;
 using Avysen.Core.Areas;
 using Avysen.Core.Backups;
 using Avysen.Core.Captures;
+using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
 using Avysen.Data.Areas;
 using Avysen.Data.Backups;
 using Avysen.Data.Captures;
+using Avysen.Data.Pages;
 using Avysen.Data.Settings;
 using Avysen.Data.Tasks;
 using Microsoft.Data.Sqlite;
@@ -49,6 +51,30 @@ public class RestoreStoreTests
         await using var context = clean.CreateDbContext();
         await Assert.That(await context.Tasks.Select(task => task.Title).OrderBy(title => title).ToListAsync())
             .IsEquivalentTo(["Book the MOT", "Mow the lawn", "Trim the edges"]);
+        await Assert.That(await context.AreaPages.CountAsync()).IsEqualTo(2);
+        var pages = new PageService(new PageStore(clean), new AreaStore(clean), clean.Time);
+        var home = (await new AreaStore(clean).ListAsync()).Single(area => area.Name == "Home");
+        await Assert.That(PageService.Flatten(await pages.GetAreaTreeAsync(home.Id, includeHidden: true)).Select(node => $"{node.Page.Title} ({node.State})"))
+            .IsEquivalentTo(["House (Added)", "Boiler (Hidden)"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Restores_a_backup_made_by_0_3_which_is_then_upgraded_with_its_pages_in_their_areas()
+    {
+        using var old = new TemporaryDatabase();
+        Directory.CreateDirectory(old.DataDirectory);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeFixtures", "avysen-0.3.0.db"), old.Location.DatabasePath);
+        var backup = (await old.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
+        using var current = await BackupStoreTests.MigratedAsync();
+
+        await RestoreStore(current).StageAsync(backup.Path);
+        await Assert.That(PendingRestore(current).Apply()).IsTrue();
+        await current.CreateMigrator().MigrateAsync();
+
+        var pages = new PageService(new PageStore(current), new AreaStore(current), current.Time);
+        var plan = PageService.Flatten(await pages.GetTreeAsync()).Single(node => node.Page.Title == "Planting plan");
+        await Assert.That((await pages.ListAreasAsync(plan.Page)).Select(pageArea => (pageArea.Area.Name, pageArea.State)))
+            .IsEquivalentTo([("Allotment", AreaPageState.Added)]);
     }
 
     [Test]
@@ -133,6 +159,9 @@ public class RestoreStoreTests
     [Arguments("CREATE TABLE Extra (Id TEXT NOT NULL PRIMARY KEY);")]
     [Arguments("CREATE VIRTUAL TABLE Extra USING fts5(Title);")]
     [Arguments("DROP TABLE CaptureOutputs;")]
+    [Arguments("DROP TABLE AreaPages;")]
+    [Arguments("ALTER TABLE AreaPages ADD COLUMN Extra TEXT;")]
+    [Arguments("ALTER TABLE Pages ADD COLUMN AreaId TEXT;")]
     [Arguments("ALTER TABLE Tasks ADD COLUMN Extra TEXT;")]
     [Arguments("ALTER TABLE Tasks ADD COLUMN Extra TEXT GENERATED ALWAYS AS (upper(Title)) VIRTUAL;")]
     [Arguments("ALTER TABLE Tasks RENAME COLUMN Notes TO Remarks;")]
@@ -231,18 +260,26 @@ public class RestoreStoreTests
     }
 
     [Test]
-    public async Task Refuses_a_database_with_broken_references()
+    [Arguments("Tasks", """
+        INSERT INTO Tasks (Id, Title, Notes, Status, Priority, AreaId, Position, CreatedAt, UpdatedAt, Revision, IsArchived)
+        VALUES ('0193a000-0000-7000-8000-000000000002', 'Orphan', '', 0, 0, '0193a000-0000-7000-8000-0000000000ff', 1, 0, 0, 1, 0);
+        """)]
+    [Arguments("AreaPages", """
+        INSERT INTO AreaPages (Id, AreaId, PageId, Kind, CreatedAt, UpdatedAt, Revision, IsArchived)
+        VALUES ('0193a000-0000-7000-8000-000000000003', '0193a000-0000-7000-8000-0000000000fe', '0193a000-0000-7000-8000-0000000000ff', 0, 0, 0, 1, 0);
+        """)]
+    public async Task Refuses_a_database_with_broken_references(string table, string brokenRow)
     {
         using var folder = new TemporaryFolder();
         using var clean = await BackupStoreTests.MigratedAsync();
-        var path = await RepackAsync(folder, clean, manifest => manifest, database =>
+        // The manifest counts the broken row, so only the check of references can catch it.
+        var path = await RepackAsync(folder, clean, manifest => manifest with
+        {
+            Records = manifest.Records.ToDictionary(count => count.Key, count => count.Key == table ? count.Value + 1 : count.Value),
+        }, database =>
         {
             // Foreign keys are on by default, so turn them off for this connection to write a broken row.
-            TemporaryDatabase.Execute(database, """
-                PRAGMA foreign_keys = OFF;
-                INSERT INTO Tasks (Id, Title, Notes, Status, Priority, AreaId, Position, CreatedAt, UpdatedAt, Revision, IsArchived)
-                VALUES ('0193a000-0000-7000-8000-000000000002', 'Orphan', '', 0, 0, '0193a000-0000-7000-8000-0000000000ff', 1, 0, 0, 1, 0);
-                """);
+            TemporaryDatabase.Execute(database, "PRAGMA foreign_keys = OFF;" + brokenRow);
         });
 
         var exception = await Assert.That(() => RestoreStore(clean).StageAsync(path)).Throws<BackupException>();
@@ -341,6 +378,12 @@ public class RestoreStoreTests
         await captures.ProcessAsync(processed, task, [new TaskActivity { TaskId = task.Id, Kind = TaskActivityKind.Created }]);
 
         await new SettingsStore(database).SaveValueAsync("capture.shortcut", "\"Control+Alt+K\"");
+
+        var pages = new PageService(new PageStore(database), areas, database.Time);
+        var house = await pages.CreateAsync("House");
+        var boiler = await pages.CreateAsync("Boiler", house.Id);
+        await pages.AddToAreaAsync(house, home.Id);
+        await pages.HideInAreaAsync(boiler, home.Id);
     }
 
     /// <summary>Every row of every table, as text, table by table in a fixed order.</summary>

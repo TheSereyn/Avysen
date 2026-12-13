@@ -26,11 +26,11 @@ public interface ICaptureStore
     Task ProcessAsync(Capture capture, WorkTask task, IReadOnlyCollection<TaskActivity> activity, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// In one transaction: adds the page and its content, saves the capture's new state and records the page as
-    /// the capture's output.
+    /// In one transaction: adds the page, its content and its Area entries, saves the capture's new state and
+    /// records the page as the capture's output. The content and entries take the page's new ID.
     /// </summary>
     /// <exception cref="Records.RecordConflictException">The capture was changed since it was read; nothing was saved.</exception>
-    Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, CancellationToken cancellationToken = default);
+    Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, IReadOnlyCollection<AreaPageEntry> areas, CancellationToken cancellationToken = default);
 
     /// <summary>The capture that produced a record, or null if it didn't come from one.</summary>
     Task<Capture?> FindOriginAsync(Guid recordId, CancellationToken cancellationToken = default);

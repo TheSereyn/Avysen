@@ -20,7 +20,6 @@ public sealed record PageUndo(PageUndo.Action Kind, IReadOnlyList<LibraryPage> P
         Id = page.Id,
         Title = page.Title,
         ParentId = page.ParentId,
-        AreaId = page.AreaId,
         DocumentType = page.DocumentType,
         Width = page.Width,
         CreatedAt = page.CreatedAt,

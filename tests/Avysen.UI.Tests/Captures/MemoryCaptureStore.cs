@@ -71,11 +71,18 @@ internal sealed class MemoryCaptureStore(MemoryTaskStore tasks, TimeProvider? ti
         Outputs.Add(new CaptureOutput { Id = Guid.CreateVersion7(), CaptureId = capture.Id, Kind = CaptureOutputKind.Task, RecordId = task.Id });
     }
 
-    public async Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, CancellationToken cancellationToken = default)
+    public async Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, IReadOnlyCollection<AreaPageEntry> areas, CancellationToken cancellationToken = default)
     {
         Fail();
         Check(capture);
-        await (pages ?? throw new InvalidOperationException("This store was made without pages.")).AddAsync(page, content, cancellationToken);
+        var pageStore = pages ?? throw new InvalidOperationException("This store was made without pages.");
+        await pageStore.AddAsync(page, content, cancellationToken);
+        foreach (var entry in areas)
+        {
+            entry.PageId = page.Id;
+        }
+
+        await pageStore.SaveAreaEntriesAsync(areas, [], [], cancellationToken);
         capture.Revision++;
         _captures[capture.Id] = Copy(capture);
         Outputs.Add(new CaptureOutput { Id = Guid.CreateVersion7(), CaptureId = capture.Id, Kind = CaptureOutputKind.Page, RecordId = page.Id });

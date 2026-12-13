@@ -171,7 +171,7 @@ else
 
             _moveTargets = await Areas.GetMoveTargetsAsync(_node.Area);
             _tasks = await Tasks.ListAsync(_node.Area.Id);
-            _pages = await Pages.ListForAreaAsync(_node.Area.Id);
+            _pages = PageService.Flatten(await Pages.GetAreaTreeAsync(_node.Area.Id)).Select(node => node.Page).ToList();
         }
     }
 

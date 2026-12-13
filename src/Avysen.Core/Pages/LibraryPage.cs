@@ -4,7 +4,8 @@ namespace Avysen.Core.Pages;
 
 /// <summary>
 /// A page in the one shared library of pages. Called LibraryPage so it never clashes with the
-/// <c>Page</c> component every screen is drawn in. Pages nest to any depth.
+/// <c>Page</c> component every screen is drawn in. Pages nest to any depth. The Areas a page is in are
+/// held by <see cref="AreaPageEntry"/> rows, not by the page.
 /// </summary>
 public sealed class LibraryPage : Record
 {
@@ -14,9 +15,6 @@ public sealed class LibraryPage : Record
 
     /// <summary>The page this one sits under, or null for a top-level page.</summary>
     public Guid? ParentId { get; set; }
-
-    /// <summary>The Area the page is about, which lists it. It never owns the page.</summary>
-    public Guid? AreaId { get; set; }
 
     public DocumentType DocumentType { get; set; }
 

@@ -28,7 +28,6 @@ public class PageServiceTests
 
         await Assert.That(page.Title).IsEqualTo("Meeting notes");
         await Assert.That(page.ParentId).IsNull();
-        await Assert.That(page.AreaId).IsNull();
         await Assert.That(page.DocumentType).IsEqualTo(DocumentType.Note);
         await Assert.That(page.Width).IsEqualTo(PageWidth.Readable);
     }
@@ -48,16 +47,16 @@ public class PageServiceTests
     }
 
     [Test]
-    public async Task A_page_made_inside_another_is_about_the_same_area()
+    public async Task A_page_made_inside_another_is_in_the_same_areas()
     {
         var home = await _areas.CreateAsync("Home");
         var garden = await _pages.CreateAsync("Garden");
-        await _pages.SetAreaAsync(garden, home.Id);
+        await _pages.AddToAreaAsync(garden, home.Id);
 
         var plan = await _pages.CreateAsync("Planting plan", garden.Id);
 
         await Assert.That(plan.ParentId).IsEqualTo(garden.Id);
-        await Assert.That(plan.AreaId).IsEqualTo(home.Id);
+        await Assert.That((await _pages.ListAreasAsync(plan)).Select(pageArea => (pageArea.Area.Id, pageArea.State))).IsEquivalentTo([(home.Id, AreaPageState.Included)]);
     }
 
     [Test]
@@ -167,66 +166,25 @@ public class PageServiceTests
     }
 
     [Test]
-    public async Task Setting_the_area_needs_a_live_area_and_none_clears_it()
-    {
-        var home = await _areas.CreateAsync("Home");
-        var old = await _areas.CreateAsync("Old job");
-        await _areas.ArchiveAsync(old);
-        var page = await _pages.CreateAsync("Notes");
-
-        await Assert.That(() => _pages.SetAreaAsync(page, old.Id)).Throws<RuleException>();
-        await _pages.SetAreaAsync(page, home.Id);
-        await Assert.That((await _pages.FindAsync(page.Id))!.AreaId).IsEqualTo(home.Id);
-
-        await _pages.SetAreaAsync(page, null);
-        await Assert.That((await _pages.FindAsync(page.Id))!.AreaId).IsNull();
-    }
-
-    [Test]
     public async Task Archiving_or_deleting_an_area_leaves_its_pages_as_they_are()
     {
         var home = await _areas.CreateAsync("Home");
         var work = await _areas.CreateAsync("Work");
         var page = await _pages.CreateAsync("Boiler manual");
-        await _pages.SetAreaAsync(page, home.Id);
+        await _pages.AddToAreaAsync(page, home.Id);
         var other = await _pages.CreateAsync("Handbook");
-        await _pages.SetAreaAsync(other, work.Id);
+        await _pages.AddToAreaAsync(other, work.Id);
         var before = (await _pages.FindAsync(page.Id))!.Revision;
 
-        await _areas.ArchiveAsync(home);
+        var archived = await _areas.ArchiveAsync(home);
         await _areas.DeleteAsync(work);
 
-        var after = (await _pages.FindAsync(page.Id))!;
-        await Assert.That(after.AreaId).IsEqualTo(home.Id);
-        await Assert.That(after.Revision).IsEqualTo(before);
+        await Assert.That((await _pages.FindAsync(page.Id))!.Revision).IsEqualTo(before);
         await Assert.That((await _pages.GetTreeAsync()).Count).IsEqualTo(2);
-    }
+        await Assert.That(await _pages.ListAreasAsync(page)).IsEmpty();
 
-    [Test]
-    public async Task A_page_keeps_its_hidden_area_when_it_is_set_to_the_same_one()
-    {
-        var home = await _areas.CreateAsync("Home");
-        var page = await _pages.CreateAsync("Boiler manual");
-        await _pages.SetAreaAsync(page, home.Id);
-        await _areas.ArchiveAsync(home);
-
-        await Assert.That(() => _pages.SetAreaAsync(page, home.Id)).ThrowsNothing();
-    }
-
-    [Test]
-    public async Task The_pages_about_an_area_are_listed_by_title()
-    {
-        var home = await _areas.CreateAsync("Home");
-        foreach (var title in new[] { "Boiler manual", "Alarm codes" })
-        {
-            await _pages.SetAreaAsync(await _pages.CreateAsync(title), home.Id);
-        }
-
-        await _pages.CreateAsync("Elsewhere");
-
-        var listed = await _pages.ListForAreaAsync(home.Id);
-
-        await Assert.That(listed.Select(page => page.Title)).IsEquivalentTo(["Alarm codes", "Boiler manual"], CollectionOrdering.Matching);
+        await _areas.UndoAsync(archived);
+        await Assert.That((await _pages.ListAreasAsync(page)).Select(pageArea => pageArea.Area.Name)).IsEquivalentTo(["Home"]);
     }
 
     [Test]

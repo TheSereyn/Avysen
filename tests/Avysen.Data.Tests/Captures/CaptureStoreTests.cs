@@ -124,7 +124,8 @@ public class CaptureStoreTests
 
         var pages = new PageService(new PageStore(database), new AreaStore(database), database.Time);
         var stored = (await pages.FindAsync(page.Id))!;
-        await Assert.That((stored.Title, stored.AreaId)).IsEqualTo(("Fence repair", (Guid?)area.Id));
+        await Assert.That(stored.Title).IsEqualTo("Fence repair");
+        await Assert.That((await pages.ListAreasAsync(stored)).Select(pageArea => (pageArea.Area.Id, pageArea.State))).IsEquivalentTo([(area.Id, AreaPageState.Added)]);
         var content = await pages.GetContentAsync(stored);
         await Assert.That(content.Json).Contains("\"text\":\"Posts are rotten.\"");
         await Assert.That(content.Json).Contains("\"href\":\"https://example.com/fencing\"");
@@ -139,15 +140,17 @@ public class CaptureStoreTests
     public async Task A_failure_part_way_through_processing_into_a_page_leaves_nothing_half_written()
     {
         using var database = await MigratedDatabaseAsync();
+        var area = new Area { Name = "Home" };
+        await new AreaStore(database).AddAsync(area);
         var capture = await Services(database).Service.CaptureAsync("Fence repair\nPosts are rotten.");
 
-        // The last row written, the link from the capture to its page, fails.
+        // The link from the capture to its page, written after the page, its content and its Area entry, fails.
         var failing = new FailingContextFactory(database, "INSERT INTO \"CaptureOutputs\"");
         var (_, service) = Services(failing);
-        await Assert.That(() => service.ProcessIntoPageAsync(capture, "Fence repair", null)).Throws<DbUpdateException>();
+        await Assert.That(() => service.ProcessIntoPageAsync(capture, "Fence repair", area.Id)).Throws<DbUpdateException>();
 
         await Assert.That(failing.Failures).IsEqualTo(1);
-        foreach (var table in new[] { "Pages", "PageContents", "CaptureOutputs" })
+        foreach (var table in new[] { "Pages", "PageContents", "AreaPages", "CaptureOutputs" })
         {
             await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, $"SELECT COUNT(*) FROM {table}").Single()).IsEqualTo("0");
         }
@@ -157,7 +160,7 @@ public class CaptureStoreTests
         await Assert.That(capture.State).IsEqualTo(CaptureState.New);
 
         // Nothing is left over to get in the way of trying again.
-        var page = await Services(database).Service.ProcessIntoPageAsync(capture, "Fence repair", null);
+        var page = await Services(database).Service.ProcessIntoPageAsync(capture, "Fence repair", area.Id);
         await Assert.That(await new PageStore(database).FindAsync(page.Id)).IsNotNull();
     }
 

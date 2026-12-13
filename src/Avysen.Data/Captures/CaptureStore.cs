@@ -55,13 +55,19 @@ public sealed class CaptureStore(IDbContextFactory<AvysenDbContext> contextFacto
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, CancellationToken cancellationToken = default)
+    public async Task ProcessIntoPageAsync(Capture capture, LibraryPage page, PageContent content, IReadOnlyCollection<AreaPageEntry> areas, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        // Adding gives the page its ID, which its content and the output then refer to.
+        // Adding gives the page its ID, which its content, its Area entries and the output then refer to.
         context.Pages.Add(page);
         content.Id = page.Id;
         context.PageContents.Add(content);
+        foreach (var entry in areas)
+        {
+            entry.PageId = page.Id;
+        }
+
+        context.AreaPages.AddRange(areas);
         context.Captures.Update(capture);
         context.CaptureOutputs.Add(new CaptureOutput { CaptureId = capture.Id, Kind = CaptureOutputKind.Page, RecordId = page.Id });
         // One SaveChanges is one transaction: all of it is written, or none of it.
