@@ -2,16 +2,28 @@
 // The Content Security Policy blocks style attributes but not styles set by script, so this sets the same height.
 //
 // Rows differ in height, so a spacer is rarely exactly as high as the rows it replaces. When one changes, this
-// scrolls by the difference, so that what the user is looking at stays where it is.
+// scrolls by the difference, so that what the user is looking at stays where it is. A list whose rows are all
+// the same height, in a scroller of its own, has no need of that.
 
 const lists = new Set();
 
 // The first row in view, and how far it is down the page.
 let anchor = null;
 
-export function sizeSpacers(list) {
+export function sizeSpacers(list, holdPlace = true) {
   // The list can be gone by the time this runs, if the user has moved on.
   if (!list) {
+    return;
+  }
+
+  // They stand in for rows and are not rows themselves, which a screen reader would otherwise count.
+  spacers(list).forEach((spacer) => spacer.setAttribute("role", "none"));
+  spacers(list).forEach(size);
+
+  // A list in a scroller of its own doesn't move the page, and the page doesn't move it.
+  if (!holdPlace) {
+    new MutationObserver((changes) => changes.forEach((change) => size(change.target)))
+      .observe(list, { attributeFilter: ["style"], subtree: true });
     return;
   }
 
@@ -20,7 +32,6 @@ export function sizeSpacers(list) {
   }
 
   lists.add(list);
-  spacers(list).forEach(size);
   findAnchor();
 
   new MutationObserver((changes) => {

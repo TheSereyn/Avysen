@@ -1,0 +1,149 @@
+/* The tree sits in a page's margin, where the line is --page-margin from the left. Each row is the tree's width, so
+   that the dots on the line are beside it, and the row itself stops short of the line. */
+.item {
+  position: relative;
+  height: 2.125rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0 var(--space-24) 0 var(--space-8);
+  padding-right: var(--space-4);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.row.open {
+  background: var(--accent-soft);
+  font-weight: var(--weight-section);
+}
+
+/* Inside the row, where the margin's edge can't cut it off. */
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Each level in is one of these. */
+.indent {
+  flex: none;
+  width: var(--space-16);
+}
+
+.twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: var(--space-4);
+  border-radius: calc(var(--radius) / 2);
+  color: var(--muted);
+}
+
+.twisty:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.twisty ::deep svg {
+  transition: transform var(--quick);
+}
+
+.twisty.expanded ::deep svg {
+  transform: rotate(90deg);
+}
+
+.item-icon {
+  display: grid;
+  margin-right: var(--space-4);
+  flex: none;
+  place-items: center;
+  color: var(--muted);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title.muted {
+  color: var(--muted);
+}
+
+.title.italic {
+  font-style: italic;
+}
+
+/* Hidden, not just faint, so that the buttons of rows out of reach are not stops on the way through the page. */
+.actions {
+  display: none;
+  flex: none;
+  margin-left: var(--space-4);
+}
+
+.row:hover .actions,
+.row:focus-within .actions {
+  display: flex;
+}
+
+@media (hover: none) {
+  .actions {
+    display: flex;
+  }
+}
+
+/* Markers on the line, centred on it. The page's margin turns them off where the line isn't beside the tree. */
+.dot {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--page-margin) + var(--margin-line) / 2);
+  display: var(--line-dots, block);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.1875rem var(--ground);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.dot.inside {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--control);
+}
+
+.dot.open {
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--accent);
+}
+
+/* The open item is inside a collapsed one: its dot sits beneath the collapsed item's. */
+.dot.above {
+  z-index: 2;
+  margin-top: -0.1875rem;
+}
+
+.dot.below {
+  z-index: 1;
+  margin-top: 0.25rem;
+}
+
+@media (forced-colors: active) {
+  .row.open {
+    border: 1px solid Highlight;
+  }
+
+  .dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

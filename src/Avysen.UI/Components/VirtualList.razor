@@ -20,6 +20,13 @@
     [Parameter, EditorRequired]
     public RenderFragment<TItem> ChildContent { get; set; } = default!;
 
+    /// <summary>
+    /// Whether the page is scrolled to keep what's in view where it is when rows above it change height. Turn it off
+    /// for a list in a scroller of its own, whose rows are all the same height.
+    /// </summary>
+    [Parameter]
+    public bool HoldPlace { get; set; } = true;
+
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Passed { get; set; }
 
@@ -30,7 +37,7 @@
             try
             {
                 await using var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/VirtualList.razor.js"]}");
-                await module.InvokeVoidAsync("sizeSpacers", _list);
+                await module.InvokeVoidAsync("sizeSpacers", _list, HoldPlace);
             }
             catch (JSDisconnectedException)
             {

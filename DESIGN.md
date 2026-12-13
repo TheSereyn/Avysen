@@ -6,8 +6,8 @@ To change the design, change this file and the code in the same pull request. Co
 
 ## Principles
 
-1. **Time is the structure.** The margin says when. Use it for a due date, a capture time, a date edited. On screens without time, such as Settings, it holds section headings.
-2. **An open ring is something still to do.** The ring comes from the app icon. It is used only for completing things, never as decoration.
+1. **Time is the structure.** The margin says when. Use it for a due date, a capture time, a date edited. On screens without time, such as Settings, it holds section headings. On Pages and Areas it holds navigation instead, and the line says where you are in it.
+2. **An open ring is something still to do.** The ring comes from the app icon. It is used only for completing things, never as decoration: where you are in a tree is marked with dots, not rings.
 3. **Quiet everywhere else.** One accent colour. No gradients, no cards around list items, and shadows only on things that float.
 4. **Colour never carries meaning alone.** Overdue, priority, status and area are always also in words.
 5. **Keyboard first.** Focus is always visible, and whatever appears on hover also appears on focus.
@@ -101,6 +101,10 @@ Sentence case everywhere; no all-capitals labels. Figures that line up, such as 
 - A page's title is a field that reads as a heading, as a task's is, with the content beneath it. Beneath the title, in the summary's place and in `--muted` at the small size, are the page's document type and a status that says Saving…, Saved or Not saved, with a middle dot between them; why a save didn't happen is a Message above the content. The page's area, type, width, place in the tree, Archive and Delete are in Manage at the end of the page. A page's type is chosen as it's made, beside its title, since the type picks the content it starts with; changing it later changes the label only. An Area's page lists the pages about it, when there are any. A page's Linked from section, after Pages inside, lists the pages that link to it in the same style, when there are any.
 - The margin is 148 px wide, its text aligned right, ending 24 px from the line; below 1000 px it is 100 px. With text so large that even that doesn't fit, what's in the margin moves above the content it belongs to. These widths are in ems in code, so larger text counts as a narrower window.
 - The line is 2 px wide in `--line`, and runs the full height of the page, including beyond the window when it scrolls. Rings are 22 px with a 2.5 px border, centred on the line, filled with `--ground` so the line doesn't show through.
+- On Pages and Areas the margin has a second job: it holds navigation, a tree, instead of dates. Such a margin is resizable: the line is its handle, a focusable separator that lights in `--accent` while pointed at, dragged or focused. Dragging moves it, Left and Right move it by 16 px, and a double-click returns it to 270 px; it stays between 200 and 420 px. Each screen keeps its own width, which is remembered after a restart. The margin's content scrolls on its own while the line runs the full height of the page. Task views and every other page keep the fixed margin above.
+- The tree in the margin is rows 34 px high. Each has a chevron (rotated to point down when open), an optional icon, the title and, at the end, actions. A level is 16 px further in. A title too long for the margin ends in an ellipsis, with the whole title as its tooltip. A muted or italic title is for an item that is there but out of the way. Actions show while the row is pointed at or has focus, and always on touch. The open item's row is on `--accent-soft`. Which items are collapsed is remembered for each tree.
+- Markers on the line show where you are in the tree. The open item has a 12 px `--accent` dot centred on the line beside its row, and each item it is inside has a 7 px `--control` dot. When the open item is inside a collapsed one, its dot sits beneath the collapsed item's dot on that row, both centred on the line. The dots have a ring of `--ground` round them so that the line doesn't show through. They are never the only sign of where you are: the open row is also highlighted and selected for assistive technology.
+- Below 900 px there is no room for a margin beside the content. The tree moves into a drawer, 18 rem at most, on `--ground` with the shadow, over a scrim. A quiet button with a panel icon and the tree's name, such as Pages, at the top of the content opens it; Escape, the scrim or choosing an item closes it. Focus moves into the tree when it opens and back to the button when Escape closes it. The line has no markers then, and the margin beside the content is 12 px.
 - Content starts 36 px after the line and is at most 760 px wide. Views that need width, such as a board or a calendar, can use all of it with a 72 px margin. A page's width is Readable (lines of at most 70 characters), Wide (text up to 1200 px, `--content-width-wide`) or Full width; Wide and Full use the wide page's margin.
 
 ## Components
@@ -131,12 +135,13 @@ In code, every control takes extra attributes, such as `id`, `maxlength` and `ar
 
 | Component | Use it for | Notes |
 | --- | --- | --- |
-| Page | Every page | Draws the margin and the line. Wide, for a board or a calendar |
+| Page | Every page | Draws the margin and the line. Wide, for a board or a calendar. Given a navigation and a name for the screen, the margin holds it, is resizable, and keeps its width; below 900 px the navigation is a drawer |
 | PageHeader | The top of every page | Title (the only `h1`), summary, breadcrumbs, margin content, and an area's marker. A title that can be edited is a field that reads as a heading, with a ring on the line if it's a task's |
 | MarginDate | The day a page is about | Goes in PageHeader's margin. A large day number, then the weekday and month |
 | MarginTime | When something happened | Goes in MarginRow's margin. The date above the time |
 | Section | Each part of a page | Heading above, with an optional count; or in the margin, for Settings |
 | MarginList and MarginRow | A list where each item has a time | Margin text, an optional ring, content, actions, and something opened beneath. Actions show on hover and focus, and always on touch. Compact, for a list that isn't the page's main one |
+| MarginTree | A tree of items in the margin, such as pages or an Area's pages | Rows with a chevron, title and actions; markers on the line for the open item; keys follow the ARIA tree pattern: Up and Down, Right to expand or move to the first child, Left to collapse or move to the parent, Home, End and Enter to open. Draws only the rows in view. Remembers what is collapsed |
 | VirtualList | A list that can be long | Draws only the rows in view. Rows must be much the same height, or the list can lose its place |
 | AreaMarker | Naming an area | A 9 px square with 3 px corners, always with the area's name |
 
