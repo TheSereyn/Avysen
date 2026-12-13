@@ -10,6 +10,7 @@ internal sealed class MemoryPageStore : IPageStore
     private readonly Dictionary<Guid, PageContent> _contents = [];
     private readonly List<RecordLink> _links = [];
     private readonly Dictionary<Guid, AreaPageEntry> _entries = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _contentEdited = [];
 
     public IReadOnlyList<RecordLink> Links => _links;
 
@@ -83,6 +84,15 @@ internal sealed class MemoryPageStore : IPageStore
         _links.AddRange(links);
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListContentEditedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, DateTimeOffset>>(new Dictionary<Guid, DateTimeOffset>(_contentEdited));
+
+    /// <summary>Sets when a page was last changed, which the real store does as it saves.</summary>
+    public void SetUpdatedAt(Guid id, DateTimeOffset at) => _pages[id].UpdatedAt = at;
+
+    /// <summary>Sets when a page's content was last saved, which the real store does as it saves.</summary>
+    public void SetContentEditedAt(Guid id, DateTimeOffset at) => _contentEdited[id] = at;
 
     public Task<IReadOnlyList<RecordLink>> ListLinksToAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<RecordLink>>(_links.Where(link => link.TargetKind == kind && link.TargetId == id).ToList());

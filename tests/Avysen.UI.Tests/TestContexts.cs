@@ -11,6 +11,7 @@ using Avysen.Core.Time;
 using Avysen.UI.Areas;
 using Avysen.UI.Captures;
 using Avysen.UI.Layout;
+using Avysen.UI.Pages;
 using Avysen.UI.Settings;
 using Avysen.UI.Tasks;
 using Avysen.UI.Tests.Areas;
@@ -62,6 +63,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<RestoreService>();
         Services.AddScoped<AreaTreeState>();
         Services.AddScoped<AreaActions>();
+        Services.AddScoped<PageActions>();
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();

@@ -477,11 +477,135 @@ public class MarginTreeTests
 
     private static Guid Id(int number) => new($"00000000-0000-0000-0000-{number:D12}");
 
+    [Test]
+    public async Task Items_can_be_dragged_only_when_the_tree_is_told_what_to_do_with_a_drop()
+    {
+        using var context = new AppTestContext();
+
+        var plain = RenderTree(context);
+        var draggable = RenderTree(context, onMove: _ => { });
+
+        await Assert.That(Row(plain, _home).HasAttribute("draggable")).IsFalse();
+        await Assert.That(Row(draggable, _home).GetAttribute("draggable")).IsEqualTo("true");
+    }
+
+    [Test]
+    public async Task An_item_dropped_on_another_is_moved_inside_it_and_the_row_beneath_the_pointer_shows_where()
+    {
+        using var context = new AppTestContext();
+        var moves = new List<MarginTreeMove>();
+        var tree = RenderTree(context, onMove: moves.Add);
+
+        Row(tree, _work).DragStart();
+        Row(tree, _kitchen).DragEnter();
+        await Assert.That(Row(tree, _kitchen).ClassList).Contains("over");
+        Row(tree, _kitchen).DragLeave();
+        await Assert.That(Row(tree, _kitchen).ClassList).DoesNotContain("over");
+        Row(tree, _kitchen).Drop();
+
+        await Assert.That(moves).IsEquivalentTo([new MarginTreeMove(_work, _kitchen)]);
+        await Assert.That(tree.FindAll(".over")).IsEmpty();
+        await Assert.That(tree.Find(".margin-tree").ClassList).DoesNotContain("dragging");
+    }
+
+    [Test]
+    public async Task Nothing_shows_where_an_item_would_go_onto_itself_the_item_it_is_in_or_one_inside_it()
+    {
+        using var context = new AppTestContext();
+        var moves = new List<MarginTreeMove>();
+        var tree = RenderTree(context, onMove: moves.Add);
+
+        Row(tree, _garden).DragStart();
+        Row(tree, _garden).DragEnter();
+        Row(tree, _home).DragEnter();
+        Row(tree, _shed).DragEnter();
+        await Assert.That(tree.FindAll(".over")).IsEmpty();
+        Row(tree, _garden).Drop();
+        Row(tree, _garden).DragStart();
+        Row(tree, _home).Drop();
+
+        await Assert.That(moves).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_drop_on_an_item_inside_the_dragged_one_is_still_raised_so_the_receiver_can_refuse_it()
+    {
+        using var context = new AppTestContext();
+        var moves = new List<MarginTreeMove>();
+        var tree = RenderTree(context, onMove: moves.Add);
+
+        Row(tree, _home).DragStart();
+        Row(tree, _shed).Drop();
+
+        await Assert.That(moves).IsEquivalentTo([new MarginTreeMove(_home, _shed)]);
+    }
+
+    [Test]
+    public async Task The_top_level_line_shows_beneath_the_tree_only_while_an_item_inside_another_is_dragged()
+    {
+        using var context = new AppTestContext();
+        var moves = new List<MarginTreeMove>();
+        var tree = RenderTree(context, onMove: moves.Add);
+        await Assert.That(tree.FindAll(".drop-top")).IsEmpty();
+
+        Row(tree, _work).DragStart();
+        await Assert.That(tree.FindAll(".drop-top")).IsEmpty();
+        Row(tree, _work).DragEnd();
+        Row(tree, _shed).DragStart();
+        await Assert.That(tree.Find(".drop-top").TextContent.Trim()).IsEqualTo("Move to the top level");
+        await Assert.That(tree.Find(".margin-tree").ClassList).Contains("dragging");
+        tree.Find(".drop-top").DragEnter();
+        await Assert.That(tree.Find(".drop-top").ClassList).Contains("over");
+        tree.Find(".drop-top").Drop();
+
+        await Assert.That(moves).IsEquivalentTo([new MarginTreeMove(_shed, null)]);
+        await Assert.That(tree.FindAll(".drop-top")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Ending_a_drag_anywhere_clears_what_it_showed()
+    {
+        using var context = new AppTestContext();
+        var tree = RenderTree(context, onMove: _ => { });
+        Row(tree, _shed).DragStart();
+        Row(tree, _work).DragEnter();
+
+        Row(tree, _shed).DragEnd();
+
+        await Assert.That(tree.FindAll(".over")).IsEmpty();
+        await Assert.That(tree.FindAll(".drop-top")).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_tree_forced_open_shows_everything_whatever_was_collapsed_and_cannot_be_collapsed()
+    {
+        using var context = new AppTestContext();
+        var tree = RenderTree(context);
+        await tree.InvokeAsync(() => Row(tree, _home).QuerySelector(".twisty")!.Click());
+        await Assert.That(Titles(tree)).IsEquivalentTo(["Home", "Work"], CollectionOrdering.Matching);
+
+        tree.Render(parameters => parameters.Add(p => p.ForceExpanded, true));
+        await Assert.That(Titles(tree)).IsEquivalentTo(["Home", "Garden", "Shed", "Kitchen", "Work"], CollectionOrdering.Matching);
+        await tree.InvokeAsync(() => Row(tree, _home).QuerySelector(".twisty")!.Click());
+        await Assert.That(Titles(tree)).IsEquivalentTo(["Home", "Garden", "Shed", "Kitchen", "Work"], CollectionOrdering.Matching);
+
+        // What was collapsed before is as it was when the tree is no longer forced.
+        tree.Render(parameters => parameters.Add(p => p.ForceExpanded, false));
+        await Assert.That(Titles(tree)).IsEquivalentTo(["Home", "Work"], CollectionOrdering.Matching);
+    }
+
     private static IRenderedComponent<MarginTree> RenderTree(AppTestContext context, IReadOnlyList<MarginTreeItem>? items = null,
-        Guid? openId = null, Action<Guid>? onOpen = null, string treeId = "pages") =>
-        context.Render<MarginTree>(parameters => parameters
-            .Add(p => p.TreeId, treeId).Add(p => p.Label, "Pages").Add(p => p.Items, items ?? _items).Add(p => p.OpenId, openId)
-            .Add(p => p.OnOpen, onOpen ?? (_ => { })));
+        Guid? openId = null, Action<Guid>? onOpen = null, string treeId = "pages", Action<MarginTreeMove>? onMove = null) =>
+        context.Render<MarginTree>(parameters =>
+        {
+            parameters
+                .Add(p => p.TreeId, treeId).Add(p => p.Label, "Pages").Add(p => p.Items, items ?? _items).Add(p => p.OpenId, openId)
+                .Add(p => p.OnOpen, onOpen ?? (_ => { }));
+            if (onMove is not null)
+            {
+                parameters.Add(p => p.OnMove, onMove);
+            }
+        });
 
     private static AngleSharp.Dom.IElement Row(IRenderedComponent<MarginTree> tree, Guid id) =>
         tree.Find($"[role=treeitem][data-id='{id}']");

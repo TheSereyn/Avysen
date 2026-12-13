@@ -30,6 +30,24 @@ public class PageContentStoreTests
     }
 
     [Test]
+    public async Task Lists_when_each_pages_content_was_saved_and_a_recent_save_puts_it_first()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var older = await pages.CreateAsync("Older");
+        var typedIn = await pages.CreateAsync("Typed in");
+        database.Time.Advance(TimeSpan.FromHours(1));
+        await pages.CreateAsync("Newest");
+        database.Time.Advance(TimeSpan.FromHours(1));
+        await pages.SaveContentAsync(await pages.GetContentAsync(typedIn), LinkingTo(older.Id, "Some text"));
+
+        var edited = await store.ListContentEditedAsync();
+
+        await Assert.That(edited[typedIn.Id]).IsEqualTo(database.Time.GetUtcNow());
+        await Assert.That((await pages.GetRecentAsync(10)).Select(page => page.Title)).IsEquivalentTo(["Typed in", "Newest", "Older"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Saving_again_replaces_the_links_and_leaves_other_pages_links_alone()
     {
         using var database = await MigratedDatabaseAsync();

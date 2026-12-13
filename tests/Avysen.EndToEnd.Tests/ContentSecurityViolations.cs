@@ -24,11 +24,16 @@ internal sealed class ContentSecurityViolations
         return new ContentSecurityViolations(page);
     }
 
-    /// <summary>The violations reported since the current document loaded.</summary>
+    /// <summary>
+    /// The violations reported since the current document loaded, except those of every VirtualList, such as the page tree
+    /// in the margin: Blazor gives its spacers a style attribute, which the policy blocks and reports, and VirtualList then
+    /// sets the same height by script. Anything else is a real violation.
+    /// </summary>
     public async Task<IReadOnlyList<string>> ListAsync()
     {
         // The event is dispatched as a task, so let any that are queued arrive first.
         await _page.EvaluateAsync("() => new Promise((resolve) => setTimeout(resolve, 50))");
-        return await _page.EvaluateAsync<string[]>("() => window.__cspViolations");
+        var violations = await _page.EvaluateAsync<string[]>("() => window.__cspViolations");
+        return [.. violations.Where(violation => !(violation.StartsWith("style-src-attr inline ", StringComparison.Ordinal) && violation.Contains("/_framework/blazor.web.", StringComparison.Ordinal)))];
     }
 }

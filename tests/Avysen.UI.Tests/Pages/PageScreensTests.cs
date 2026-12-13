@@ -10,95 +10,6 @@ namespace Avysen.UI.Tests.Pages;
 public class PageScreensTests
 {
     [Test]
-    public async Task Creating_a_page_shows_it_in_the_tree()
-    {
-        using var context = new AppTestContext();
-        var screen = context.Render<PagesPage>();
-        await Assert.That(screen.Find(".empty-state").TextContent).Contains("No pages yet");
-
-        screen.Find("#new-page-title").Change("  Meeting notes ");
-        screen.Find("#new-page-title-form").Submit();
-
-        await Assert.That(screen.Find(".page-tree a").TextContent).IsEqualTo("Meeting notes");
-        await Assert.That(screen.Find("#new-page-title").GetAttribute("value")).IsEqualTo("");
-    }
-
-    [Test]
-    public async Task Creating_a_page_without_a_title_shows_why()
-    {
-        using var context = new AppTestContext();
-        var screen = context.Render<PagesPage>();
-
-        screen.Find("#new-page-title-form").Submit();
-
-        await Assert.That(screen.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A page needs a title.");
-    }
-
-    [Test]
-    public async Task The_tree_nests_pages_beneath_their_parents()
-    {
-        using var context = new AppTestContext();
-        var garden = await context.Pages.CreateAsync("Garden");
-        await context.Pages.CreateAsync("Planting plan", garden.Id);
-        await context.Pages.CreateAsync("Alarm codes");
-
-        var screen = context.Render<PagesPage>();
-
-        await Assert.That(screen.FindAll(".page-tree > ul > li > a").Select(link => link.TextContent)).IsEquivalentTo(["Alarm codes", "Garden"], CollectionOrdering.Matching);
-        await Assert.That(screen.Find(".page-tree ul ul a").TextContent).IsEqualTo("Planting plan");
-        await Assert.That(screen.Find(".page-tree ul ul a").GetAttribute("href")).StartsWith("pages/");
-    }
-
-    [Test]
-    public async Task Dragging_a_page_onto_another_moves_it_inside()
-    {
-        using var context = new AppTestContext();
-        var garden = await context.Pages.CreateAsync("Garden");
-        var plan = await context.Pages.CreateAsync("Planting plan");
-        var screen = context.Render<PagesPage>();
-
-        Link(screen, "Planting plan").DragStart();
-        Link(screen, "Garden").DragEnter();
-        await Assert.That(Link(screen, "Garden").ClassList).Contains("over");
-        Link(screen, "Garden").Drop();
-
-        await Assert.That((await context.Pages.FindAsync(plan.Id))!.ParentId).IsEqualTo(garden.Id);
-        await Assert.That(screen.Find(".page-tree ul ul a").TextContent).IsEqualTo("Planting plan");
-        await Assert.That(screen.FindAll(".over")).IsEmpty();
-    }
-
-    [Test]
-    public async Task Dragging_a_page_onto_the_top_level_line_moves_it_out()
-    {
-        using var context = new AppTestContext();
-        var garden = await context.Pages.CreateAsync("Garden");
-        var plan = await context.Pages.CreateAsync("Planting plan", garden.Id);
-        var screen = context.Render<PagesPage>();
-        await Assert.That(screen.FindAll(".drop-top")).IsEmpty();
-
-        Link(screen, "Planting plan").DragStart();
-        screen.Find(".drop-top").Drop();
-
-        await Assert.That((await context.Pages.FindAsync(plan.Id))!.ParentId).IsNull();
-        await Assert.That(screen.FindAll(".drop-top")).IsEmpty();
-    }
-
-    [Test]
-    public async Task Dragging_a_page_onto_one_beneath_it_is_refused_and_says_why()
-    {
-        using var context = new AppTestContext();
-        var garden = await context.Pages.CreateAsync("Garden");
-        await context.Pages.CreateAsync("Planting plan", garden.Id);
-        var screen = context.Render<PagesPage>();
-
-        Link(screen, "Garden").DragStart();
-        Link(screen, "Planting plan").Drop();
-
-        await Assert.That(screen.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A page can't be moved into itself or a page beneath it.");
-        await Assert.That((await context.Pages.FindAsync(garden.Id))!.ParentId).IsNull();
-    }
-
-    [Test]
     public async Task A_page_shows_its_title_in_a_field_with_its_breadcrumbs_and_the_pages_inside()
     {
         using var context = new AppTestContext();
@@ -320,23 +231,6 @@ public class PageScreensTests
     }
 
     [Test]
-    public async Task A_new_page_takes_the_chosen_type_and_opens_with_its_template()
-    {
-        using var context = new AppTestContext();
-        var screen = context.Render<PagesPage>();
-        await Assert.That(screen.FindAll("#new-page-type option").Select(option => option.TextContent))
-            .IsEquivalentTo(["Note", "Reference", "Meeting", "Journal", "Decision"], CollectionOrdering.Matching);
-
-        screen.Find("#new-page-title").Change("Weekly catch-up");
-        screen.Find("#new-page-type").Change(nameof(DocumentType.Meeting));
-        screen.Find("#new-page-title-form").Submit();
-
-        var page = (await context.Pages.GetTreeAsync()).Single().Page;
-        await Assert.That(page.DocumentType).IsEqualTo(DocumentType.Meeting);
-        await Assert.That((await context.Pages.GetContentAsync(page)).Json).IsEqualTo(DocumentSchema.Write(DocumentTemplates.For(DocumentType.Meeting)!));
-    }
-
-    [Test]
     public async Task A_page_inside_can_be_made_with_a_type()
     {
         using var context = new AppTestContext();
@@ -349,6 +243,7 @@ public class PageScreensTests
 
         var made = (await context.Pages.GetTreeAsync()).Single().Children.Single().Page;
         await Assert.That(made.DocumentType).IsEqualTo(DocumentType.Decision);
+        await Assert.That((await context.Pages.GetContentAsync(made)).Json).IsEqualTo(DocumentSchema.Write(DocumentTemplates.For(DocumentType.Decision)!));
     }
 
     [Test]
