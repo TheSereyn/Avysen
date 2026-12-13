@@ -179,7 +179,8 @@ public class PagesMarginTests
         var dialog = host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Move “Shed” to…" });
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         await Assertions.Expect(dialog.GetByRole(AriaRole.Textbox, new() { Name = "Find a page" })).ToBeFocusedAsync();
-        await host.Page.Keyboard.TypeAsync("garden");
+        // Filled in one go: keys typed faster than the page answers can arrive after its reply and be overwritten by it.
+        await dialog.GetByRole(AriaRole.Textbox, new() { Name = "Find a page" }).FillAsync("garden");
         await Assertions.Expect(dialog.Locator(".target")).ToHaveTextAsync(["Garden"]);
         await host.Page.Keyboard.PressAsync("Enter");
 
