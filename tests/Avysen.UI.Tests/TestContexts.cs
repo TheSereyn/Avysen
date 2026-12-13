@@ -69,6 +69,16 @@ internal sealed class AppTestContext : BunitContext
         var windowControls = JSInterop.SetupModule("./_content/Avysen.UI/Layout/WindowControls.razor.js");
         windowControls.Setup<WindowControls.WindowState?>("start", _ => true).SetResult(null);
         windowControls.SetupVoid("stop", _ => true).SetVoidResult();
+        TreeModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/MarginTree.razor.js");
+        TreeModule.SetupVoid("watchKeys", _ => true).SetVoidResult();
+        TreeModule.SetupVoid("focusRow", _ => true).SetVoidResult();
+        TreeModule.SetupVoid("revealRow", _ => true).SetVoidResult();
+        SeparatorModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/MarginSeparator.razor.js");
+        SeparatorModule.SetupVoid("attach", _ => true).SetVoidResult();
+        SeparatorModule.SetupVoid("show", _ => true).SetVoidResult();
+        var pageModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/Page.razor.js");
+        pageModule.SetupVoid("watchLayout", _ => true).SetVoidResult();
+        pageModule.SetupVoid("focusFirst", _ => true).SetVoidResult();
         Editor = new TestEditor(JSInterop);
         // Getting the renderer builds the services, so this comes after every one is added.
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
@@ -89,6 +99,12 @@ internal sealed class AppTestContext : BunitContext
     public MemoryExportStore ExportStore { get; } = new();
 
     public TestEditor Editor { get; }
+
+    /// <summary>The script beside the margin tree, which focuses a row that may not be drawn.</summary>
+    public BunitJSModuleInterop TreeModule { get; }
+
+    /// <summary>The script beside the margin's separator, which sets the margin's width.</summary>
+    public BunitJSModuleInterop SeparatorModule { get; }
 
     public MemorySettingsStore SettingsStore { get; } = new();
 

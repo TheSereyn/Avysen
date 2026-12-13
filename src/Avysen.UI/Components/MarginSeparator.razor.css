@@ -1,0 +1,44 @@
+/* A strip across the line, wide enough to point at, with the line itself lit on top. */
+.separator {
+  position: absolute;
+  z-index: 5;
+  inset-block: 0;
+  left: calc(var(--page-margin) + var(--margin-line) / 2 - var(--space-12));
+  width: var(--space-24);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.separator::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: calc(50% - var(--margin-line) / 2);
+  width: var(--margin-line);
+}
+
+.separator:hover::after,
+.separator:active::after,
+.separator:focus-visible::after {
+  background: var(--accent);
+}
+
+/* The lit line is its focus. */
+.separator:focus-visible {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .separator:hover::after,
+  .separator:active::after,
+  .separator:focus-visible::after {
+    background: Highlight;
+  }
+}
+
+/* Below 900 px the margin isn't resizable: the tree is in a drawer. */
+@media (max-width: 56.1875em) {
+  .separator {
+    display: none;
+  }
+}

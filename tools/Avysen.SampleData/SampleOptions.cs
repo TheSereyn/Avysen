@@ -3,21 +3,26 @@ using System.Globalization;
 namespace Avysen.SampleData;
 
 /// <summary>What to generate and where, from the command line.</summary>
-internal sealed record SampleOptions(string DataDirectory, int Tasks, int Seed)
+internal sealed record SampleOptions(string DataDirectory, int Tasks, int Seed, int Pages = 0)
 {
     public const int DefaultTasks = 500;
     public const int DefaultSeed = 1;
+    public const int DefaultPages = 0;
 
     /// <summary>The full performance dataset's task count, from docs/product.md.</summary>
     public const int MaxTasks = 10_000;
 
-    public const string Usage = """
-        Fills an empty Avysen data directory with synthetic areas, tasks and captures.
+    /// <summary>Well past the performance dataset's 2,000 pages, to try a very long tree.</summary>
+    public const int MaxPages = 10_000;
 
-        Usage: dotnet run --project tools/Avysen.SampleData -- --data <directory> [--tasks <count>] [--seed <number>]
+    public const string Usage = """
+        Fills an empty Avysen data directory with synthetic areas, tasks, captures and pages.
+
+        Usage: dotnet run --project tools/Avysen.SampleData -- --data <directory> [--tasks <count>] [--pages <count>] [--seed <number>]
 
           --data   The data directory to fill. It is created if needed; its database must hold no areas, tasks or captures.
           --tasks  How many tasks, subtasks included, from 1 to 10000. Default 500.
+          --pages  How many pages, in a tree several levels deep with some in areas, from 0 to 10000. Default 0.
           --seed   Seed for the random choices. The same seed and day give the same data. Default 1.
         """;
 
@@ -27,6 +32,7 @@ internal sealed record SampleOptions(string DataDirectory, int Tasks, int Seed)
     {
         string? data = null;
         var tasks = DefaultTasks;
+        var pages = DefaultPages;
         var seed = DefaultSeed;
 
         for (var i = 0; i < args.Count; i++)
@@ -46,6 +52,14 @@ internal sealed record SampleOptions(string DataDirectory, int Tasks, int Seed)
                     }
 
                     break;
+                case "--pages":
+                    pages = Number(name, value);
+                    if (pages is < 0 or > MaxPages)
+                    {
+                        throw new ArgumentException($"--pages must be from 0 to {MaxPages}.");
+                    }
+
+                    break;
                 case "--seed":
                     seed = Number(name, value);
                     break;
@@ -59,7 +73,7 @@ internal sealed record SampleOptions(string DataDirectory, int Tasks, int Seed)
             throw new ArgumentException("--data is required, so the generator never writes to a data directory by accident.");
         }
 
-        return new SampleOptions(Path.GetFullPath(data), tasks, seed);
+        return new SampleOptions(Path.GetFullPath(data), tasks, seed, pages);
     }
 
     private static int Number(string name, string value) =>

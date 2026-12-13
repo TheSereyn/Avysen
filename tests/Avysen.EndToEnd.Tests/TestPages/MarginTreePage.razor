@@ -1,0 +1,64 @@
+@page "/test/margin-tree"
+@inject NavigationManager Navigation
+
+@* A margin with a tree in it (#192), for the browser tests of resizing, the tree and the drawer. It is in the test
+   assembly, so it is never reachable in the app. The tree is long, to be virtualised, and opening an item goes to
+   an address, as a real screen would. *@
+<PageTitle>Margin tree test</PageTitle>
+
+<Page MarginId="margin-test" NavigationLabel="Pages">
+    <Navigation>
+        <MarginTree TreeId="margin-test" Label="Pages" Items="_items" OpenId="Open" OnOpen="Go">
+            <Actions Context="item">
+                <IconButton Icon="IconName.Plus" Label="@($"New page in {item.Title}")" />
+            </Actions>
+        </MarginTree>
+    </Navigation>
+    <ChildContent>
+        <div data-interactive="@(RendererInfo.IsInteractive ? "true" : null)">
+            <PageHeader Title="Margin tree test" />
+            <p>Open: <output id="open-title">@_items.FirstOrDefault(item => item.Id == Open)?.Title</output></p>
+            <input id="in-content" aria-label="In the content" />
+        </div>
+    </ChildContent>
+</Page>
+
+@code {
+    public const int Total = 2225;
+    public const string LongTitle = "A page whose title is far too long to fit in the margin, however wide it is made, and so ends in an ellipsis";
+
+    private static readonly MarginTreeItem[] _items = BuildItems();
+
+    [SupplyParameterFromQuery(Name = "open")]
+    public Guid? Open { get; set; }
+
+    /// <summary>The item with this title, which the tests open and look for.</summary>
+    public static Guid IdOf(string title) => _items.First(item => item.Title == title).Id;
+
+    // 25 top-level pages with 8 pages in each, with 10 in each of those. The first of each is "Page 1", "Page 1.1" and
+    // "Page 1.1.1", and the last "Page 25.8.10".
+    private static MarginTreeItem[] BuildItems()
+    {
+        var items = new List<MarginTreeItem>();
+        for (var top = 1; top <= 25; top++)
+        {
+            var topId = Id(top, 0, 0);
+            items.Add(new MarginTreeItem(topId, null, top == 2 ? LongTitle : $"Page {top}"));
+            for (var middle = 1; middle <= 8; middle++)
+            {
+                var middleId = Id(top, middle, 0);
+                items.Add(new MarginTreeItem(middleId, topId, $"Page {top}.{middle}"));
+                for (var leaf = 1; leaf <= 10; leaf++)
+                {
+                    items.Add(new MarginTreeItem(Id(top, middle, leaf), middleId, $"Page {top}.{middle}.{leaf}", Muted: leaf == 10));
+                }
+            }
+        }
+
+        return [.. items];
+    }
+
+    private static Guid Id(int top, int middle, int leaf) => new($"00000000-0000-0000-0000-{top:D4}{middle:D4}{leaf:D4}");
+
+    private void Go(Guid id) => Navigation.NavigateTo($"/test/margin-tree?open={id}");
+}

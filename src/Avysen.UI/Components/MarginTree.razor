@@ -1,0 +1,263 @@
+@implements IAsyncDisposable
+@inject SettingsService Settings
+@inject IJSRuntime JS
+
+@* A tree of items for a page's margin, such as the pages in a library or an Area. It follows the ARIA tree
+   pattern: one row can be tabbed to, and the arrow keys, Home, End and Enter do the rest. Rows are drawn only
+   when in view, so a tree can hold thousands. The line beside the margin shows where the open item is. *@
+<div class="margin-tree" @ref="_tree">
+    <VirtualList Items="_rows" RowHeight="RowHeight" HoldPlace="false" class="tree" role="tree" aria-label="@Label" Context="row">
+        <li @key="row.Id" class="item">
+            <div class="row @(row.Id == OpenId ? "open" : null)" role="treeitem" aria-label="@row.Item.Title" data-id="@row.Id" tabindex="@(row.Id == TabStopId ? 0 : -1)"
+                 aria-level="@row.Level" aria-setsize="@row.SiblingCount" aria-posinset="@row.Position"
+                 aria-expanded="@(row.HasChildren ? (row.IsExpanded ? "true" : "false") : null)"
+                 aria-selected="@(row.Id == OpenId ? "true" : "false")"
+                 @onclick="() => ClickAsync(row)" @onkeydown="e => KeyAsync(e, row)">
+                @for (var level = 1; level < row.Level; level++)
+                {
+                    <span class="indent" aria-hidden="true"></span>
+                }
+                <span class="twisty @(row.IsExpanded ? "expanded" : null)" aria-hidden="true" @onclick="() => ToggleAsync(row)" @onclick:stopPropagation>
+                    @if (row.HasChildren)
+                    {
+                        <Icon Name="IconName.ChevronRight" />
+                    }
+                </span>
+                @if (row.Item.Icon is { } icon)
+                {
+                    <span class="item-icon" aria-hidden="true"><Icon Name="icon" /></span>
+                }
+                <span class="title @(row.Item.Muted ? "muted" : null) @(row.Item.Italic ? "italic" : null)" title="@row.Item.Title">@row.Item.Title</span>
+                @if (Actions is not null)
+                {
+                    @* Keys and clicks here belong to the actions, not the row. *@
+                    <span class="actions" @onkeydown:stopPropagation @onclick:stopPropagation>@Actions(row.Item)</span>
+                }
+            </div>
+            @if (row.Marker is MarginTreeMarker.Inside or MarginTreeMarker.InsideAndOpen)
+            {
+                <span class="dot inside @(row.Marker == MarginTreeMarker.InsideAndOpen ? "above" : null)" aria-hidden="true"></span>
+            }
+            @if (row.Marker is MarginTreeMarker.Open or MarginTreeMarker.InsideAndOpen)
+            {
+                <span class="dot open @(row.Marker == MarginTreeMarker.InsideAndOpen ? "below" : null)" aria-hidden="true"></span>
+            }
+        </li>
+    </VirtualList>
+</div>
+
+@code {
+    private ElementReference _tree;
+    private IJSObjectReference? _module;
+    private List<MarginTreeRow> _rows = [];
+    private Dictionary<Guid, int> _index = [];
+    private HashSet<Guid> _collapsed = [];
+    private string _loadedFor = "";
+    private Guid? _tabStop;
+    private Guid? _focusNext;
+    private Guid? _revealed;
+    private bool _reveal;
+
+    /// <summary>Names the tree, so each one remembers which of its items are collapsed.</summary>
+    [Parameter, EditorRequired]
+    public string TreeId { get; set; } = "";
+
+    /// <summary>The tree's accessible name.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MarginTreeItem> Items { get; set; } = [];
+
+    /// <summary>The item that is open: marked on the line, and where Tab arrives in the tree.</summary>
+    [Parameter]
+    public Guid? OpenId { get; set; }
+
+    /// <summary>Raised with an item's ID when it is clicked, or when Enter is pressed on it.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnOpen { get; set; }
+
+    /// <summary>Buttons at the end of a row, shown while it is pointed at or has focus.</summary>
+    [Parameter]
+    public RenderFragment<MarginTreeItem>? Actions { get; set; }
+
+    /// <summary>The height of a row in pixels. Every row is this high, as the list needs.</summary>
+    private const float RowHeight = 34;
+
+    private Guid? TabStopId =>
+        _tabStop is { } stop && _index.ContainsKey(stop) ? stop
+            : OpenId is { } open && _index.ContainsKey(open) ? open
+            : _rows.Count > 0 ? _rows[0].Id
+            : null;
+
+    internal static SettingKey<Guid[]> CollapsedSetting(string treeId) => new($"tree.{treeId}.collapsed", []);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor != TreeId)
+        {
+            _loadedFor = TreeId;
+            _collapsed = [.. await Settings.GetAsync(CollapsedSetting(TreeId))];
+        }
+
+        Flatten();
+
+        // Where the user is should be in view, however far down the tree it is.
+        if (OpenId != _revealed)
+        {
+            _revealed = OpenId;
+            _reveal = OpenId is not null;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/MarginTree.razor.js"]}");
+                await _module.InvokeVoidAsync("watchKeys", _tree);
+            }
+
+            if (_reveal && _module is not null)
+            {
+                _reveal = false;
+                if (OpenId is { } open && _index.TryGetValue(open, out var openIndex))
+                {
+                    await _module.InvokeVoidAsync("revealRow", _tree, openIndex, open.ToString());
+                }
+            }
+
+            if (_focusNext is { } id && _module is not null && _index.TryGetValue(id, out var index))
+            {
+                _focusNext = null;
+                await _module.InvokeVoidAsync("focusRow", _tree, index, id.ToString());
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+    }
+
+    private void Flatten()
+    {
+        _rows = MarginTreeRows.Flatten(Items, _collapsed, OpenId);
+        _index = new Dictionary<Guid, int>(_rows.Count);
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            _index[_rows[i].Id] = i;
+        }
+    }
+
+    private async Task ClickAsync(MarginTreeRow row)
+    {
+        _tabStop = row.Id;
+        await OnOpen.InvokeAsync(row.Id);
+    }
+
+    private async Task KeyAsync(KeyboardEventArgs e, MarginTreeRow row)
+    {
+        if (e.AltKey || e.CtrlKey || e.MetaKey)
+        {
+            return;
+        }
+
+        var index = _index[row.Id];
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                MoveTo(index + 1);
+                break;
+            case "ArrowUp":
+                MoveTo(index - 1);
+                break;
+            case "Home":
+                MoveTo(0);
+                break;
+            case "End":
+                MoveTo(_rows.Count - 1);
+                break;
+            case "ArrowRight" when row.HasChildren && !row.IsExpanded:
+                await SetExpandedAsync(row, true);
+                break;
+            case "ArrowRight" when row.HasChildren:
+                MoveTo(index + 1);
+                break;
+            case "ArrowLeft" when row.IsExpanded:
+                await SetExpandedAsync(row, false);
+                break;
+            case "ArrowLeft":
+                MoveTo(ParentIndex(index));
+                break;
+            case "Enter":
+                await OnOpen.InvokeAsync(row.Id);
+                break;
+        }
+    }
+
+    /// <summary>The row the item is inside, which is the nearest one above it that is less deep. -1 at the top level.</summary>
+    private int ParentIndex(int index)
+    {
+        var level = _rows[index].Level;
+        while (--index >= 0 && _rows[index].Level >= level)
+        {
+        }
+
+        return index;
+    }
+
+    private void MoveTo(int index)
+    {
+        if (index >= 0 && index < _rows.Count)
+        {
+            _tabStop = _rows[index].Id;
+            _focusNext = _tabStop;
+        }
+    }
+
+    private async Task ToggleAsync(MarginTreeRow row)
+    {
+        if (row.HasChildren)
+        {
+            await SetExpandedAsync(row, !row.IsExpanded);
+        }
+    }
+
+    private async Task SetExpandedAsync(MarginTreeRow row, bool expanded)
+    {
+        if (expanded)
+        {
+            _collapsed.Remove(row.Id);
+        }
+        else
+        {
+            _collapsed.Add(row.Id);
+        }
+
+        // Items that have gone no longer need remembering.
+        var present = Items.Select(item => item.Id).ToHashSet();
+        _collapsed.RemoveWhere(id => !present.Contains(id));
+
+        _tabStop = row.Id;
+        _focusNext = row.Id;
+        Flatten();
+        await Settings.SetAsync(CollapsedSetting(TreeId), [.. _collapsed]);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The window has gone.
+            }
+        }
+    }
+}

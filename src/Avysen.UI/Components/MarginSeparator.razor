@@ -1,0 +1,142 @@
+@implements IAsyncDisposable
+@inject SettingsService Settings
+@inject IJSRuntime JS
+@inject TimeProvider Time
+
+@* The line down a resizable margin, as a control: dragged or moved with the arrow keys to make the margin wider or
+   narrower, and double-clicked to put it back. It is no-drag, so the window's drag strip across the top of the page
+   doesn't take its clicks. The width is kept for the screen. The page's own width is a custom
+   property set from script, since the Content Security Policy doesn't allow a style attribute. *@
+<div class="separator no-drag" role="separator" aria-orientation="vertical" aria-label="@Label" tabindex="0"
+     aria-valuenow="@_width" aria-valuemin="@MarginWidth.Minimum" aria-valuemax="@MarginWidth.Maximum"
+     title="Drag to resize. Double-click to reset."
+     @ref="_separator" @onkeydown="OnKeyDown" @ondblclick="Reset"></div>
+
+@code {
+    // How long to wait after a change before keeping it, so that a held key or a drag saves once.
+    private static readonly TimeSpan SaveAfter = TimeSpan.FromMilliseconds(300);
+
+    private ElementReference _separator;
+    private DotNetObjectReference<MarginSeparator>? _self;
+    private IJSObjectReference? _module;
+    private CancellationTokenSource? _saving;
+    private int _width = MarginWidth.Default;
+    private int _shown = -1;
+    private bool _unsaved;
+
+    /// <summary>Names the screen, so each keeps its own width.</summary>
+    [Parameter, EditorRequired]
+    public string ScreenId { get; set; } = "";
+
+    [Parameter]
+    public string Label { get; set; } = "Resize the margin";
+
+    protected override async Task OnInitializedAsync() =>
+        _width = MarginWidth.Clamp(await Settings.GetAsync(MarginWidth.SettingFor(ScreenId)));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                _self = DotNetObjectReference.Create(this);
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/MarginSeparator.razor.js"]}");
+                // Attaching also sets the width, so that it is applied in the one round trip.
+                _shown = _width;
+                await _module.InvokeVoidAsync("attach", _separator, _self, MarginWidth.Minimum, MarginWidth.Maximum, _width);
+            }
+
+            if (_module is not null && _shown != _width)
+            {
+                _shown = _width;
+                await _module.InvokeVoidAsync("show", _separator, _width);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        var change = e.Key switch
+        {
+            "ArrowLeft" => -MarginWidth.Step,
+            "ArrowRight" => MarginWidth.Step,
+            _ => 0,
+        };
+        if (change != 0 && !e.AltKey && !e.CtrlKey && !e.MetaKey)
+        {
+            Set(_width + change);
+        }
+    }
+
+    private void Reset() => Set(MarginWidth.Default);
+
+    /// <summary>Called by the script when a drag ends, with the width it left the margin at.</summary>
+    [JSInvokable]
+    public Task Dragged(int width)
+    {
+        Set(width);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private void Set(int width)
+    {
+        width = MarginWidth.Clamp(width);
+        if (width != _width)
+        {
+            _width = width;
+            _unsaved = true;
+            _ = SaveSoonAsync();
+        }
+    }
+
+    private async Task SaveSoonAsync()
+    {
+        _saving?.Cancel();
+        _saving?.Dispose();
+        var saving = _saving = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(SaveAfter, Time, saving.Token);
+            await SaveAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer change will save instead.
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_unsaved)
+        {
+            _unsaved = false;
+            await Settings.SetAsync(MarginWidth.SettingFor(ScreenId), _width);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _saving?.Cancel();
+        _saving?.Dispose();
+        _self?.Dispose();
+
+        // A change made just before leaving the screen is kept.
+        await SaveAsync();
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The window has gone.
+            }
+        }
+    }
+}

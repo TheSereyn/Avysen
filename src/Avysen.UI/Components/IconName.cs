@@ -23,4 +23,6 @@ public enum IconName
     Minimise,
     Maximise,
     Restore,
+    ChevronRight,
+    PanelLeft,
 }
