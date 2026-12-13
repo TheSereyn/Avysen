@@ -141,6 +141,20 @@ public class AreaMarginTests
     }
 
     [Test]
+    public async Task The_areas_menu_opens_over_the_title_beside_it_and_settings_can_be_chosen()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        await host.OpenAsync($"/areas/{home.Id}");
+
+        await host.Page.Locator(".area-margin").GetByRole(AriaRole.Button, new() { Name = "Actions for Home" }).ClickAsync();
+        // The menu reaches over the page's title, and still takes the click.
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Settings…" }).ClickAsync();
+
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Home settings" })).ToBeVisibleAsync();
+    }
+
+    [Test]
     public async Task At_640_by_480_the_margin_is_a_drawer_and_choosing_a_page_closes_it()
     {
         await using var host = await BrowserHost.StartAsync();
