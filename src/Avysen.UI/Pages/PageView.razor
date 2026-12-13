@@ -507,6 +507,7 @@
     private async Task ShowAsync(bool resetFields)
     {
         var shown = _node?.Page.Id == Id ? _shown : null;
+        var wasOpen = shown is not null;
         _tree = await Pages.GetTreeAsync();
         var every = PageService.Flatten(_tree).ToList();
         _pagesById = every.ToDictionary(node => node.Page.Id, node => node.Page);
@@ -515,6 +516,14 @@
         _areaNode = AreaId is { } areaId ? AreaTree.Find(areaId) : null;
         _areaPages = _areaNode is null ? [] : PageService.Flatten(await Pages.GetAreaTreeAsync(_areaNode.Area.Id, includeHidden: true)).ToDictionary(node => node.Page.Id, node => node.Page);
         _loaded = true;
+
+        // A page opened from an area that has gone, archived or deleted, goes back to the area, as the Pages screen does for Pages.
+        if (wasOpen && _node is null && AreaId is { } openedFrom)
+        {
+            Navigation.NavigateTo($"areas/{openedFrom}");
+            return;
+        }
+
         if (_node is not { Page: var page })
         {
             return;

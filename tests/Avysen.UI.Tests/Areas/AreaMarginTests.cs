@@ -396,6 +396,58 @@ public class AreaMarginTests
         await Assert.That(screen.FindAll("[role=menuitem]").Select(item => item.TextContent.Trim())).DoesNotContain("Remove from Home");
     }
 
+    [Test]
+    public async Task The_area_actions_come_first_in_a_pages_menu_then_the_pages_own_actions()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var renovation = await context.Pages.CreateAsync("Home renovation");
+        await context.Pages.CreateAsync("Bathroom", renovation.Id);
+        await context.Pages.AddToAreaAsync(renovation, home.Id);
+        var screen = Render(context, home.Id);
+
+        Row(screen, "Home renovation").QuerySelector("button[aria-haspopup=menu]")!.Click();
+        await Assert.That(screen.FindAll("[role=menuitem]").Select(item => item.TextContent.Trim()))
+            .IsEquivalentTo(["Remove from Home", "New page inside", "Move to…", "Export to Markdown…", "Archive", "Delete"], CollectionOrdering.Matching);
+        await Assert.That(screen.Find("[role=menuitem].danger").TextContent.Trim()).IsEqualTo("Delete");
+    }
+
+    [Test]
+    public async Task New_page_inside_makes_the_page_in_the_area_and_opens_it_there()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var renovation = await context.Pages.CreateAsync("Home renovation");
+        await context.Pages.AddToAreaAsync(renovation, home.Id);
+        var screen = Render(context, home.Id);
+
+        Row(screen, "Home renovation").QuerySelector("button[aria-haspopup=menu]")!.Click();
+        screen.FindAll("[role=menuitem]").Single(item => item.TextContent.Trim() == "New page inside").Click();
+
+        var created = (await context.Pages.GetAreaTreeAsync(home.Id)).Single().Children.Single();
+        await Assert.That(created.Page.Title).IsEqualTo("Untitled");
+        await Assert.That(created.State).IsEqualTo(AreaPageState.Included);
+        await Assert.That(context.CurrentUri).EndsWith($"/areas/{home.Id}/pages/{created.Page.Id}");
+        screen.WaitForState(() => Titles(screen).Count() == 2);
+    }
+
+    [Test]
+    public async Task Archiving_the_open_page_returns_to_the_area_and_the_margin_drops_it()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var plan = await context.Pages.CreateAsync("Garden plan");
+        await context.Pages.AddToAreaAsync(plan, home.Id);
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id).Add(p => p.Id, plan.Id));
+        await Assert.That(view.Find("h1").TextContent.Trim()).IsEqualTo("Garden plan");
+
+        Row(view, "Garden plan").QuerySelector("button[aria-haspopup=menu]")!.Click();
+        view.FindAll("[role=menuitem]").Single(item => item.TextContent.Trim() == "Archive").Click();
+
+        await Assert.That(context.CurrentUri).EndsWith($"/areas/{home.Id}");
+        view.WaitForState(() => Titles(view).Count() == 0);
+    }
+
     private static IRenderedComponent<MainLayout> Render(AppTestContext context, Guid areaId, Guid? pageId = null)
     {
         var parameters = new Dictionary<string, object?> { ["AreaId"] = areaId };

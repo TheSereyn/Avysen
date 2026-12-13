@@ -143,13 +143,20 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     const sidebar = page.getByRole('navigation', { name: 'Main' });
     await sidebar.getByRole('link', { name: 'Home' }).click();
     await page.locator('h1', { hasText: 'Home' }).waitFor();
-    await page.getByRole('textbox', { name: 'New sub-area', exact: true }).fill('Garden');
+    // An area's own menu, in its margin, makes the sub-area and sets the colour.
+    const areaMargin = page.locator('.area-margin');
+    await areaMargin.getByRole('button', { name: 'Actions for Home' }).click();
+    await page.getByRole('menuitem', { name: 'New area inside' }).click();
+    await page.getByRole('dialog', { name: 'New area' }).getByLabel('Name').fill('Garden');
     await page.getByRole('button', { name: 'Create' }).click();
     await sidebar.locator('.area-tree .area-tree').getByRole('link', { name: 'Garden' }).waitFor();
 
     // Choosing a colour for an area changes it in the sidebar too.
     for (const colour of ['blue', 'pink']) {
+      await areaMargin.getByRole('button', { name: 'Actions for Home' }).click();
+      await page.getByRole('menuitem', { name: 'Settings…' }).click();
       await page.getByRole('radio', { name: colour }).check();
+      await page.getByRole('button', { name: 'Save' }).click();
       await sidebar.locator(`a:has(.area-colour-${colour})`, { hasText: 'Home' }).waitFor();
     }
 
@@ -526,14 +533,18 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     const pagePath = new URL(page.url()).pathname;
     await page.getByLabel('Add to area', { exact: true }).selectOption({ label: longWord });
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    // The area's page lists the page once it is added, and the long title is one more thing that must fit.
+    // The area's margin lists the page once it is added, and the long title is one more thing that must fit.
     await until(async () => {
       await page.goto(origin + areaPath);
-      return page.locator('.pages a', { hasText: longWord }).waitFor({ timeout: 2_000 }).then(() => true, () => false);
+      return page.locator('.area-margin').getByRole('treeitem', { name: longWord, exact: true }).waitFor({ timeout: 2_000 }).then(() => true, () => false);
     }, 'the page to be listed on its area');
 
     const paths = pageRoutes().map((route) => {
-      const path = route.replace('/areas/{Id:guid}', areaPath).replace('/tasks/{Id:guid}', taskPath).replace('/pages/{Id:guid}', pagePath);
+      const path = route
+        .replace('/areas/{AreaId:guid}/pages/{Id:guid}', `${areaPath}/pages/${pagePath.split('/').pop()}`)
+        .replace('/areas/{AreaId:guid}', areaPath)
+        .replace('/tasks/{Id:guid}', taskPath)
+        .replace('/pages/{Id:guid}', pagePath);
       assert.ok(!path.includes('{'), `this test doesn't know what to put in ${route}`);
       return path;
     });

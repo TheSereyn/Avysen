@@ -1,4 +1,5 @@
 @inject AreaActions Actions
+@inject PageActions PageActions
 
 @* The ⋯ menu of a page in an area's margin: what can be done to it in this area, then the page's own actions. A page
    added to the area can be removed from it. A page inside one that was added can be hidden in it, and shown again. *@
@@ -15,6 +16,16 @@
             <MenuItem Icon="IconName.Eye" OnSelect="() => Actions.ShowPageAsync(Page, Area.Id)">Show in @Area.Name</MenuItem>
             break;
     }
+    @if (State is AreaPageState.Added or AreaPageState.Included or AreaPageState.Hidden)
+    {
+        <MenuDivider />
+    }
+    <MenuItem Icon="IconName.Plus" OnSelect="() => Actions.NewPageInsideAsync(Page, Area.Id)">New page inside</MenuItem>
+    <MenuItem Icon="IconName.FolderInput" OnSelect="() => PageActions.MoveTo(Page, ReturnFocus ?? FocusAsync)">Move to…</MenuItem>
+    <MenuItem Icon="IconName.FileText" OnSelect="() => PageActions.ExportAsync(Page)">Export to Markdown…</MenuItem>
+    <MenuDivider />
+    <MenuItem Icon="IconName.Archive" OnSelect="() => PageActions.ArchiveAsync(Page)">Archive</MenuItem>
+    <MenuItem Icon="IconName.Trash" Danger OnSelect="() => PageActions.DeleteAsync(Page)">Delete</MenuItem>
 </Menu>
 
 @code {

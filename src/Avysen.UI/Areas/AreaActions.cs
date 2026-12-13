@@ -1,6 +1,7 @@
 using Avysen.Core.Areas;
 using Avysen.Core.Pages;
 using Avysen.Core.Records;
+using Avysen.UI.Pages;
 using Avysen.UI.Tasks;
 using Avysen.UI.Toasts;
 using Microsoft.AspNetCore.Components;
@@ -96,6 +97,25 @@ public sealed class AreaActions(AreaService areas, PageService pages, AreaTreeSt
     /// <summary>Shows a page hidden in an area again, with the pages inside it.</summary>
     public Task ShowPageAsync(LibraryPage page, Guid areaId) =>
         ChangePagesAsync(page, () => pages.ShowInAreaAsync(page, areaId), "wasn't shown");
+
+    /// <summary>
+    /// Makes an untitled page inside <paramref name="parent"/> and opens it from the area, since a page inside one the area
+    /// holds is in the area too.
+    /// </summary>
+    public async Task NewPageInsideAsync(LibraryPage parent, Guid areaId)
+    {
+        try
+        {
+            var page = await pages.CreateAsync(PageActions.UntitledTitle, parent.Id);
+            PagesChanged?.Invoke();
+            navigation.NavigateTo($"areas/{areaId}/pages/{page.Id}");
+        }
+        catch (RuleException exception)
+        {
+            toasts.Show(exception.Message);
+            PagesChanged?.Invoke();
+        }
+    }
 
     private async Task ChangePagesAsync(LibraryPage page, Func<Task> action, string notDone)
     {
