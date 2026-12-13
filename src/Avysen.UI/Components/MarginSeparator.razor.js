@@ -4,12 +4,13 @@
 
 const property = "--margin-resized";
 
-export function attach(separator, dotNet, minimum, maximum) {
+export function attach(separator, dotNet, minimum, maximum, width) {
   // The separator can be gone by the time this runs, if the user has moved on.
   if (!separator?.isConnected) {
     return;
   }
 
+  show(separator, width);
   separator.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) {
       return;

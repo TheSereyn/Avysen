@@ -48,7 +48,7 @@ public class ResizableMarginTests
         var page = RenderResizable(context);
 
         await Assert.That(page.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("310");
-        await Assert.That(context.SeparatorModule.Invocations["show"].Last().Arguments[1]).IsEqualTo(310);
+        await Assert.That(context.SeparatorModule.Invocations["attach"].Single().Arguments[4]).IsEqualTo(310);
     }
 
     [Test]
@@ -76,7 +76,7 @@ public class ResizableMarginTests
         await Press(page, "ArrowLeft");
 
         await Assert.That(page.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("286");
-        await Assert.That(context.SeparatorModule.Invocations["show"].Select(call => (int)call.Arguments[1]!)).IsEquivalentTo([270, 286, 302, 286], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(context.SeparatorModule.Invocations["show"].Select(call => (int)call.Arguments[1]!)).IsEquivalentTo([286, 302, 286], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]
@@ -261,6 +261,31 @@ public class ResizableMarginTests
         await page.InvokeAsync(() => context.Services.GetRequiredService<NavigationManager>().NavigateTo("pages/1"));
 
         await Assert.That(page.Find(".page").ClassList).DoesNotContain("drawer-open");
+    }
+
+    [Test]
+    public async Task Leaving_drawer_mode_closes_the_drawer_so_it_does_not_open_again_by_itself()
+    {
+        using var context = new AppTestContext();
+        var page = RenderResizable(context);
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+        await Assert.That(context.JSInterop.Invocations["watchLayout"]).Count().IsEqualTo(1);
+
+        await page.InvokeAsync(() => page.Instance.LeftDrawerMode());
+
+        await Assert.That(page.Find(".page").ClassList).DoesNotContain("drawer-open");
+        await Assert.That(page.FindAll(".scrim")).IsEmpty();
+        await Assert.That(page.Find(".drawer-toggle button").GetAttribute("aria-expanded")).IsEqualTo("false");
+    }
+
+    [Test]
+    public async Task The_separator_is_no_drag_so_the_windows_drag_strip_does_not_take_its_clicks()
+    {
+        using var context = new AppTestContext();
+
+        var page = RenderResizable(context);
+
+        await Assert.That(page.Find("[role=separator]").ClassList).Contains("no-drag");
     }
 
     [Test]

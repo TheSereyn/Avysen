@@ -307,6 +307,62 @@ public class ResizableMarginTests
     }
 
     [Test]
+    [Arguments(640, 480)]
+    [Arguments(899, 600)]
+    public async Task The_drawer_button_sits_below_the_windows_drag_strip_and_the_drawer_and_scrim_are_no_drag(int width, int height)
+    {
+        await using var host = await BrowserHost.StartAsync();
+        await host.Page.SetViewportSizeAsync(width, height);
+        await OpenAsync(host, wait: false);
+        var button = host.Page.GetByRole(AriaRole.Button, new() { Name = "Pages", Exact = true });
+        var strip = await host.Page.EvaluateAsync<double>("() => parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.25");
+
+        await Assertions.Expect(button).ToBeVisibleAsync();
+        await Assert.That((double)(await button.BoundingBoxAsync())!.Y).IsGreaterThanOrEqualTo(strip);
+
+        await button.ClickAsync();
+        await Assertions.Expect(host.Page.Locator(".scrim")).ToBeVisibleAsync();
+
+        await Assert.That(await host.Page.Locator(".scrim").EvaluateAsync<string>("e => getComputedStyle(e).getPropertyValue('-webkit-app-region')")).IsEqualTo("no-drag");
+        await Assert.That(await host.Page.Locator(".margin-panel").EvaluateAsync<string>("e => getComputedStyle(e).getPropertyValue('-webkit-app-region')")).IsEqualTo("no-drag");
+    }
+
+    [Test]
+    public async Task The_separator_and_the_margin_do_not_take_part_in_dragging_the_window_except_where_they_are_not_the_line()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        await OpenAsync(host);
+
+        await Assert.That(await host.Page.GetByRole(AriaRole.Separator).EvaluateAsync<string>("e => getComputedStyle(e).getPropertyValue('-webkit-app-region')")).IsEqualTo("no-drag");
+        // The margin's list starts below the strip across the top, so there is nothing to click under it.
+        var strip = await host.Page.EvaluateAsync<double>("() => parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.25");
+        await Assert.That((double)(await host.Page.Locator(".margin-scroll").BoundingBoxAsync())!.Y).IsGreaterThanOrEqualTo(strip);
+        await Assert.That(await host.Page.Locator(".margin-panel").EvaluateAsync<string>("e => getComputedStyle(e).getPropertyValue('-webkit-app-region')")).IsNotEqualTo("no-drag");
+    }
+
+    [Test]
+    public async Task Widening_the_window_closes_an_open_drawer_and_narrowing_it_again_does_not_reopen_it()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        await host.Page.SetViewportSizeAsync(640, 480);
+        await OpenAsync(host, wait: false);
+        var button = host.Page.GetByRole(AriaRole.Button, new() { Name = "Pages", Exact = true });
+        var tree = host.Page.GetByRole(AriaRole.Tree, new() { Name = "Pages" });
+        await button.ClickAsync();
+        await Assertions.Expect(tree).ToBeVisibleAsync();
+
+        await host.Page.SetViewportSizeAsync(1200, 800);
+        await Assertions.Expect(host.Page.Locator(".page")).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("drawer-open"));
+        await Assertions.Expect(tree).ToBeVisibleAsync();
+
+        await host.Page.SetViewportSizeAsync(640, 480);
+
+        await Assertions.Expect(tree).ToBeHiddenAsync();
+        await Assertions.Expect(host.Page.Locator(".scrim")).ToHaveCountAsync(0);
+        await Assertions.Expect(button).ToHaveAttributeAsync("aria-expanded", "false");
+    }
+
+    [Test]
     public async Task At_900_px_and_above_the_margin_holds_the_tree_beside_the_line()
     {
         await using var host = await BrowserHost.StartAsync();

@@ -4,9 +4,10 @@
 @inject TimeProvider Time
 
 @* The line down a resizable margin, as a control: dragged or moved with the arrow keys to make the margin wider or
-   narrower, and double-clicked to put it back. The width is kept for the screen. The page's own width is a custom
+   narrower, and double-clicked to put it back. It is no-drag, so the window's drag strip across the top of the page
+   doesn't take its clicks. The width is kept for the screen. The page's own width is a custom
    property set from script, since the Content Security Policy doesn't allow a style attribute. *@
-<div class="separator" role="separator" aria-orientation="vertical" aria-label="@Label" tabindex="0"
+<div class="separator no-drag" role="separator" aria-orientation="vertical" aria-label="@Label" tabindex="0"
      aria-valuenow="@_width" aria-valuemin="@MarginWidth.Minimum" aria-valuemax="@MarginWidth.Maximum"
      title="Drag to resize. Double-click to reset."
      @ref="_separator" @onkeydown="OnKeyDown" @ondblclick="Reset"></div>
@@ -41,7 +42,9 @@
             {
                 _self = DotNetObjectReference.Create(this);
                 _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/MarginSeparator.razor.js"]}");
-                await _module.InvokeVoidAsync("attach", _separator, _self, MarginWidth.Minimum, MarginWidth.Maximum);
+                // Attaching also sets the width, so that it is applied in the one round trip.
+                _shown = _width;
+                await _module.InvokeVoidAsync("attach", _separator, _self, MarginWidth.Minimum, MarginWidth.Maximum, _width);
             }
 
             if (_module is not null && _shown != _width)

@@ -76,7 +76,9 @@ internal sealed class AppTestContext : BunitContext
         SeparatorModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/MarginSeparator.razor.js");
         SeparatorModule.SetupVoid("attach", _ => true).SetVoidResult();
         SeparatorModule.SetupVoid("show", _ => true).SetVoidResult();
-        JSInterop.SetupModule("./_content/Avysen.UI/Components/Page.razor.js").SetupVoid("focusFirst", _ => true).SetVoidResult();
+        var pageModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/Page.razor.js");
+        pageModule.SetupVoid("watchLayout", _ => true).SetVoidResult();
+        pageModule.SetupVoid("focusFirst", _ => true).SetVoidResult();
         Editor = new TestEditor(JSInterop);
         // Getting the renderer builds the services, so this comes after every one is added.
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));

@@ -44,11 +44,13 @@
   outline: none;
 }
 
+/* Below the window's strip, which moves the window and so has nothing to click beneath it. The tree starts where the
+   page's content does, whether or not there is a strip. */
 .margin-scroll {
   position: sticky;
-  top: 0;
-  height: 100vh;
-  padding: var(--space-44) 0 var(--space-24);
+  top: var(--window-strip);
+  height: calc(100vh - var(--window-strip));
+  padding: var(--space-8) 0 var(--space-24);
   overflow: hidden auto;
   scrollbar-width: thin;
 }
@@ -75,7 +77,10 @@
     margin-bottom: var(--space-12);
   }
 
+  /* Over the top of the window, so no-drag: the window's strip moves the window and ignores what is above it. */
   .scrim {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
     position: fixed;
     z-index: 49;
     inset: 0;
@@ -86,6 +91,8 @@
   .margin-panel {
     --line-dots: none;
 
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
     position: fixed;
     z-index: 50;
     inset-block: 0;
@@ -102,6 +109,7 @@
   .margin-scroll {
     position: static;
     height: 100%;
+    padding-top: var(--space-44);
   }
 }
 
