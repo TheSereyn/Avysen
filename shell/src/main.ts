@@ -13,6 +13,7 @@ import { HostProcess, describeExit } from './hostProcess.ts';
 import { appOrigin, isAppUrl, isExternalWebUrl, launchUrl } from './navigation.ts';
 import { displayAccelerator, matchesAccelerator, wantsCapture } from './quickCapture.ts';
 import { readShellState, shellStateFileName, writeShellState } from './shellState.ts';
+import { appWindowState, closeAppWindow, minimizeAppWindow, toggleMaximizeAppWindow, trackWindowState } from './windowControls.ts';
 
 const pages = __dirname;
 
@@ -111,6 +112,11 @@ if (app.requestSingleInstanceLock()) {
         properties: ['openFile'],
       }),
     );
+    // The app window's own controls, which its page draws. Only the app window's contents may use them.
+    ipcMain.on(channels.windowMinimize, (event) => minimizeAppWindow(event.sender, appWindow));
+    ipcMain.on(channels.windowToggleMaximize, (event) => toggleMaximizeAppWindow(event.sender, appWindow));
+    ipcMain.on(channels.windowClose, (event) => closeAppWindow(event.sender, appWindow));
+    ipcMain.handle(channels.windowGetState, (event) => appWindowState(event.sender, appWindow));
     nativeTheme.on('updated', () => BrowserWindow.getAllWindows().forEach((window) => window.setBackgroundColor(ground())));
     tray = createTray();
     void start();
@@ -279,12 +285,16 @@ function createAppWindow(): BrowserWindow {
     height: 800,
     minWidth: 640,
     minHeight: 480,
+    // No system title bar: the page draws the controls and the regions that move the window (decision 0025).
+    // thickFrame, hasShadow and roundedCorners stay at their defaults, and the window isn't transparent.
+    frame: false,
     show: false,
     title: 'Avysen',
     backgroundColor: ground(),
     webPreferences: { ...locked, preload: path.join(__dirname, 'appPreload.cjs') },
   });
   hideOnClose(window);
+  trackWindowState(window, channels.windowState);
   // The quick capture shortcut also works inside the app, even where it can't be registered globally.
   window.webContents.on('before-input-event', (event, input) => {
     if (captureAccelerator !== undefined && matchesAccelerator(input, captureAccelerator)) {
