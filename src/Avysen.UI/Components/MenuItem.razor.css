@@ -1,0 +1,48 @@
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.menu-item .icon {
+  color: var(--muted);
+}
+
+.menu-item:not([aria-disabled="true"]):hover,
+.menu-item:focus-visible {
+  background: var(--accent-soft);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.danger,
+.danger .icon {
+  color: var(--danger);
+}
+
+.menu-item[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Forced colours remove the background that marks the item under the pointer, so it gets an outline instead. */
+@media (forced-colors: active) {
+  .menu-item:not([aria-disabled="true"]):hover,
+  .menu-item:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .menu-item[aria-disabled="true"],
+  .menu-item[aria-disabled="true"] .icon {
+    color: GrayText;
+    opacity: 1;
+  }
+}

@@ -1,0 +1,46 @@
+// A menu is fixed to the window so that nothing around its button can cut it off. This puts it just below the button,
+// level with its left edge, or above the button if there isn't room below, and keeps it inside the window. It sets the
+// position from script because the Content Security Policy blocks style attributes but not styles set by script.
+
+const gap = 4;
+const margin = 8;
+
+export function place(list, anchor) {
+  // Either can be gone by the time this runs, if the user has moved on.
+  if (!list || !anchor) {
+    return;
+  }
+
+  position(list, anchor);
+  list.dataset.placed = "";
+
+  // The window can change size while the menu is open.
+  const reposition = () => {
+    if (list.isConnected) {
+      position(list, anchor);
+    } else {
+      removeEventListener("resize", reposition);
+    }
+  };
+  addEventListener("resize", reposition);
+}
+
+function position(list, anchor) {
+  const view = document.documentElement;
+  const button = anchor.getBoundingClientRect();
+
+  list.style.maxHeight = "";
+  const width = list.offsetWidth;
+  const height = list.offsetHeight;
+
+  const below = view.clientHeight - margin - button.bottom - gap;
+  const above = button.top - margin - gap;
+  const useBelow = height <= below || below >= above;
+  const room = useBelow ? below : above;
+  const shown = Math.min(height, room);
+
+  // A menu taller than the room it has scrolls.
+  list.style.maxHeight = `${Math.max(room, 0)}px`;
+  list.style.top = `${useBelow ? button.bottom + gap : button.top - gap - shown}px`;
+  list.style.left = `${Math.max(margin, Math.min(button.left, view.clientWidth - margin - width))}px`;
+}
