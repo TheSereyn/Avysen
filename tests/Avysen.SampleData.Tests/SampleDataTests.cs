@@ -153,14 +153,27 @@ public class SampleDataTests
         await Assert.That(depths.Max()).IsLessThan(SampleDataGenerator.MaxPageDepth);
         await Assert.That(pages.Values.Count(page => page.ParentId is null)).IsGreaterThan(5);
 
-        // Some pages are about an area, and some are not; every area they name exists.
-        var inAreas = pages.Values.Where(page => page.AreaId is not null).ToList();
-        await Assert.That(inAreas.Count).IsBetween(50, 250);
-        await Assert.That(inAreas.All(page => areaIds.Contains(page.AreaId!.Value))).IsTrue();
+        // Some pages, at various levels, are added to Areas that exist, and bring the pages inside them.
+        var entries = await context.AreaPages.ToListAsync();
+        var all = pages.Values.ToList();
+        await Assert.That(entries.All(entry => areaIds.Contains(entry.AreaId) && pages.ContainsKey(entry.PageId))).IsTrue();
+        var added = entries.Where(entry => entry.Kind == AreaPageKind.Added).ToList();
+        await Assert.That(added.Count(entry => pages[entry.PageId].ParentId is null)).IsGreaterThan(5);
+        await Assert.That(added.Count(entry => pages[entry.PageId].ParentId is not null)).IsGreaterThan(0);
+        var areasOf = all.ToDictionary(page => page.Id, page => AreaMembership.AreasOf(page.Id, all, entries));
+        var inAreas = areasOf.Count(page => page.Value.Count > 0);
+        await Assert.That(inAreas).IsBetween(50, 280);
+        await Assert.That(areasOf.Values.Count(areas => areas.Values.Contains(AreaPageState.Included))).IsGreaterThan(added.Count);
 
-        // A page made inside another starts in the same area, so many nested pages share their parent's.
-        var nested = pages.Values.Where(page => page.ParentId is not null && pages[page.ParentId.Value].AreaId is not null).ToList();
-        await Assert.That(nested.Count(page => page.AreaId == pages[page.ParentId!.Value].AreaId)).IsGreaterThan(nested.Count / 2);
+        // At least one page is in two Areas, and one or two pages are hidden in an Area a page above them brings them into.
+        await Assert.That(areasOf.Values.Any(areas => areas.Count >= 2)).IsTrue();
+        var hidden = entries.Where(entry => entry.Kind == AreaPageKind.Hidden).ToList();
+        await Assert.That(hidden).IsNotEmpty();
+        foreach (var entry in hidden)
+        {
+            var states = AreaMembership.StatesIn(all, entries.Where(other => other.AreaId == entry.AreaId));
+            await Assert.That(states[entry.PageId]).IsEqualTo(AreaPageState.Hidden);
+        }
 
         // Every page has the content of its type's template, as one made in the app does.
         await Assert.That(await context.PageContents.IgnoreQueryFilters().CountAsync()).IsGreaterThan(0);
@@ -231,16 +244,19 @@ public class SampleDataTests
                 .Select(task => $"{task.Title}|{task.Status}|{task.Priority}|{task.DueDate}|{(task.AreaId is { } id ? areas[id] : "")}")];
         }
 
-        /// <summary>Each page's title, type and area name and its parent's title, in creation order.</summary>
+        /// <summary>Each page's title, type, the names of the Areas it is in and its parent's title, in creation order.</summary>
         public async Task<List<string>> DescribePagesAsync()
         {
             await using var context = CreateDbContext();
             var areas = await context.Areas.ToDictionaryAsync(area => area.Id, area => area.Name);
             var pages = await context.Pages.IgnoreQueryFilters().ToListAsync();
+            var entries = await context.AreaPages.ToListAsync();
             var titles = pages.ToDictionary(page => page.Id, page => page.Title);
+            string AreasOf(LibraryPage page) =>
+                string.Join(",", AreaMembership.AreasOf(page.Id, pages, entries).Keys.Select(id => areas[id]).Order(StringComparer.Ordinal));
             return [.. pages
                 .OrderBy(page => page.CreatedAt).ThenBy(page => page.Title)
-                .Select(page => $"{page.Title}|{page.DocumentType}|{(page.AreaId is { } id ? areas[id] : "")}|{(page.ParentId is { } parent ? titles[parent] : "")}")];
+                .Select(page => $"{page.Title}|{page.DocumentType}|{AreasOf(page)}|{(page.ParentId is { } parent ? titles[parent] : "")}")];
         }
 
         public void Dispose()
