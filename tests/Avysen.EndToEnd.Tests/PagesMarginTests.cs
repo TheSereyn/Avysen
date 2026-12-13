@@ -83,6 +83,36 @@ public class PagesMarginTests
     }
 
     [Test]
+    public async Task Typing_quickly_in_a_find_field_loses_no_key_and_keeps_the_order()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var pages = host.Services.GetRequiredService<PageService>();
+        const string Typed = "planting plan for the vegetable patch behind the shed";
+        await pages.CreateAsync(Typed);
+        await pages.CreateAsync("Alarm codes");
+        await host.OpenAsync("/pages");
+        await Assertions.Expect(Rows(host)).ToHaveCountAsync(2);
+        var find = host.Page.GetByRole(AriaRole.Searchbox, new() { Name = "Find a page" });
+
+        // Every key as fast as the browser sends them, each answered by the page after the next has been typed.
+        await find.PressSequentiallyAsync(Typed, new() { Delay = 0 });
+
+        await Assertions.Expect(find).ToHaveValueAsync(Typed);
+        await Assertions.Expect(Rows(host)).ToHaveTextAsync([Typed]);
+        await Task.Delay(300);
+        await Assertions.Expect(find).ToHaveValueAsync(Typed);
+
+        // Clearing with Escape still empties it, and typing carries on in the new field.
+        await host.Page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(find).ToHaveValueAsync("");
+        await Assertions.Expect(Rows(host)).ToHaveCountAsync(2);
+        await Assertions.Expect(find).ToBeFocusedAsync();
+        await host.Page.Keyboard.TypeAsync("alarm");
+        await Assertions.Expect(find).ToHaveValueAsync("alarm");
+        await Assertions.Expect(Rows(host)).ToHaveTextAsync(["Alarm codes"]);
+    }
+
+    [Test]
     public async Task Plus_makes_an_untitled_page_and_a_rows_plus_makes_one_inside_it()
     {
         await using var host = await BrowserHost.StartAsync();
@@ -179,8 +209,7 @@ public class PagesMarginTests
         var dialog = host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Move “Shed” to…" });
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         await Assertions.Expect(dialog.GetByRole(AriaRole.Textbox, new() { Name = "Find a page" })).ToBeFocusedAsync();
-        // Filled in one go: keys typed faster than the page answers can arrive after its reply and be overwritten by it.
-        await dialog.GetByRole(AriaRole.Textbox, new() { Name = "Find a page" }).FillAsync("garden");
+        await host.Page.Keyboard.TypeAsync("garden");
         await Assertions.Expect(dialog.Locator(".target")).ToHaveTextAsync(["Garden"]);
         await host.Page.Keyboard.PressAsync("Enter");
 

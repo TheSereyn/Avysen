@@ -10,7 +10,9 @@
         <IconButton Icon="IconName.Plus" Label="New page" Tooltip="New page" @onclick="() => Actions.NewPageAsync(null)" />
     </div>
     <div class="find">
-        <TextInput type="search" aria-label="Find a page" placeholder="Find a page" Value="@_filter" ValueChanged="SetFilter" @oninput="OnFilterInput" @onkeydown="OnFilterKey" />
+        @* The browser owns the field's text while it is typed: it is never given back as a value, since a reply to an earlier
+           key arriving after a later one would put the older text back. Clearing makes a new field (a new key), then focuses it. *@
+        <TextInput @key="_fieldKey" @ref="_field" type="search" aria-label="Find a page" placeholder="Find a page" Value="" @oninput="OnFilterInput" @onkeydown="OnFilterKey" />
     </div>
     @* Drawn once the page is interactive: until then it would be empty, and its spacers are styled with a style attribute
        the policy blocks. *@
@@ -41,6 +43,9 @@
     private IReadOnlyList<MarginTreeItem> _shown = [];
     private string _filter = "";
     private MarginTree? _tree;
+    private TextInput? _field;
+    private int _fieldKey;
+    private bool _focusField;
 
     private bool Filtering => _filter.Trim().Length > 0;
 
@@ -80,6 +85,17 @@
         if (e.Key == "Escape" && _filter.Length > 0)
         {
             SetFilter("");
+            _fieldKey++;
+            _focusField = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusField && _field is not null)
+        {
+            _focusField = false;
+            await _field.FocusAsync();
         }
     }
 

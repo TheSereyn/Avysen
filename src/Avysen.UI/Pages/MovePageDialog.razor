@@ -6,7 +6,8 @@
 <Dialog Title="@($"Move “{Page.Title}” to…")" OnClose="Actions.Close" TakeFocus="false">
     <form class="move-page" @onsubmit="ChooseFirstAsync">
         <Field Label="Find a page" For="move-page-find">
-            <TextInput Value="@_query" ValueChanged="SetQuery" @oninput="OnInput" @ref="_find" />
+            @* The browser owns the field's text while it is typed, so it is never given back as a value (see PagesMargin). *@
+            <TextInput Value="" @oninput="OnInput" @ref="_find" />
         </Field>
 
         <ul class="targets" aria-label="Move to">
@@ -88,12 +89,6 @@
     private void OnInput(ChangeEventArgs e)
     {
         _query = e.Value?.ToString() ?? "";
-        Filter();
-    }
-
-    private void SetQuery(string value)
-    {
-        _query = value;
         Filter();
     }
 
