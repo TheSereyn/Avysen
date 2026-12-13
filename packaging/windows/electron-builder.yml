@@ -20,7 +20,7 @@ extraResources:
     to: host
 win:
   target: nsis
-  icon: ../packaging/icons/com.thesereyn.Avysen-256.png
+  icon: ../packaging/icons/avysen.ico
 # Installs for the current user only, without administrator rights.
 nsis:
   oneClick: true
