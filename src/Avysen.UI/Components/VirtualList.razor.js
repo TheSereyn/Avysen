@@ -18,11 +18,11 @@ export function sizeSpacers(list, holdPlace = true) {
 
   // They stand in for rows and are not rows themselves, which a screen reader would otherwise count.
   spacers(list).forEach((spacer) => spacer.setAttribute("role", "none"));
-  spacers(list).forEach(size);
+  spacers(list).forEach((spacer) => size(list, spacer));
 
   // A list in a scroller of its own doesn't move the page, and the page doesn't move it.
   if (!holdPlace) {
-    new MutationObserver((changes) => changes.forEach((change) => size(change.target)))
+    new MutationObserver((changes) => changes.forEach((change) => size(list, change.target)))
       .observe(list, { attributeFilter: ["style"], subtree: true });
     return;
   }
@@ -35,7 +35,7 @@ export function sizeSpacers(list, holdPlace = true) {
   findAnchor();
 
   new MutationObserver((changes) => {
-    changes.forEach((change) => size(change.target));
+    changes.forEach((change) => size(list, change.target));
     holdAnchor();
   }).observe(list, { attributeFilter: ["style"], subtree: true });
 }
@@ -44,7 +44,12 @@ function spacers(list) {
   return list.querySelectorAll(":scope > [style]");
 }
 
-function size(spacer) {
+function size(list, spacer) {
+  // Only the spacers are sized. A style set by script on something inside a row, such as a menu's max-height, is not.
+  if (spacer.parentElement !== list) {
+    return;
+  }
+
   const height = /height:\s*([\d.]+px)/.exec(spacer.getAttribute("style") ?? "")?.[1];
   // Setting it changes the attribute, which comes back here: do nothing when it's already right.
   if (height && spacer.style.height !== height) {

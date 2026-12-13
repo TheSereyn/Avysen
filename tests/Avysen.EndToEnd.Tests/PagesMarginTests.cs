@@ -192,6 +192,26 @@ public class PagesMarginTests
     }
 
     [Test]
+    public async Task A_rows_menu_is_as_tall_as_its_items()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var pages = host.Services.GetRequiredService<PageService>();
+        await pages.CreateAsync("Garden");
+        await host.OpenAsync("/pages");
+
+        await Row(host, "Garden").HoverAsync();
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Actions for Garden" }).ClickAsync();
+
+        var menu = host.Page.GetByRole(AriaRole.Menu);
+        await Assertions.Expect(menu).ToBeVisibleAsync();
+        var list = await menu.BoundingBoxAsync();
+        var last = await menu.GetByRole(AriaRole.Menuitem).Last.BoundingBoxAsync();
+        // The list's own padding and border only: it isn't stretched down the window.
+        await Assert.That(list!.Y + list.Height - (last!.Y + last.Height)).IsLessThan(16);
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    [Test]
     public async Task Move_to_does_not_offer_the_page_or_those_inside_it_and_escape_closes_it_without_a_move()
     {
         await using var host = await BrowserHost.StartAsync();
