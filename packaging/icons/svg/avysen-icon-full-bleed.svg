@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <title>Avysen</title>
+  <rect x="3" y="3" width="94" height="94" rx="17" fill="#0b6b4f"/>
+  <line x1="50" y1="3" x2="50" y2="97" stroke="#ffffff" stroke-width="6"/>
+  <circle cx="50" cy="24" r="8.5" fill="#ffffff"/>
+  <circle cx="50" cy="64" r="15" fill="#0b6b4f" stroke="#ffffff" stroke-width="8"/>
+</svg>
