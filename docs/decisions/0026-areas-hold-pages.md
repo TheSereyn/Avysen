@@ -18,12 +18,12 @@ Until 0.3.0 a page had one optional Area, a column on the page, and an Area list
 - `PageService` has the use cases: add a page to an Area (a hidden page becomes added), remove it (pages hidden inside it that nothing else brings in are forgotten), hide a page inside one, show it again, list an Area's pages as a tree marking each Added, Included, Hidden or inside a hidden page, and list the Areas a page is in. Only live Areas are listed; entries in an archived or deleted Area stay, so restoring it brings its pages back.
 - Processing a capture into a page adds the page to the chosen Area in the same transaction.
 - Until pages are opened from an Area (#199), "this area" on a page, for task list embeds, Create task here and the Markdown export, is the first of the page's Areas by name.
-- The `AddAreaPages` migration moves each page's Area into an entry. A page whose parent had the same Area comes in through its parent; any other page with an Area becomes an Added page of it, archived and deleted pages and Areas included. The column is then dropped. As for every migration, a backup is taken first.
+- The `AddAreaPages` migration keeps every page in exactly the Area it had, or in none. A page whose parent had the same Area, or none like its parent, needs no entry: it comes through its parent. Any other page is added to its own Area, if it has one, and hidden in its parent's, if that has one, so it doesn't come into its parent's Area. Archived and deleted pages and Areas move the same way. The column is then dropped. As for every migration, a backup is taken first.
 
 ## Consequences
 
 - A page's Areas can't be read from the page alone: lists read every page and the Area's entries, which is cheap at the sizes Avysen expects.
-- After upgrading, every page is in the Area it had. A page inside one with an Area is now also in that Area, through its parent, as the model has it; it can be hidden there.
+- After upgrading, every page is in exactly the Area it had. A page whose Area differed from its parent's is hidden in its parent's Area, and showing it there brings it in as the model now has it.
 - Undo of archiving or deleting needs nothing new, because entries are never touched by either.
 - Backups and restore cover `AreaPages` like any other table: its foreign keys, columns and row count are checked when a backup is restored.
-- The upgrade test no longer expects `Pages.AreaId` to survive; a test of its own checks that every page keeps its Area.
+- The upgrade test no longer expects `Pages.AreaId` to survive; a test of its own checks that every page is in exactly the Areas it had.

@@ -16,7 +16,7 @@ public partial class UpgradeTests
 
     /// <summary>
     /// Columns a migration moved into another form, which a test of their own checks: each page's Area became an
-    /// entry in AreaPages (decision 0026), which <see cref="Every_page_keeps_the_areas_it_had"/> checks.
+    /// entry in AreaPages (decision 0026), which <see cref="Every_page_keeps_exactly_the_areas_it_had"/> checks.
     /// </summary>
     private static readonly HashSet<(string Table, string Column)> _moved = [("Pages", "AreaId")];
 
@@ -119,7 +119,7 @@ public partial class UpgradeTests
 
     [Test]
     [MethodDataSource(nameof(Fixtures))]
-    public async Task Every_page_keeps_the_areas_it_had(string fixture)
+    public async Task Every_page_keeps_exactly_the_areas_it_had(string fixture)
     {
         using var database = DatabaseFrom(fixture);
         var before = ReadAllRows(database.Location.DatabasePath);
@@ -139,11 +139,9 @@ public partial class UpgradeTests
         var entries = await store.ListAreaEntriesForPagesAsync(pages.Select(page => page.Id).ToList());
         foreach (var page in pages)
         {
-            var areas = AreaMembership.AreasOf(page.Id, pages, entries);
-            if (hadAreas.TryGetValue(page.Id, out var area))
-            {
-                await Assert.That(areas.Keys).Contains(area).Because($"page {page.Id} must still be in its Area");
-            }
+            var areas = AreaMembership.AreasOf(page.Id, pages, entries).Keys.ToList();
+            await Assert.That(areas).IsEquivalentTo(hadAreas.TryGetValue(page.Id, out var area) ? [area] : new List<Guid>())
+                .Because($"page {page.Id} must be in exactly the Areas it was in");
         }
     }
 

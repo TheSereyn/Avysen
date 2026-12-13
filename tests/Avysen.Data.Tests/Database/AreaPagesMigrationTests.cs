@@ -34,29 +34,36 @@ public class AreaPagesMigrationTests
         (Id(20), "Lost", Id(12), Id(4), false, true),
         (Id(21), "Archived inside", Id(13), Id(1), true, false),
         (Id(22), "No area", null, null, false, false),
+        (Id(23), "Rake", Id(14), Id(1), false, false),
+        (Id(24), "Unfiled", Id(17), null, false, false),
+        (Id(25), "Lost note", Id(20), null, false, true),
     ];
 
     [Test]
-    public async Task Each_page_with_an_area_is_added_to_it_unless_its_parent_brings_it_in()
+    public async Task Each_page_is_added_to_its_area_and_hidden_in_its_parent_s_unless_it_shares_its_parent_s()
     {
         using var database = await ReleasedDatabaseAsync();
 
         var backup = await database.CreateMigrator().MigrateAsync();
 
-        // Pages with no parent in the same Area are added; those whose parent shares it come through it.
+        // A page whose Area differs from its parent's is added to its own and hidden in its parent's; one that shares
+        // its parent's Area, or has none like it, comes through its parent with no entry.
         var rows = TemporaryDatabase.Query(database.Location.DatabasePath, """
             SELECT "Area"."Name" || ' > ' || "Page"."Title" || ' (' || "AreaPages"."Kind" || ')'
             FROM "AreaPages" JOIN "Areas" AS "Area" ON "Area"."Id" = "AreaPages"."AreaId" JOIN "Pages" AS "Page" ON "Page"."Id" = "AreaPages"."PageId"
             """);
         await Assert.That(rows).IsEquivalentTo(
-            ["Home > House (0)", "Garden > Shed (0)", "Old club > Minutes (0)", "Home > Old journal (0)", "Removed area > Lost (0)"],
+            [
+                "Home > House (0)", "Garden > Shed (0)", "Old club > Minutes (0)", "Home > Old journal (0)", "Removed area > Lost (0)", "Home > Rake (0)",
+                "Home > Shed (1)", "Home > Loose notes (1)", "Home > Lost (1)", "Garden > Rake (1)", "Old club > Unfiled (1)", "Removed area > Lost note (1)",
+            ],
             CollectionOrdering.Any);
         await Assert.That(backup).IsNotNull().Because("a backup is taken before migrating");
         await Assert.That(File.Exists(backup!)).IsTrue();
     }
 
     [Test]
-    public async Task Every_page_stays_in_the_area_it_had_whatever_the_state_of_either()
+    public async Task Every_page_stays_in_exactly_the_area_it_had_whatever_the_state_of_either()
     {
         using var database = await ReleasedDatabaseAsync();
 
@@ -70,20 +77,10 @@ public class AreaPagesMigrationTests
         {
             var page = pages.Single(candidate => candidate.Id == Guid.Parse(id));
             await Assert.That((page.Title, page.IsArchived, page.DeletedAt is not null)).IsEqualTo((title, archived, deleted));
-            var areas = AreaMembership.AreasOf(page.Id, pages, entries);
-            if (area is not null)
-            {
-                await Assert.That(areas.Keys).Contains(Guid.Parse(area)).Because($"{title} must still be in its Area");
-            }
+            // Archived and deleted Areas count too, so the Areas are worked out from the entries rather than listed.
+            var areas = AreaMembership.AreasOf(page.Id, pages, entries).Keys.ToList();
+            await Assert.That(areas).IsEquivalentTo(area is null ? new List<Guid>() : [Guid.Parse(area)]).Because($"{title} must be in exactly the Areas it was in");
         }
-
-        // A page inside another is now in that page's Areas too, as the model has it: Shed is in Home through House.
-        var shed = pages.Single(page => page.Title == "Shed");
-        await Assert.That(AreaMembership.AreasOf(shed.Id, pages, entries).Keys).IsEquivalentTo([Guid.Parse(Id(1)), Guid.Parse(Id(2))], CollectionOrdering.Any);
-        var loose = pages.Single(page => page.Title == "Loose notes");
-        await Assert.That(AreaMembership.AreasOf(loose.Id, pages, entries).Keys).IsEquivalentTo([Guid.Parse(Id(1))]);
-        var none = pages.Single(page => page.Title == "No area");
-        await Assert.That(AreaMembership.AreasOf(none.Id, pages, entries)).IsEmpty();
     }
 
     [Test]
@@ -97,7 +94,7 @@ public class AreaPagesMigrationTests
         var after = DateTimeOffset.UtcNow.AddSeconds(1);
         await using var context = database.CreateDbContext();
         var entries = await context.AreaPages.IgnoreQueryFilters().ToListAsync();
-        await Assert.That(entries.Count).IsEqualTo(5);
+        await Assert.That(entries.Count).IsEqualTo(12);
         await Assert.That(entries.Select(entry => entry.Id).Distinct().Count()).IsEqualTo(entries.Count);
         foreach (var entry in entries)
         {
@@ -105,7 +102,7 @@ public class AreaPagesMigrationTests
             await Assert.That(entry.Id.Variant & 0b1100).IsEqualTo(0b1000).Because("the variant field starts 10, as RFC 9562 sets for UUID v7");
             await Assert.That(entry.CreatedAt).IsBetween(before, after);
             await Assert.That(entry.UpdatedAt).IsEqualTo(entry.CreatedAt);
-            await Assert.That((entry.Revision, entry.IsArchived, entry.DeletedAt, entry.Kind)).IsEqualTo((1L, false, (DateTimeOffset?)null, AreaPageKind.Added));
+            await Assert.That((entry.Revision, entry.IsArchived, entry.DeletedAt)).IsEqualTo((1L, false, (DateTimeOffset?)null));
             // The ID's time is the migration's, to the millisecond.
             var milliseconds = long.Parse(entry.Id.ToString("N")[..12], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             await Assert.That(DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)).IsEqualTo(entry.CreatedAt);

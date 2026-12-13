@@ -53,25 +53,34 @@ namespace Avysen.Data.Database.Migrations
                 table: "AreaPages",
                 column: "PageId");
 
-            // Each page's Area becomes an entry (decision 0026). A page whose parent was in the same Area comes into it
-            // through its parent; any other page with an Area is added to it. Archived and deleted pages and Areas move
-            // the same way, so restoring them finds their pages as they were. Each entry's ID is a UUID v7 made from the
-            // time of migrating and random bits, and its created and updated times are that time.
+            // Each page's Area becomes entries that keep it in exactly that Area and no other (decision 0026). A page
+            // whose parent had the same Area, or none like its parent, needs no entry: it comes through its parent as
+            // before. Any other page is added to its own Area, if it has one, and hidden in its parent's, if that has
+            // one. Archived and deleted pages and Areas move the same way, so restoring them finds their pages as they
+            // were. Each entry's ID is a UUID v7 made from the time of migrating and random bits, and its created and
+            // updated times are that time.
             migrationBuilder.Sql("""
+                WITH "Now" AS (
+                    -- Milliseconds since 1970 for the ID, and the same instant in ticks since 0001 for the times (decision 0008).
+                    SELECT "Milliseconds", ("Milliseconds" + 62135596800000) * 10000 AS "Ticks"
+                    FROM (SELECT CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) AS "Milliseconds")
+                ),
+                "Moved" AS (
+                    SELECT "Page"."AreaId" AS "AreaId", "Page"."Id" AS "PageId", 0 AS "Kind"
+                    FROM "Pages" AS "Page" LEFT JOIN "Pages" AS "Parent" ON "Parent"."Id" = "Page"."ParentId"
+                    WHERE "Page"."AreaId" IS NOT NULL AND "Parent"."AreaId" IS NOT "Page"."AreaId"
+                    UNION ALL
+                    SELECT "Parent"."AreaId", "Page"."Id", 1
+                    FROM "Pages" AS "Page" JOIN "Pages" AS "Parent" ON "Parent"."Id" = "Page"."ParentId"
+                    WHERE "Parent"."AreaId" IS NOT NULL AND "Parent"."AreaId" IS NOT "Page"."AreaId"
+                )
                 INSERT INTO "AreaPages" ("Id", "AreaId", "PageId", "Kind", "CreatedAt", "UpdatedAt", "Revision", "IsArchived", "DeletedAt")
                 SELECT
                     printf('%08X-%04X-%04X-%04X-%012X',
                         "Now"."Milliseconds" >> 16, "Now"."Milliseconds" & 65535,
                         28672 | (random() & 4095), 32768 | (random() & 16383), random() & 281474976710655),
-                    "Page"."AreaId", "Page"."Id", 0, "Now"."Ticks", "Now"."Ticks", 1, 0, NULL
-                FROM "Pages" AS "Page"
-                LEFT JOIN "Pages" AS "Parent" ON "Parent"."Id" = "Page"."ParentId"
-                CROSS JOIN (
-                    -- Milliseconds since 1970 for the ID, and the same instant in ticks since 0001 for the times (decision 0008).
-                    SELECT "Milliseconds", ("Milliseconds" + 62135596800000) * 10000 AS "Ticks"
-                    FROM (SELECT CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) AS "Milliseconds")
-                ) AS "Now"
-                WHERE "Page"."AreaId" IS NOT NULL AND ("Parent"."Id" IS NULL OR "Parent"."AreaId" IS NOT "Page"."AreaId");
+                    "Moved"."AreaId", "Moved"."PageId", "Moved"."Kind", "Now"."Ticks", "Now"."Ticks", 1, 0, NULL
+                FROM "Moved" CROSS JOIN "Now";
                 """);
 
             migrationBuilder.DropForeignKey(
