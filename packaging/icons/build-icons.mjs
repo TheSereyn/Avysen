@@ -105,7 +105,7 @@ function ico(pngs, file) {
     execFileSync('convert', [...pngs, file]);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    console.warn(`ImageMagick's convert was not found, so ${path.relative(OUT, file)} was not made.`);
+    console.warn(`ImageMagick's convert was not found, so ${file} was not made.`);
   }
 }
 
@@ -113,7 +113,7 @@ function ico(pngs, file) {
 const winSizes = [16, 20, 24, 32, 40, 48, 64, 256];
 const winPngs = [];
 for (const s of winSizes) { const f = path.join(dirs.win, 'png', `avysen-${s}.png`); await png(full(WIN_INSET, s), s, f); winPngs.push(f); }
-ico(winPngs, path.join(dirs.win, 'avysen.ico'));
+ico(winPngs, path.join(dirs.icons, 'avysen.ico'));
 
 // Tray: full colour (works on light and dark), plus one-colour versions for each panel
 const traySizes = [16, 20, 22, 24, 32, 40, 48, 64];
