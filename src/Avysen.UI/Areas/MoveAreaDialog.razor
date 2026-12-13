@@ -1,0 +1,55 @@
+@inject AreaService Areas
+@inject AreaActions Actions
+
+@* Chooses the area an area goes inside, or the top level. The areas inside it can't be chosen, since that would make a loop. *@
+<Dialog Title="@($"Move “{Area.Name}” to…")" OnClose="Actions.Close" TakeFocus="false">
+    <form class="move-area" @onsubmit="MoveAsync">
+        <Field Label="Move into" For="move-area-parent">
+            <Select @bind-Value="_parent" @ref="_select">
+                <option value="">The top level</option>
+                @foreach (var target in _targets)
+                {
+                    <option value="@target.Area.Id">@(new string(' ', target.Depth * 2))@target.Area.Name</option>
+                }
+            </Select>
+        </Field>
+
+        <div class="buttons">
+            <Button Type="submit" Variant="ButtonVariant.Primary">Move</Button>
+            <Button @onclick="Actions.Close">Cancel</Button>
+        </div>
+    </form>
+</Dialog>
+
+@code {
+    private Select<string>? _select;
+    private IReadOnlyList<AreaNode> _targets = [];
+    private string _parent = "";
+
+    [Parameter, EditorRequired]
+    public Area Area { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _parent = Area.ParentId?.ToString() ?? "";
+        _targets = await Areas.GetMoveTargetsAsync(Area);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _select is not null)
+        {
+            await _select.FocusAsync();
+        }
+    }
+
+    private async Task MoveAsync()
+    {
+        var parentId = Guid.TryParse(_parent, out var parent) ? parent : (Guid?)null;
+        Actions.Close();
+        if (parentId != Area.ParentId)
+        {
+            await Actions.MoveAsync(Area, parentId);
+        }
+    }
+}

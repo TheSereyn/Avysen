@@ -1,8 +1,20 @@
 @implements IDisposable
 @inject AreaTreeState AreaTree
+@inject AreaActions Actions
 
-<li class="sidebar-section">
-    <SidebarLink Href="areas" Icon="IconName.Folder" Label="Areas" />
+@* The Areas link, with + to make an area, and the tree of areas beneath it, each with its ⋯ menu. The buttons show when
+   the row is hovered or has focus. An area dragged onto another moves inside it, and onto the Areas link, to the top
+   level. While one is dragged, the rows ignore the pointer except as a whole, so crossing what's inside them doesn't
+   look like leaving. *@
+<li class="sidebar-section @(_dragged is not null ? "dragging" : null)">
+    <div class="area-row heading @(_over == TopLevelId ? "over" : null)"
+         @ondragenter="EnterTopLevel" @ondragleave="() => Leave(TopLevelId)"
+         @ondragover:preventDefault @ondrop="() => DropAsync(null)" @ondrop:preventDefault>
+        <SidebarLink Href="areas" Icon="IconName.Folder" Label="Areas" />
+        <span class="row-actions">
+            <IconButton Icon="IconName.Plus" Label="New area" @onclick="() => Actions.NewArea(null, _newArea!.FocusAsync)" @ref="_newArea" />
+        </span>
+    </div>
     @if (AreaTree.Tree.Count > 0)
     {
         @Branch(AreaTree.Tree)
@@ -10,12 +22,26 @@
 </li>
 
 @code {
+    // Stands for the top level while something is dragged over it.
+    private static readonly Guid TopLevelId = Guid.Empty;
+
+    private IconButton? _newArea;
+    private AreaNode? _dragged;
+    private HashSet<Guid> _draggedInside = [];
+    private Guid? _over;
+
     private RenderFragment Branch(IReadOnlyList<AreaNode> nodes) =>
         @<ul class="area-tree">
             @foreach (var node in nodes)
             {
                 <li @key="node.Area.Id">
-                    <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></NavLink>
+                    <div class="area-row @(_over == node.Area.Id ? "over" : null)"
+                         @ondragstart="() => StartDrag(node)" @ondragend="EndDrag"
+                         @ondragenter="() => Enter(node.Area)" @ondragleave="() => Leave(node.Area.Id)"
+                         @ondragover:preventDefault @ondrop="() => DropAsync(node.Area)" @ondrop:preventDefault>
+                        <NavLink class="sidebar-item" href="@($"areas/{node.Area.Id}")" Match="NavLinkMatch.All" draggable="true"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></NavLink>
+                        <span class="row-actions"><AreaMenu Area="node.Area" /></span>
+                    </div>
                     @if (node.Children.Count > 0)
                     {
                         @Branch(node.Children)
@@ -23,6 +49,54 @@
                 </li>
             }
         </ul>;
+
+    private void StartDrag(AreaNode node)
+    {
+        _dragged = node;
+        _draggedInside = AreaService.Flatten(node.Children).Select(inside => inside.Area.Id).ToHashSet();
+    }
+
+    private void EndDrag()
+    {
+        _dragged = null;
+        _over = null;
+    }
+
+    private void Enter(Area area)
+    {
+        // Only where the area could go: not onto itself, one of its own sub-areas, or the area it's already in.
+        if (_dragged is { Area: var dragged } && area.Id != dragged.Id && area.Id != dragged.ParentId && !_draggedInside.Contains(area.Id))
+        {
+            _over = area.Id;
+        }
+    }
+
+    private void EnterTopLevel()
+    {
+        if (_dragged?.Area.ParentId is not null)
+        {
+            _over = TopLevelId;
+        }
+    }
+
+    private void Leave(Guid id)
+    {
+        if (_over == id)
+        {
+            _over = null;
+        }
+    }
+
+    private async Task DropAsync(Area? target)
+    {
+        var dragged = _dragged;
+        EndDrag();
+        // A drop on its own sub-area goes on to the service, which refuses it and says why.
+        if (dragged is not null && target?.Id != dragged.Area.Id && target?.Id != dragged.Area.ParentId && (target is not null || dragged.Area.ParentId is not null))
+        {
+            await Actions.MoveAsync(dragged.Area, target?.Id);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

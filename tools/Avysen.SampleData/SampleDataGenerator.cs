@@ -69,7 +69,7 @@ internal sealed class SampleDataGenerator(AreaService areas, TaskService tasks, 
             var subAreas = new List<Area>();
             foreach (var name in theme.SubAreas)
             {
-                subAreas.Add(await areas.CreateAsync(name, area.Id, cancellationToken));
+                subAreas.Add(await areas.CreateAsync(name, area.Id, cancellationToken: cancellationToken));
             }
 
             tree.Add((theme, area, [.. subAreas]));

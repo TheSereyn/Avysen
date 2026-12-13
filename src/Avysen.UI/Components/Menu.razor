@@ -54,6 +54,9 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Passed { get; set; }
 
+    /// <summary>Puts focus on the menu's button, such as when a dialog it opened has closed.</summary>
+    public ValueTask FocusAsync() => _trigger?.FocusAsync() ?? ValueTask.CompletedTask;
+
     internal void Register(MenuItem item) => _items.Add(item);
 
     internal void Unregister(MenuItem item) => _items.Remove(item);

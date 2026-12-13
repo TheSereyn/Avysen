@@ -61,6 +61,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton(Restart);
         Services.AddSingleton<RestoreService>();
         Services.AddScoped<AreaTreeState>();
+        Services.AddScoped<AreaActions>();
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();

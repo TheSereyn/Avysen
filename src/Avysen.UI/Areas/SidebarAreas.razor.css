@@ -2,6 +2,44 @@
   margin-top: var(--space-16);
 }
 
+.area-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+
+/* The room the buttons have at the end of the row, so a name never runs under them. */
+.area-row ::deep .sidebar-item {
+  padding-right: calc(var(--control-height-small) + var(--space-8));
+}
+
+.row-actions {
+  position: absolute;
+  inset-block: 0;
+  right: var(--space-4);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+}
+
+/* Hidden, not removed, so that the keyboard reaches the buttons and shows them. */
+.area-row:hover .row-actions,
+.area-row:focus-within .row-actions,
+.row-actions:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.area-row.over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+
+.dragging .area-row > * {
+  pointer-events: none;
+}
+
 .sidebar-section .area-tree ::deep .sidebar-item {
   /* The marker is in line with the icons above, and the name with their labels. */
   --around-marker: calc((1.15em - var(--marker)) / 2);
@@ -20,5 +58,10 @@
 @media (max-width: 56.1875em) {
   .sidebar-section {
     margin-top: var(--space-4);
+  }
+
+  /* The Areas page has the same actions. */
+  .row-actions {
+    display: none;
   }
 }

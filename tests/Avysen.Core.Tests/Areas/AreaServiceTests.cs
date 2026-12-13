@@ -239,6 +239,60 @@ public class AreaServiceTests
     }
 
     [Test]
+    public async Task A_new_area_can_be_given_a_colour()
+    {
+        var area = await _areas.CreateAsync("Home", colour: AreaColour.Teal);
+
+        await Assert.That(area.Colour).IsEqualTo(AreaColour.Teal);
+    }
+
+    [Test]
+    public async Task Updating_changes_the_name_colour_and_parent_together()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var garden = await _areas.CreateAsync("Gardn");
+
+        await _areas.UpdateAsync(garden, "  Garden ", AreaColour.Blue, home.Id);
+
+        var saved = (await _areas.GetTreeAsync()).Single().Children.Single().Area;
+        await Assert.That(saved.Name).IsEqualTo("Garden");
+        await Assert.That(saved.Colour).IsEqualTo(AreaColour.Blue);
+        await Assert.That(saved.ParentId).IsEqualTo(home.Id);
+    }
+
+    [Test]
+    public async Task An_update_that_would_make_a_cycle_changes_nothing()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var garden = await _areas.CreateAsync("Garden", home.Id);
+
+        await Assert.That(() => _areas.UpdateAsync(home, "House", AreaColour.Blue, garden.Id)).Throws<RuleException>();
+
+        await Assert.That(home.Name).IsEqualTo("Home");
+        await Assert.That(_store.All.Single(area => area.Id == home.Id).Name).IsEqualTo("Home");
+    }
+
+    [Test]
+    public async Task An_update_without_a_name_is_refused()
+    {
+        var home = await _areas.CreateAsync("Home");
+
+        await Assert.That(() => _areas.UpdateAsync(home, " ", AreaColour.Blue, null)).Throws<RuleException>();
+    }
+
+    [Test]
+    public async Task A_conflicting_update_is_refused_and_everything_goes_back()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var work = await _areas.CreateAsync("Work");
+        _store.ChangeElsewhere(home.Id);
+
+        await Assert.That(() => _areas.UpdateAsync(home, "House", AreaColour.Purple, work.Id)).Throws<RecordConflictException>();
+
+        await Assert.That((home.Name, home.Colour, home.ParentId)).IsEqualTo(("Home", AreaColour.Red, (Guid?)null));
+    }
+
+    [Test]
     public async Task Changing_the_colour_saves_it()
     {
         var area = await _areas.CreateAsync("Home");
