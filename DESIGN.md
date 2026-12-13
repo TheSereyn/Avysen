@@ -169,6 +169,14 @@ A page's content is a document, edited in place with no toolbar. It reads as pro
 | Dialog | A short task that must be finished or dismissed first | Escape closes it, and the rest of the app can't be reached until then. Not for confirmations: use Message where the question arises |
 | Toast | What just happened, with Undo | One at a time, for 8 seconds |
 
+### Window
+
+The desktop app's window has no system title bar ([0025](docs/decisions/0025-frameless-main-window.md)), so the page draws the controls and says what moves the window. In a plain browser there is no window to control, and none of this is drawn.
+
+- **Controls.** Minimise, Maximise (Restore while the window is maximised) and Close are quiet IconButtons, 30 px, at the top right of the content, inset 4 px from the top and 8 px from the right so the window's resize border doesn't take their clicks. Each has an accessible name and a tooltip, and they can be reached by keyboard, after the sidebar and before the page. Close hides the window to the tray. They are inert while a dialog is open.
+- **Drag regions.** The top of the sidebar, beside the app's name, and a 36 px strip across the top of the content (`--window-strip`) move the window; double-clicking them maximises or restores it. They carry the `drag-region` class, which also stops text in them from being selected. The strip lies over the top of the page's padding, so it takes up no room of its own, and the page scrolls out beneath it.
+- **Nothing to click under one.** A drag region ignores the pointer and the stacking order, so nothing the user must click, focus by pointer or select goes under one, at any size down to 640 × 480 and in the rail. The buttons sit beside the strip, not inside it. Anything laid over the top of the window, such as a dialog, a menu, a toast, the error bar or a rail label, carries the `no-drag` class; a test fails for a fixed overlay that doesn't. A new screen starts its content below the strip.
+
 ### Starting up and going wrong
 
 The splash and "Avysen stopped" pages are in `shell/static`. They load before the app can, so they use the system font and their own copy of the colours, in `shell.css`. Everything else that can go wrong uses the components above, or looks like them: the bar for an error the app can't recover from, the dialog for a lost connection, and the Error and Not found pages.
