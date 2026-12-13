@@ -25,4 +25,6 @@ public enum IconName
     Restore,
     ChevronRight,
     PanelLeft,
+    Archive,
+    FolderInput,
 }

@@ -61,9 +61,11 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton(Restart);
         Services.AddSingleton<RestoreService>();
         Services.AddScoped<AreaTreeState>();
+        Services.AddScoped<AreaActions>();
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
+        JSInterop.SetupModule("./_content/Avysen.UI/Components/Menu.razor.js").SetupVoid("place", _ => true).SetVoidResult();
         JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
         // A plain browser has no window to control, which the helper answers with nothing.
         var windowControls = JSInterop.SetupModule("./_content/Avysen.UI/Layout/WindowControls.razor.js");

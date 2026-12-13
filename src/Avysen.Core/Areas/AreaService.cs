@@ -18,7 +18,8 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
     public Task<Area?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         store.FindAsync(id, cancellationToken);
 
-    public async Task<Area> CreateAsync(string name, Guid? parentId = null, CancellationToken cancellationToken = default)
+    /// <summary>Creates an area, in the colour given or else the one the fewest areas have.</summary>
+    public async Task<Area> CreateAsync(string name, Guid? parentId = null, AreaColour? colour = null, CancellationToken cancellationToken = default)
     {
         var areas = await store.ListAsync(cancellationToken);
         if (parentId is { } parent && areas.All(area => area.Id != parent))
@@ -26,7 +27,7 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
             throw new RuleException("The parent area no longer exists.");
         }
 
-        var created = new Area { Name = ValidName(name), ParentId = parentId, Colour = NextColour(areas) };
+        var created = new Area { Name = ValidName(name), ParentId = parentId, Colour = colour ?? SuggestColour(areas) };
         await store.AddAsync(created, cancellationToken);
         return created;
     }
@@ -46,9 +47,33 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
         await SaveOrRevertAsync([area], () => area.Colour = previous, cancellationToken);
     }
 
+    /// <summary>Changes an area's name, colour and parent together, in one save: all of it happens or none.</summary>
+    /// <exception cref="RuleException">The name is empty or too long, or the new parent is the area or one of its sub-areas.</exception>
+    public async Task UpdateAsync(Area area, string name, AreaColour colour, Guid? parentId, CancellationToken cancellationToken = default)
+    {
+        var validName = ValidName(name);
+        if (parentId != area.ParentId)
+        {
+            await CheckMoveAsync(area, parentId, cancellationToken);
+        }
+
+        var previous = (area.Name, area.Colour, area.ParentId);
+        (area.Name, area.Colour, area.ParentId) = (validName, colour, parentId);
+        await SaveOrRevertAsync([area], () => (area.Name, area.Colour, area.ParentId) = previous, cancellationToken);
+    }
+
     /// <summary>Moves an area, with its sub-areas, under another area or to the top level.</summary>
     /// <exception cref="RuleException">The new parent is the area itself or one of its sub-areas.</exception>
     public async Task MoveAsync(Area area, Guid? newParentId, CancellationToken cancellationToken = default)
+    {
+        await CheckMoveAsync(area, newParentId, cancellationToken);
+
+        var previous = area.ParentId;
+        area.ParentId = newParentId;
+        await SaveOrRevertAsync([area], () => area.ParentId = previous, cancellationToken);
+    }
+
+    private async Task CheckMoveAsync(Area area, Guid? newParentId, CancellationToken cancellationToken)
     {
         if (newParentId is { } parentId)
         {
@@ -63,10 +88,6 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
                 throw new RuleException("An area can't be moved into itself or one of its own sub-areas.");
             }
         }
-
-        var previous = area.ParentId;
-        area.ParentId = newParentId;
-        await SaveOrRevertAsync([area], () => area.ParentId = previous, cancellationToken);
     }
 
     /// <summary>The areas <paramref name="area"/> could move into: every area except itself and its sub-areas.</summary>
@@ -186,8 +207,8 @@ public sealed class AreaService(IAreaStore store, TimeProvider timeProvider)
         return Level(null, 0);
     }
 
-    /// <summary>The colour the fewest live areas have; the first of them in order, if several.</summary>
-    private static AreaColour NextColour(IReadOnlyCollection<Area> areas) =>
+    /// <summary>The colour the fewest of the areas have; the first of them in order, if several. New areas start with it.</summary>
+    public static AreaColour SuggestColour(IReadOnlyCollection<Area> areas) =>
         Enum.GetValues<AreaColour>().MinBy(colour => areas.Count(area => area.Colour == colour));
 
     private static string ValidName(string name)

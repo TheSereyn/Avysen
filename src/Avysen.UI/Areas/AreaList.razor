@@ -1,4 +1,5 @@
-@* Links to areas, with their colours. Nested, their sub-areas are indented beneath them. *@
+@* Links to areas, with their colours. Nested, their sub-areas are indented beneath them. With Manage, each has its ⋯
+   menu, always in view, so that the actions the sidebar's tree has are here when it gives way to the rail. *@
 <div class="area-list">@Branch(Nodes)</div>
 
 @code {
@@ -8,12 +9,21 @@
     [Parameter]
     public bool Nested { get; set; }
 
+    [Parameter]
+    public bool Manage { get; set; }
+
     private RenderFragment Branch(IReadOnlyList<AreaNode> nodes) =>
         @<ul>
             @foreach (var node in nodes)
             {
                 <li @key="node.Area.Id">
-                    <a href="@($"areas/{node.Area.Id}")"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></a>
+                    <div class="row">
+                        <a href="@($"areas/{node.Area.Id}")"><AreaMarker Colour="node.Area.Colour" Name="@node.Area.Name" /></a>
+                        @if (Manage)
+                        {
+                            <AreaMenu Area="node.Area" />
+                        }
+                    </div>
                     @if (Nested && node.Children.Count > 0)
                     {
                         @Branch(node.Children)

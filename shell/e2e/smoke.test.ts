@@ -138,12 +138,12 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
 
     // Areas: create one, give it a sub-area, and both show in the sidebar as a tree.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Areas', exact: true }).click();
-    await page.getByLabel('New area').fill('Home');
+    await page.getByRole('textbox', { name: 'New area', exact: true }).fill('Home');
     await page.getByRole('button', { name: 'Create' }).click();
     const sidebar = page.getByRole('navigation', { name: 'Main' });
     await sidebar.getByRole('link', { name: 'Home' }).click();
     await page.locator('h1', { hasText: 'Home' }).waitFor();
-    await page.getByLabel('New sub-area').fill('Garden');
+    await page.getByRole('textbox', { name: 'New sub-area', exact: true }).fill('Garden');
     await page.getByRole('button', { name: 'Create' }).click();
     await sidebar.locator('.area-tree .area-tree').getByRole('link', { name: 'Garden' }).waitFor();
 
@@ -213,7 +213,7 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     await page.getByRole('button', { name: 'Make a task from Ring the garage about the MOT' }).click();
     const processing = page.getByRole('group', { name: 'Make a task from Ring the garage about the MOT' });
     await processing.getByLabel('Title').fill('Book the MOT');
-    await processing.getByLabel('Area').selectOption({ label: 'Home' });
+    await processing.getByLabel('Area', { exact: true }).selectOption({ label: 'Home' });
     await processing.getByRole('button', { name: 'Create task' }).click();
     await page.getByText('Nothing to process. New captures land here.').waitFor();
     await page.getByRole('button', { name: 'Open' }).click();
@@ -496,7 +496,7 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     // Long words, which are the likeliest to push a page wider than the window.
     const longWord = 'Reallylongwordthatcantbebroken'.repeat(3);
     await sidebar.getByRole('link', { name: 'Areas', exact: true }).click();
-    await page.getByLabel('New area').fill(longWord);
+    await page.getByRole('textbox', { name: 'New area', exact: true }).fill(longWord);
     await page.getByRole('button', { name: 'Create' }).click();
     await sidebar.getByRole('link', { name: longWord }).click();
     await page.locator('h1', { hasText: longWord }).waitFor();
@@ -510,7 +510,7 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/tasks\/.+/);
     const taskPath = new URL(page.url()).pathname;
-    await page.getByLabel('Area').selectOption({ label: longWord });
+    await page.getByLabel('Area', { exact: true }).selectOption({ label: longWord });
     await page.getByLabel('Due date').fill(localDate(new Date()));
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByText('Saved').waitFor();
@@ -521,7 +521,7 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     await page.locator('.page-tree a', { hasText: longWord }).click();
     await page.waitForURL(/\/pages\/.+/);
     const pagePath = new URL(page.url()).pathname;
-    await page.getByLabel('Area').selectOption({ label: longWord });
+    await page.getByLabel('Area', { exact: true }).selectOption({ label: longWord });
     await page.getByRole('button', { name: 'Set area' }).click();
     // The area's page lists the page once the area is saved, and the long title is one more thing that must fit.
     await until(async () => {

@@ -1,0 +1,112 @@
+@inject AreaService Areas
+@inject AreaActions Actions
+@inject AreaTreeState AreaTree
+@inject TaskChanges Changes
+
+@* An area's name, colour and the area it's inside. Opens for a new area too, which has its own name, the colour
+   the fewest areas have, and perhaps the area it's made in. Saving changes all three in one go. *@
+<Dialog Title="@(Area is null ? "New area" : $"{Area.Name} settings")" OnClose="Actions.Close" TakeFocus="false">
+    <form class="area-settings" @onsubmit="SaveAsync">
+        <Field Label="Name" For="area-settings-name" Error="@_error">
+            <TextInput @bind-Value="_name" maxlength="@Area.NameMaxLength" @ref="_input" />
+        </Field>
+
+        <ColourPicker @bind-Value="_colour" />
+
+        <Field Label="Inside" For="area-settings-parent">
+            <Select @bind-Value="_parent">
+                <option value="">Nothing: a top-level area</option>
+                @foreach (var target in _targets)
+                {
+                    <option value="@target.Area.Id">@(new string(' ', target.Depth * 2))@target.Area.Name</option>
+                }
+            </Select>
+        </Field>
+
+        @if (_conflict)
+        {
+            <Message Kind="MessageKind.Error">This area was changed somewhere else since you opened it, so your changes weren't saved. Cancel, then open its settings again to see the latest.</Message>
+        }
+
+        <div class="buttons">
+            <Button Type="submit" Variant="ButtonVariant.Primary">@(Area is null ? "Create" : "Save")</Button>
+            <Button @onclick="Actions.Close">Cancel</Button>
+        </div>
+    </form>
+</Dialog>
+
+@code {
+    private TextInput? _input;
+    private IReadOnlyList<AreaNode> _targets = [];
+    private string _name = "";
+    private AreaColour _colour;
+    private string _parent = "";
+    private string? _error;
+    private bool _conflict;
+
+    /// <summary>The area whose settings these are, or null for a new one.</summary>
+    [Parameter]
+    public Area? Area { get; set; }
+
+    /// <summary>The area a new one is made inside.</summary>
+    [Parameter]
+    public Guid? ParentId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Area is { } area)
+        {
+            _name = area.Name;
+            _colour = area.Colour;
+            _parent = area.ParentId?.ToString() ?? "";
+            _targets = await Areas.GetMoveTargetsAsync(area);
+        }
+        else
+        {
+            await AreaTree.EnsureLoadedAsync();
+            _targets = AreaService.Flatten(AreaTree.Tree).ToList();
+            _colour = AreaService.SuggestColour(_targets.Select(node => node.Area).ToList());
+            _parent = ParentId?.ToString() ?? "";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _input is not null)
+        {
+            await _input.FocusAsync();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var parentId = Guid.TryParse(_parent, out var parent) ? parent : (Guid?)null;
+        try
+        {
+            if (Area is { } area)
+            {
+                await Areas.UpdateAsync(area, _name, _colour, parentId);
+            }
+            else
+            {
+                await Areas.CreateAsync(_name, parentId, _colour);
+            }
+        }
+        catch (RuleException exception)
+        {
+            _error = exception.Message;
+            return;
+        }
+        catch (RecordConflictException)
+        {
+            _conflict = true;
+            _error = null;
+            await AreaTree.ReloadAsync();
+            return;
+        }
+
+        Actions.Close();
+        await AreaTree.ReloadAsync();
+        await Changes.NotifyAsync();
+    }
+}

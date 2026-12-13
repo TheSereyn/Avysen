@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject AreaActions AreaActions
 
 @* The frame is focusable, so keys pressed anywhere in the app reach its shortcut handler. It says when the
    page has become interactive, which browser tests wait for. *@
@@ -26,6 +28,19 @@
         <NewTaskDialog OnClose="CloseNewTask" />
     }
 
+    @* A new dialog each time one opens, so that it starts from the area as it is now. *@
+    @if (AreaActions.Current is { } areaDialog)
+    {
+        @if (areaDialog.Kind == AreaDialogKind.Move)
+        {
+            <MoveAreaDialog @key="areaDialog" Area="areaDialog.Area!" />
+        }
+        else
+        {
+            <AreaSettingsDialog @key="areaDialog" Area="areaDialog.Area" ParentId="areaDialog.ParentId" />
+        }
+    }
+
     <Toaster />
 </div>
 
@@ -42,8 +57,9 @@
     // Where focus goes when a dialog has closed: the button that opened it, or the frame so shortcuts keep working.
     // It waits for the render, because until then the rest of the app is inert and can't take it.
     private Func<ValueTask>? _focusNext;
+    private Func<ValueTask>? _areaDialogReturnFocus;
 
-    private bool DialogOpen => _helpOpen || _newTaskOpen;
+    private bool DialogOpen => _helpOpen || _newTaskOpen || AreaActions.Current is not null;
 
     private void OnKeyDown(KeyboardEventArgs e)
     {
@@ -59,7 +75,7 @@
                 _helpOpenedFromButton = false;
             }
         }
-        else if (KeyboardShortcuts.IsNewTask(e) && !_helpOpen)
+        else if (KeyboardShortcuts.IsNewTask(e) && !_helpOpen && AreaActions.Current is null)
         {
             _newTaskOpen = true;
             _newTaskOpenedFromButton = false;
@@ -99,6 +115,34 @@
     }
 
     private ValueTask FocusFrameAsync() => _frame.FocusAsync();
+
+    protected override void OnInitialized() => AreaActions.Changed += OnAreaDialogChanged;
+
+    private void OnAreaDialogChanged()
+    {
+        if (AreaActions.Current is null)
+        {
+            _focusNext = _areaDialogReturnFocus ?? FocusFrameAsync;
+        }
+
+        _areaDialogReturnFocus = AreaActions.Current?.ReturnFocus is { } returnFocus ? () => FocusOrFrameAsync(returnFocus) : null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    // The button that opened the dialog can have gone, such as an area that was moved.
+    private async ValueTask FocusOrFrameAsync(Func<ValueTask> focus)
+    {
+        try
+        {
+            await focus();
+        }
+        catch (JSException)
+        {
+            await FocusFrameAsync();
+        }
+    }
+
+    public void Dispose() => AreaActions.Changed -= OnAreaDialogChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

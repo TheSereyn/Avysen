@@ -1,0 +1,24 @@
+@inject AreaActions Actions
+
+@* The ⋯ menu of an area: the same actions in the sidebar and on the Areas page. Archive and Delete happen at once, with a toast to undo them. *@
+<Menu Label="@($"Actions for {Area.Name}")" Tooltip="More" @attributes="Passed" @ref="_menu">
+    <MenuItem Icon="IconName.Settings" OnSelect="() => Actions.Settings(Area, FocusAsync)">Settings…</MenuItem>
+    <MenuItem Icon="IconName.Plus" OnSelect="() => Actions.NewArea(Area.Id, FocusAsync)">New area inside</MenuItem>
+    <MenuItem Icon="IconName.FolderInput" OnSelect="() => Actions.MoveTo(Area, FocusAsync)">Move to…</MenuItem>
+    <MenuDivider />
+    <MenuItem Icon="IconName.Archive" OnSelect="() => Actions.ArchiveAsync(Area)">Archive</MenuItem>
+    <MenuItem Icon="IconName.Trash" Danger OnSelect="() => Actions.DeleteAsync(Area)">Delete</MenuItem>
+</Menu>
+
+@code {
+    private Menu? _menu;
+
+    [Parameter, EditorRequired]
+    public Area Area { get; set; } = default!;
+
+    /// <summary>Passed to the menu's button, such as its class.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    public ValueTask FocusAsync() => _menu?.FocusAsync() ?? ValueTask.CompletedTask;
+}
