@@ -14,7 +14,21 @@ internal sealed class PageConfiguration : IEntityTypeConfiguration<LibraryPage>
         builder.Property(page => page.Title).HasMaxLength(LibraryPage.TitleMaxLength);
         // Pages are never removed from the table while they have pages beneath them; deleting moves them to the trash.
         builder.HasOne<LibraryPage>().WithMany().HasForeignKey(page => page.ParentId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Area>().WithMany().HasForeignKey(page => page.AreaId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AreaPageEntryConfiguration : IEntityTypeConfiguration<AreaPageEntry>
+{
+    public void Configure(EntityTypeBuilder<AreaPageEntry> builder)
+    {
+        builder.ToTable("AreaPages");
+        builder.HasKey(entry => entry.Id);
+        // Areas and pages are never removed from their tables; deleting moves them to the trash and keeps their entries.
+        builder.HasOne<Area>().WithMany().HasForeignKey(entry => entry.AreaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<LibraryPage>().WithMany().HasForeignKey(entry => entry.PageId).OnDelete(DeleteBehavior.Restrict);
+        // A page has at most one entry in each Area. The second index finds a page's Areas.
+        builder.HasIndex(entry => new { entry.AreaId, entry.PageId }).IsUnique();
+        builder.HasIndex(entry => entry.PageId);
     }
 }
 

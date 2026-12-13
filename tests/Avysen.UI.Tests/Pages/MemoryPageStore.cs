@@ -9,6 +9,7 @@ internal sealed class MemoryPageStore : IPageStore
     private readonly Dictionary<Guid, LibraryPage> _pages = [];
     private readonly Dictionary<Guid, PageContent> _contents = [];
     private readonly List<RecordLink> _links = [];
+    private readonly Dictionary<Guid, AreaPageEntry> _entries = [];
 
     public IReadOnlyList<RecordLink> Links => _links;
 
@@ -17,8 +18,13 @@ internal sealed class MemoryPageStore : IPageStore
 
     public IEnumerable<LibraryPage> All => _pages.Values.Select(Copy);
 
+    public IEnumerable<AreaPageEntry> AreaEntries => _entries.Values.Select(Copy);
+
     public Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
+
+    public Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Select(Copy).ToList());
 
     public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_pages.TryGetValue(id, out var page) ? Copy(page) : null);
@@ -84,12 +90,64 @@ internal sealed class MemoryPageStore : IPageStore
     public Task<IReadOnlyList<RecordLink>> ListLinksFromAsync(RecordKind kind, Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<RecordLink>>(_links.Where(link => link.SourceKind == kind && link.SourceId == id).ToList());
 
+    public Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesAsync(Guid areaId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AreaPageEntry>>(_entries.Values.Where(entry => entry.AreaId == areaId).Select(Copy).ToList());
+
+    public Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesForPagesAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AreaPageEntry>>(_entries.Values.Where(entry => pageIds.Contains(entry.PageId)).Select(Copy).ToList());
+
+    public Task SaveAreaEntriesAsync(
+        IReadOnlyCollection<AreaPageEntry> added,
+        IReadOnlyCollection<AreaPageEntry> changed,
+        IReadOnlyCollection<AreaPageEntry> removed,
+        CancellationToken cancellationToken = default)
+    {
+        if (changed.Concat(removed).FirstOrDefault(entry => !_entries.TryGetValue(entry.Id, out var stored) || stored.Revision != entry.Revision) is { } stale)
+        {
+            throw new RecordConflictException(nameof(AreaPageEntry), stale.Id);
+        }
+
+        if (added.FirstOrDefault(entry => _entries.Values.Any(stored => stored.AreaId == entry.AreaId && stored.PageId == entry.PageId)) is { } duplicate)
+        {
+            throw new InvalidOperationException($"Page {duplicate.PageId} already has an entry in area {duplicate.AreaId}.");
+        }
+
+        foreach (var entry in removed)
+        {
+            _entries.Remove(entry.Id);
+        }
+
+        foreach (var entry in changed)
+        {
+            entry.Revision++;
+            _entries[entry.Id] = Copy(entry);
+        }
+
+        foreach (var entry in added)
+        {
+            entry.Id = Guid.CreateVersion7();
+            entry.Revision = 1;
+            _entries[entry.Id] = Copy(entry);
+        }
+
+        return Task.CompletedTask;
+    }
+
     /// <summary>Saves a page's content behind the caller's back, as another window would.</summary>
     public void ChangeContentElsewhere(Guid pageId, string json) =>
         _contents[pageId] = new PageContent { Id = pageId, Json = json, SchemaVersion = DocumentSchema.Version, Revision = (_contents.GetValueOrDefault(pageId)?.Revision ?? 0) + 1 };
 
     /// <summary>Changes a stored page behind the caller's back, as another window would.</summary>
     public void ChangeElsewhere(Guid id) => _pages[id].Revision++;
+
+    private static AreaPageEntry Copy(AreaPageEntry entry) => new()
+    {
+        Id = entry.Id,
+        AreaId = entry.AreaId,
+        PageId = entry.PageId,
+        Kind = entry.Kind,
+        Revision = entry.Revision,
+    };
 
     private static PageContent Copy(PageContent content) => new()
     {
@@ -104,7 +162,6 @@ internal sealed class MemoryPageStore : IPageStore
         Id = page.Id,
         Title = page.Title,
         ParentId = page.ParentId,
-        AreaId = page.AreaId,
         DocumentType = page.DocumentType,
         Width = page.Width,
         Revision = page.Revision,

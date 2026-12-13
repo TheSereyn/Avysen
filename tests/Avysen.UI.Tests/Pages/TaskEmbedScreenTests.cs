@@ -165,7 +165,7 @@ public class TaskEmbedScreenTests
         using var context = new AppTestContext();
         var home = await context.Areas.CreateAsync("Home");
         var page = await context.Pages.CreateAsync("Boiler");
-        await context.Pages.SetAreaAsync(page, home.Id);
+        await context.Pages.AddToAreaAsync(page, home.Id);
         var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
         var editor = screen.FindComponent<DocumentEditor>();
 

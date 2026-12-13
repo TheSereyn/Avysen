@@ -15,7 +15,7 @@ namespace Avysen.Data.Database.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Avysen.Core.Areas.Area", b =>
                 {
@@ -188,13 +188,51 @@ namespace Avysen.Data.Database.Migrations
                     b.ToTable("CaptureOutputs", (string)null);
                 });
 
-            modelBuilder.Entity("Avysen.Core.Pages.LibraryPage", b =>
+            modelBuilder.Entity("Avysen.Core.Pages.AreaPageEntry", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("AreaId")
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PageId");
+
+                    b.HasIndex("AreaId", "PageId")
+                        .IsUnique();
+
+                    b.ToTable("AreaPages", (string)null);
+                });
+
+            modelBuilder.Entity("Avysen.Core.Pages.LibraryPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
@@ -228,8 +266,6 @@ namespace Avysen.Data.Database.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("AreaId");
 
                     b.HasIndex("ParentId");
 
@@ -478,13 +514,23 @@ namespace Avysen.Data.Database.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Avysen.Core.Pages.LibraryPage", b =>
+            modelBuilder.Entity("Avysen.Core.Pages.AreaPageEntry", b =>
                 {
                     b.HasOne("Avysen.Core.Areas.Area", null)
                         .WithMany()
                         .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
+                    b.HasOne("Avysen.Core.Pages.LibraryPage", null)
+                        .WithMany()
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Avysen.Core.Pages.LibraryPage", b =>
+                {
                     b.HasOne("Avysen.Core.Pages.LibraryPage", null)
                         .WithMany()
                         .HasForeignKey("ParentId")

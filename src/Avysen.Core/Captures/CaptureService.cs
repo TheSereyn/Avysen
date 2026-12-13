@@ -54,15 +54,15 @@ public sealed class CaptureService(ICaptureStore store, TaskService tasks, PageS
     /// </summary>
     /// <param name="capture">A new capture.</param>
     /// <param name="title">The page's title, which <see cref="SuggestTitle"/> gives from the first line.</param>
-    /// <param name="areaId">The Area the page is about, or null for none.</param>
+    /// <param name="areaId">The Area to add the page to, or null for none.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="RuleException">The capture isn't new, the title is empty or too long, or the Area is gone; nothing was saved.</exception>
     /// <exception cref="RecordConflictException">The capture was changed elsewhere; nothing was saved.</exception>
     public async Task<LibraryPage> ProcessIntoPageAsync(Capture capture, string title, Guid? areaId, CancellationToken cancellationToken = default)
     {
         CheckNew(capture);
-        var (page, content) = await pages.PrepareAsync(title, areaId, PageDocument(capture), cancellationToken);
-        await SaveStateAsync(capture, CaptureState.Processed, () => store.ProcessIntoPageAsync(capture, page, content, cancellationToken));
+        var (page, content, areas) = await pages.PrepareAsync(title, areaId, PageDocument(capture), cancellationToken);
+        await SaveStateAsync(capture, CaptureState.Processed, () => store.ProcessIntoPageAsync(capture, page, content, areas, cancellationToken));
         return page;
     }
 

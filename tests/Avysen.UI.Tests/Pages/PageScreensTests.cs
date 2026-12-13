@@ -178,21 +178,47 @@ public class PageScreensTests
     }
 
     [Test]
-    public async Task Setting_the_area_lists_the_page_on_the_area_page()
+    public async Task Adding_to_an_area_lists_the_page_on_the_area_page_and_removing_takes_it_out()
     {
         using var context = new AppTestContext();
         var home = await context.Areas.CreateAsync("Home");
         var page = await context.Pages.CreateAsync("Boiler manual");
         var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+        await Assert.That(screen.Find(".areas .field").TextContent).Contains("This page isn't in any area.");
 
         screen.Find("#page-area").Change(home.Id.ToString());
         screen.Find("#page-area").Closest("form")!.Submit();
-        await Assert.That((await context.Pages.FindAsync(page.Id))!.AreaId).IsEqualTo(home.Id);
 
+        await Assert.That((await context.Pages.ListAreasAsync(page)).Select(pageArea => pageArea.Area.Name)).IsEquivalentTo(["Home"]);
+        await Assert.That(screen.Find(".areas .field").TextContent).Contains("In Home.");
+        await Assert.That(screen.Find("#page-area").GetAttribute("value")).IsEqualTo("");
         var areaPage = context.Render<AreaPage>(parameters => parameters.Add(p => p.Id, home.Id));
         await Assert.That(areaPage.Find("#area-pages-heading").TextContent).Contains("Pages");
         await Assert.That(areaPage.Find(".pages a").TextContent).IsEqualTo("Boiler manual");
         await Assert.That(areaPage.Find(".pages a").GetAttribute("href")).IsEqualTo($"pages/{page.Id}");
+
+        screen.FindAll(".areas button").Single(button => button.TextContent.Trim() == "Remove from Home").Click();
+
+        await Assert.That(await context.Pages.ListAreasAsync(page)).IsEmpty();
+        await Assert.That(screen.Find(".areas .field").TextContent).Contains("This page isn't in any area.");
+    }
+
+    [Test]
+    public async Task A_page_inside_an_added_page_names_the_area_it_is_in_through_it_and_offers_no_remove()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var work = await context.Areas.CreateAsync("Work");
+        var house = await context.Pages.CreateAsync("House");
+        await context.Pages.AddToAreaAsync(house, home.Id);
+        var boiler = await context.Pages.CreateAsync("Boiler manual", house.Id);
+        await context.Pages.AddToAreaAsync(boiler, work.Id);
+
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, boiler.Id));
+
+        await Assert.That(screen.Find(".areas .field").TextContent).Contains("In Work, and in Home through a page it's inside.");
+        await Assert.That(screen.FindAll(".areas button").Select(button => button.TextContent.Trim()))
+            .IsEquivalentTo(["Add", "Remove from Work"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -207,20 +233,21 @@ public class PageScreensTests
     }
 
     [Test]
-    [Arguments(false, "archived")]
-    [Arguments(true, "deleted")]
-    public async Task A_page_names_its_hidden_areas_state(bool delete, string state)
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_page_leaves_out_an_archived_or_deleted_area_and_is_back_in_it_on_undo(bool delete)
     {
         using var context = new AppTestContext();
         var home = await context.Areas.CreateAsync("Home");
         var page = await context.Pages.CreateAsync("Boiler manual");
-        await context.Pages.SetAreaAsync(page, home.Id);
-        _ = delete ? await context.Areas.DeleteAsync(home) : await context.Areas.ArchiveAsync(home);
+        await context.Pages.AddToAreaAsync(page, home.Id);
+        var undo = delete ? await context.Areas.DeleteAsync(home) : await context.Areas.ArchiveAsync(home);
 
         var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+        await Assert.That(screen.Find(".areas .field").TextContent).Contains("This page isn't in any area.");
 
-        await Assert.That(screen.Find("#page-area option:checked").TextContent).IsEqualTo($"Home ({state})");
-        await Assert.That(screen.Find(".field").TextContent).Contains($"This page's area is {state}. The page stays as it is.");
+        await context.Areas.UndoAsync(undo);
+        await Assert.That((await context.Pages.ListAreasAsync(page)).Select(pageArea => pageArea.Area.Name)).IsEquivalentTo(["Home"]);
     }
 
     [Test]

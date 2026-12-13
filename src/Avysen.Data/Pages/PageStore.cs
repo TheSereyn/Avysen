@@ -14,6 +14,12 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         return await context.Pages.AsNoTracking().ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Pages.IncludingArchived().IncludingDeleted().AsNoTracking().ToListAsync(cancellationToken);
+    }
+
     public async Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -93,5 +99,31 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await context.Links.AsNoTracking().Where(link => link.SourceKind == kind && link.SourceId == id).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesAsync(Guid areaId, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.AreaPages.AsNoTracking().Where(entry => entry.AreaId == areaId).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesForPagesAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.AreaPages.AsNoTracking().Where(entry => pageIds.Contains(entry.PageId)).ToListAsync(cancellationToken);
+    }
+
+    public async Task SaveAreaEntriesAsync(
+        IReadOnlyCollection<AreaPageEntry> added,
+        IReadOnlyCollection<AreaPageEntry> changed,
+        IReadOnlyCollection<AreaPageEntry> removed,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        context.AreaPages.AddRange(added);
+        context.AreaPages.UpdateRange(changed);
+        // Removing checks the revision too, so an entry changed since it was read conflicts rather than going.
+        context.AreaPages.RemoveRange(removed);
+        await context.SaveChangesAsync(cancellationToken);
     }
 }

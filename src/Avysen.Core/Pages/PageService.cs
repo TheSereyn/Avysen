@@ -3,8 +3,10 @@ using Avysen.Core.Records;
 
 namespace Avysen.Core.Pages;
 
-/// <summary>Creates, renames, nests, moves, archives and deletes pages, and sets the Area they are about.</summary>
-public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider timeProvider)
+/// <summary>
+/// Creates, renames, nests, moves, archives and deletes pages, and puts them in Areas (in PageService.Areas.cs).
+/// </summary>
+public sealed partial class PageService(IPageStore store, IAreaStore areas, TimeProvider timeProvider)
 {
     /// <summary>Every live page as one tree, each level sorted by title.</summary>
     public async Task<IReadOnlyList<PageNode>> GetTreeAsync(CancellationToken cancellationToken = default) =>
@@ -14,16 +16,9 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
     public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         store.FindAsync(id, cancellationToken);
 
-    /// <summary>The live pages about an Area, sorted by title.</summary>
-    public async Task<IReadOnlyList<LibraryPage>> ListForAreaAsync(Guid areaId, CancellationToken cancellationToken = default) =>
-        (await store.ListAsync(cancellationToken))
-            .Where(page => page.AreaId == areaId)
-            .OrderBy(page => page.Title, AreaService.NameOrder)
-            .ToList();
-
     /// <summary>
     /// Creates a page, at the top level or under another page, with its type's starter template as its content.
-    /// A page made under another is about the same Area.
+    /// A page made under another is in the Areas that page is in, as any page inside it is.
     /// </summary>
     public async Task<LibraryPage> CreateAsync(string title, Guid? parentId = null, DocumentType type = DocumentType.Note, CancellationToken cancellationToken = default)
     {
@@ -32,15 +27,12 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
             throw new RuleException("That isn't a document type.");
         }
 
-        Guid? areaId = null;
-        if (parentId is { } id)
+        if (parentId is { } id && (await store.ListAsync(cancellationToken)).All(page => page.Id != id))
         {
-            var parent = (await store.ListAsync(cancellationToken)).FirstOrDefault(page => page.Id == id)
-                ?? throw new RuleException("The page to put it in no longer exists.");
-            areaId = parent.AreaId;
+            throw new RuleException("The page to put it in no longer exists.");
         }
 
-        var created = new LibraryPage { Title = ValidTitle(title), ParentId = parentId, AreaId = areaId, DocumentType = type };
+        var created = new LibraryPage { Title = ValidTitle(title), ParentId = parentId, DocumentType = type };
         var content = DocumentTemplates.For(type) is { } template
             ? new PageContent { SchemaVersion = DocumentSchema.Version, Json = DocumentSchema.Write(template) }
             : null;
@@ -49,14 +41,15 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
     }
 
     /// <summary>
-    /// A new top-level Note and its content, checked but not saved, for a command that saves them with other
-    /// records in one transaction, such as processing a capture.
+    /// A new top-level Note, its content and the entry adding it to an Area if one is given, checked but not saved,
+    /// for a command that saves them with other records in one transaction, such as processing a capture.
     /// </summary>
     /// <exception cref="RuleException">The title is empty or too long, or the Area no longer exists.</exception>
     /// <exception cref="InvalidDocumentException">The document isn't one the schema allows.</exception>
-    public async Task<(LibraryPage Page, PageContent Content)> PrepareAsync(string title, Guid? areaId, DocumentNode document, CancellationToken cancellationToken = default)
+    public async Task<(LibraryPage Page, PageContent Content, IReadOnlyList<AreaPageEntry> Areas)> PrepareAsync(
+        string title, Guid? areaId, DocumentNode document, CancellationToken cancellationToken = default)
     {
-        var page = new LibraryPage { Title = ValidTitle(title), AreaId = areaId, DocumentType = DocumentType.Note };
+        var page = new LibraryPage { Title = ValidTitle(title), DocumentType = DocumentType.Note };
         if (areaId is { } id && (await areas.ListAsync(cancellationToken)).All(area => area.Id != id))
         {
             throw new RuleException("That area no longer exists.");
@@ -65,7 +58,8 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
         // Read back as the editor's would be, so it is held to the same rules.
         var json = DocumentSchema.Write(document);
         DocumentSchema.Read(json);
-        return (page, new PageContent { SchemaVersion = DocumentSchema.Version, Json = json });
+        IReadOnlyList<AreaPageEntry> entries = areaId is { } added ? [new AreaPageEntry { AreaId = added, Kind = AreaPageKind.Added }] : [];
+        return (page, new PageContent { SchemaVersion = DocumentSchema.Version, Json = json }, entries);
     }
 
     public async Task RenameAsync(LibraryPage page, string title, CancellationToken cancellationToken = default)
@@ -110,24 +104,6 @@ public sealed class PageService(IPageStore store, IAreaStore areas, TimeProvider
         var previous = page.Width;
         page.Width = width;
         await SaveOrRevertAsync([page], () => page.Width = previous, cancellationToken);
-    }
-
-    /// <summary>Sets the Area the page is about, or none. The Area must be live, unless it is the one the page already has.</summary>
-    public async Task SetAreaAsync(LibraryPage page, Guid? areaId, CancellationToken cancellationToken = default)
-    {
-        if (areaId == page.AreaId)
-        {
-            return;
-        }
-
-        if (areaId is { } id && (await areas.ListAsync(cancellationToken)).All(area => area.Id != id))
-        {
-            throw new RuleException("That area no longer exists.");
-        }
-
-        var previous = page.AreaId;
-        page.AreaId = areaId;
-        await SaveOrRevertAsync([page], () => page.AreaId = previous, cancellationToken);
     }
 
     /// <summary>Moves a page, with the pages under it, under another page or to the top level.</summary>

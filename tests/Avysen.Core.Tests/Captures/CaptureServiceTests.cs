@@ -178,7 +178,9 @@ public class CaptureServiceTests
         var page = await _captures.ProcessIntoPageAsync(capture, CaptureService.SuggestTitle(capture), home.Id);
 
         var stored = (await _pageStore.FindAsync(page.Id))!;
-        await Assert.That((stored.Title, stored.AreaId, stored.DocumentType)).IsEqualTo(("Fence repair", (Guid?)home.Id, DocumentType.Note));
+        await Assert.That((stored.Title, stored.DocumentType)).IsEqualTo(("Fence repair", DocumentType.Note));
+        var entry = _pageStore.AreaEntries.Single();
+        await Assert.That((entry.AreaId, entry.PageId, entry.Kind)).IsEqualTo((home.Id, page.Id, AreaPageKind.Added));
         var document = PageService.ReadContent((await _pageStore.FindContentAsync(page.Id))!);
         await Assert.That(document.Content!.Select(paragraph => paragraph.Content!.Single().Text ?? "")).IsEquivalentTo(
             ["Posts are rotten at the base.", "Ask for three quotes.", "https://example.com/fencing"]);
@@ -197,7 +199,7 @@ public class CaptureServiceTests
         var page = await _captures.ProcessIntoPageAsync(capture, "Holiday ideas", null);
 
         await Assert.That(PageService.ReadContent((await _pageStore.FindContentAsync(page.Id))!).Content!.Single().Content).IsNull();
-        await Assert.That((await _pageStore.FindAsync(page.Id))!.AreaId).IsNull();
+        await Assert.That(_pageStore.AreaEntries).IsEmpty();
     }
 
     [Test]

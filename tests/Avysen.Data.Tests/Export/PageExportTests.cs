@@ -35,7 +35,7 @@ public sealed class PageExportTests : IDisposable
         var services = await ServicesAsync();
         var home = await services.Areas.CreateAsync("Home");
         var page = await services.Pages.CreateAsync("Garden: plan");
-        await services.Pages.SetAreaAsync(page, home.Id);
+        await services.Pages.AddToAreaAsync(page, home.Id);
         page = (await services.Pages.FindAsync(page.Id))!;
         var picture = await AddFileAsync(services, "Seedlings.png", "picture bytes");
         var first = await AddFileAsync(services, "notes.txt", "first notes");
