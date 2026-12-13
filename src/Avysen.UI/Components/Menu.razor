@@ -1,0 +1,208 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@* A menu of actions that opens from an icon button, such as the ⋯ at the end of a row. Its items are MenuItem and
+   MenuDivider. It follows the menu button pattern: the button names it, Enter, Space or Down opens it on the first item,
+   Up opens it on the last, and arrows, Home and End move between items. Enter or Space chooses, and Escape or Tab
+   closes it with focus back on the button. A click outside it closes it too, and that click is used up doing so.
+   Enter and Space on the button reach it as clicks. *@
+<span class="menu" @ref="_root">
+    <IconButton @attributes="Passed" Icon="Icon" Label="@Label" Tooltip="@Tooltip"
+                aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")" aria-controls="@(_open ? _listId : null)"
+                @onclick="() => Open(0)" @onkeydown="OnTriggerKeyDown" @ref="_trigger" />
+    @if (_open)
+    {
+        <div class="backdrop" @onclick="Close"></div>
+        @* Every key is used here, and none reaches what's behind: Escape must not also close a dialog around the menu. *@
+        <div id="@_listId" class="list" role="menu" aria-label="@Label" @ref="_list"
+             @onkeydown="OnKeyDown" @onkeydown:preventDefault @onkeydown:stopPropagation>
+            <CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
+        </div>
+    }
+</span>
+
+@code {
+    private readonly string _listId = $"menu-{Guid.NewGuid():N}";
+    private readonly List<MenuItem> _items = [];
+    private ElementReference _root;
+    private ElementReference _list;
+    private IconButton? _trigger;
+    private IJSObjectReference? _module;
+    private Task? _placing;
+    private bool _open;
+    private bool _place;
+    private bool _focusItem;
+    private bool _focusTrigger;
+    private int _active;
+
+    /// <summary>What the menu is for, and of what: "Actions for Weekly review". It names the button and the menu.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>A shorter tooltip for the button, such as "More".</summary>
+    [Parameter]
+    public string? Tooltip { get; set; }
+
+    [Parameter]
+    public IconName Icon { get; set; } = IconName.Ellipsis;
+
+    /// <summary>MenuItem and MenuDivider.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Passed to the button, such as its class.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    internal void Register(MenuItem item) => _items.Add(item);
+
+    internal void Unregister(MenuItem item) => _items.Remove(item);
+
+    internal bool IsActive(MenuItem item) => _items.IndexOf(item) == _active;
+
+    /// <summary>Closes the menu and tells the item's owner it was chosen. A disabled item does nothing.</summary>
+    internal async Task SelectAsync(MenuItem item)
+    {
+        if (item.Disabled)
+        {
+            return;
+        }
+
+        Close();
+        // An item's click is its own event, so nothing else draws the menu again.
+        StateHasChanged();
+        await item.OnSelect.InvokeAsync();
+    }
+
+    private void Open(int active)
+    {
+        _open = true;
+        _place = true;
+        _focusItem = true;
+        _active = active;
+    }
+
+    /// <summary>Closes the menu and puts focus back on its button.</summary>
+    private void Close()
+    {
+        _open = false;
+        _focusTrigger = true;
+    }
+
+    private void OnTriggerKeyDown(KeyboardEventArgs e)
+    {
+        if (!_open && e is { CtrlKey: false, AltKey: false, MetaKey: false })
+        {
+            switch (e.Key)
+            {
+                case "ArrowDown":
+                    Open(0);
+                    break;
+                case "ArrowUp":
+                    Open(int.MaxValue);
+                    break;
+            }
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.CtrlKey || e.AltKey || e.MetaKey || (_items.Count == 0 && e.Key is not ("Escape" or "Tab")))
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                Move((_active + 1) % _items.Count);
+                break;
+            case "ArrowUp":
+                Move((_active + _items.Count - 1) % _items.Count);
+                break;
+            case "Home":
+                Move(0);
+                break;
+            case "End":
+                Move(_items.Count - 1);
+                break;
+            case "Enter" or " ":
+                await SelectAsync(_items[_active]);
+                break;
+            case "Escape" or "Tab":
+                Close();
+                break;
+        }
+    }
+
+    private void Move(int active)
+    {
+        _active = active;
+        _focusItem = true;
+    }
+
+    private async Task PlaceAsync()
+    {
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/Menu.razor.js"]}");
+        await _module.InvokeVoidAsync("place", _list, _root);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (_open && _place)
+            {
+                _place = false;
+                _placing = PlaceAsync();
+            }
+
+            // Another render can come while the menu is being placed, and an item that isn't shown can't take focus.
+            if (_placing is not null)
+            {
+                await _placing;
+            }
+
+            if (_open && _focusItem && _items.Count > 0)
+            {
+                _focusItem = false;
+                // Up opens the menu on its last item, which wasn't known until its items were drawn.
+                var active = Math.Clamp(_active, 0, _items.Count - 1);
+                if (active != _active)
+                {
+                    _active = active;
+                    StateHasChanged();
+                }
+
+                await _items[active].FocusAsync();
+            }
+            else if (!_open && _focusTrigger)
+            {
+                _focusTrigger = false;
+                if (_trigger is not null)
+                {
+                    await _trigger.FocusAsync();
+                }
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The window has gone.
+            }
+        }
+    }
+}

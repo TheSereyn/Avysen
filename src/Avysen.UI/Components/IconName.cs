@@ -19,4 +19,5 @@ public enum IconName
     Trash,
     Flag,
     FileText,
+    Ellipsis,
 }

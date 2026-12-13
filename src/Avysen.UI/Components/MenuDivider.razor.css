@@ -1,0 +1,5 @@
+.divider {
+  height: 0;
+  margin: var(--space-4) var(--space-8);
+  border-top: 1px solid var(--line);
+}

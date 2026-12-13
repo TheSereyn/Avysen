@@ -1,0 +1,37 @@
+.menu {
+  display: inline-flex;
+}
+
+/* Catches the click that closes the menu, and keeps the page beneath from being used while it's open. */
+.backdrop {
+  position: fixed;
+  z-index: 49;
+  inset: 0;
+}
+
+/* Fixed, so that nothing the button is inside can cut it off. The script puts it beside the button; until then it's
+   hidden, so that it doesn't show in the corner of the window. */
+.list {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  min-width: 13rem;
+  max-width: calc(100vw - var(--space-16));
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  font-size: var(--size-body);
+}
+
+.list:not([data-placed]) {
+  visibility: hidden;
+}
+
+.list:focus {
+  outline: none;
+}

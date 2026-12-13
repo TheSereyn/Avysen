@@ -1,0 +1,52 @@
+@implements IDisposable
+
+@* One action in a Menu. Choosing it closes the menu and calls OnSelect. A disabled item can be reached but not chosen. *@
+<div @attributes="Passed" class="@Attributes.Classes(Passed, "menu-item", Danger ? "danger" : null)" role="menuitem" tabindex="@(Menu.IsActive(this) ? "0" : "-1")"
+     aria-disabled="@(Disabled ? "true" : null)" @onclick="() => Menu.SelectAsync(this)" @ref="_element">
+    @if (Icon is { } icon)
+    {
+        <Icon Name="icon" />
+    }
+    <span class="label">@ChildContent</span>
+</div>
+
+@code {
+    private ElementReference _element;
+
+    [CascadingParameter]
+    private Menu Menu { get; set; } = default!;
+
+    /// <summary>What the item does. Plain text, so the menu reads aloud well.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    [Parameter]
+    public IconName? Icon { get; set; }
+
+    /// <summary>Deleting or replacing data.</summary>
+    [Parameter]
+    public bool Danger { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback OnSelect { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    internal ValueTask FocusAsync() => _element.FocusAsync();
+
+    protected override void OnInitialized()
+    {
+        if (Menu is null)
+        {
+            throw new InvalidOperationException("A MenuItem goes inside a Menu.");
+        }
+
+        Menu.Register(this);
+    }
+
+    public void Dispose() => Menu.Unregister(this);
+}

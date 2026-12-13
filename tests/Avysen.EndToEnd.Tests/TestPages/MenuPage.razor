@@ -1,0 +1,50 @@
+@page "/test/menu"
+
+@* A page of menus for the browser tests of Menu (#191): one near the top, one a long way down, and one in a dialog.
+   It is in the test assembly, so it is never reachable in the app. *@
+<PageTitle>Menu test</PageTitle>
+<h1>Menu test</h1>
+
+<div data-interactive="@(RendererInfo.IsInteractive ? "true" : null)">
+    <Button id="before">Before</Button>
+    <span id="top">
+        <Menu id="top-menu" Label="Actions for Weekly review" Tooltip="More">
+            @Items
+        </Menu>
+    </span>
+    <Button id="after">After</Button>
+    <Button id="open-dialog" @onclick="() => _dialog = true">Open the dialog</Button>
+    <p>Chosen: <output id="chosen">@_chosen</output></p>
+</div>
+
+@for (var line = 1; line <= 40; line++)
+{
+    <p>Line @line</p>
+}
+
+<div id="bottom">
+    <Menu id="bottom-menu" Label="Actions for Garden">
+        @Items
+    </Menu>
+</div>
+
+@if (_dialog)
+{
+    <Dialog Title="Dialog with a menu" OnClose="() => _dialog = false">
+        <Menu id="dialog-menu" Label="Actions in the dialog">
+            @Items
+        </Menu>
+    </Dialog>
+}
+
+@code {
+    private bool _dialog;
+    private string _chosen = "";
+
+    private RenderFragment Items => @<text>
+        <MenuItem Icon="IconName.FileText" OnSelect='() => _chosen = "Rename"'>Rename</MenuItem>
+        <MenuItem Icon="IconName.Plus" Disabled="true" OnSelect='() => _chosen = "Duplicate"'>Duplicate</MenuItem>
+        <MenuDivider />
+        <MenuItem Icon="IconName.Trash" Danger="true" OnSelect='() => _chosen = "Delete"'>Delete</MenuItem>
+    </text>;
+}
