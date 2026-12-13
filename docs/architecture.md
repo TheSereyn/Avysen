@@ -11,7 +11,7 @@ Avysen is a single-user desktop app for Linux and Windows. It runs as two proces
 
 All data lives in one SQLite database and an attachments folder in the app's data directory. JavaScript in the UI is limited to the document editor and small, named interop islands.
 
-Closing the window only hides it. The host, its background services and the tray keep running until the user chooses Quit.
+Closing the window only hides it. The host, its background services and the tray keep running until the user chooses Quit. The main window has no system title bar or frame: the page draws its own minimise, maximise and close buttons and the areas that move the window ([0025](decisions/0025-frameless-main-window.md)).
 
 ## Stack
 
@@ -62,6 +62,8 @@ Electron shell (TypeScript)                 .NET host (C#)
 If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting closes the windows, sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds. The host waits at most 5 seconds for open connections as it stops, so a clean stop always fits inside that.
 
 **Tray and windows.** The tray icon offers Open Avysen, Quick capture, Back up now and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
+
+**The main window's frame** ([0025](decisions/0025-frameless-main-window.md)). The app window is created with `frame: false`, keeping Electron's `thickFrame`, shadow and rounded-corner defaults and its 640 × 480 minimum; it is never transparent. The error window keeps its frame, and the splash and quick capture windows are frameless as before. The page marks the top of the sidebar and a strip across the top of the content as drag regions (`app-region: drag`, set in CSS classes), which move the window and, on a double-click, maximise or restore it. A drag region ignores pointer events and ignores stacking order, so nothing clickable lies under one: the window buttons sit beside the drag regions, and any dialog, menu or toast that overlaps one is `no-drag`. The window's title still follows the page's title. Minimise, maximise or restore and close go from the page to the shell through the app window's preload, and the shell tells the page when the window is maximised or restored and focused or not; none of this uses the control channel. Close hides to the tray as before. What each platform is expected to give, and what still has to be confirmed on KDE Plasma (Wayland) and Windows, is in the decision record.
 
 **Quick capture** ([0015](decisions/0015-quick-capture-window.md)):
 
@@ -344,7 +346,7 @@ All are `IHostedService` or `BackgroundService` implementations in the host, wit
 
 **Electron**
 
-- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes only the system's folder and backup file choosers, the folder chooser taking only a purpose (backups or export) that the main process turns into its title; the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
+- Renderer sandboxed, context isolation on, Node integration off, no webviews. A minimal preload exposes only the few functions the UI needs. So far the app window's exposes the system's folder and backup file choosers, the folder chooser taking only a purpose (backups or export) that the main process turns into its title, and the window's own controls: `minimizeWindow()`, `toggleMaximizeWindow()`, `closeWindow()` (which hides to the tray), `getWindowState()` and `onWindowState(listener)`, whose state is only `{ maximized, focused }` and never the IPC event or the window's position or size ([0025](decisions/0025-frameless-main-window.md)); the error window's exposes Restart and Open logs, and the quick capture window's exposes only saying it's ready and closing itself. The main process accepts each only from its own window.
 - Navigation, redirects and new windows are locked to the app's origin. Only http and https links open in the system browser; anything else is refused. No web permissions are granted.
 - The shell's own splash and error pages are local files with their own Content Security Policy.
 - Strict Content Security Policy: scripts, styles and the base address only from the app ([0018](decisions/0018-base-address-in-the-content-security-policy.md)).
