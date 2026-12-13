@@ -1,0 +1,90 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The strip across the top of the content, in the desktop app's own window: a region that moves the window, and
+   the buttons that minimise, maximise or restore, and close it (decision 0025). The shell offers them through its
+   preload. In a plain browser there are none of these, and nothing is drawn. *@
+@if (_state is { } state)
+{
+    <div class="window-strip">
+        <div class="drag-region window-drag" aria-hidden="true"></div>
+        <div class="window-controls" role="group" aria-label="Window" data-maximized="@(state.Maximized ? "true" : "false")" data-focused="@(state.Focused ? "true" : "false")">
+            <IconButton Icon="IconName.Minimise" Label="Minimise" class="window-minimise" @onclick="Minimise" />
+            @if (state.Maximized)
+            {
+                <IconButton Icon="IconName.Restore" Label="Restore" class="window-maximise" @onclick="ToggleMaximise" />
+            }
+            else
+            {
+                <IconButton Icon="IconName.Maximise" Label="Maximise" class="window-maximise" @onclick="ToggleMaximise" />
+            }
+            <IconButton Icon="IconName.Close" Label="Close" class="window-close" @onclick="Close" />
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>What the shell says about the window. Only these two flags ever cross over.</summary>
+    public sealed record WindowState(bool Maximized, bool Focused);
+
+    private DotNetObjectReference<WindowControls>? _self;
+    private IJSObjectReference? _module;
+    private WindowState? _state;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _self = DotNetObjectReference.Create(this);
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Layout/WindowControls.razor.js"]}");
+            // Null unless the page is in the desktop app's window and the shell offers every member.
+            // An event may have arrived while it was being read, and that is newer.
+            _state ??= await _module.InvokeAsync<WindowState?>("start", _self);
+            if (_state is not null)
+            {
+                StateHasChanged();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+    }
+
+    /// <summary>Called by the helper when the shell says how the window is.</summary>
+    [JSInvokable]
+    public void OnWindowState(bool maximized, bool focused)
+    {
+        _state = new WindowState(maximized, focused);
+        StateHasChanged();
+    }
+
+    private async Task Minimise() => await JS.InvokeVoidAsync("avysen.minimizeWindow");
+
+    private async Task ToggleMaximise() => await JS.InvokeVoidAsync("avysen.toggleMaximizeWindow");
+
+    private async Task Close() => await JS.InvokeVoidAsync("avysen.closeWindow");
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("stop");
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+
+        _self?.Dispose();
+    }
+}

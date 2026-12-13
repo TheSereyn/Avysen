@@ -7,9 +7,13 @@
     <div class="app-body" inert="@DialogOpen">
         <Sidebar OnNewTask="NewTaskFromButton" OnShowShortcuts="ShowHelpFromButton" @ref="_sidebar" />
 
-        <main class="app-content">
-            @Body
-        </main>
+        <div class="app-column">
+            <WindowControls />
+
+            <main class="app-content">
+                @Body
+            </main>
+        </div>
     </div>
 
     @if (_helpOpen)

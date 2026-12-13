@@ -1,0 +1,24 @@
+/* Sits over the top of the page, in the room its padding leaves, so it takes up none of its own: the page's
+   content scrolls out beneath it, hidden by its background. */
+.window-strip {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  height: var(--window-strip);
+  margin-bottom: calc(-1 * var(--window-strip));
+  background: var(--ground);
+}
+
+/* Beside the buttons, not under them. */
+.window-drag {
+  flex: 1;
+}
+
+/* Inset from the top and right edges, where the window's resize border takes the clicks. */
+.window-controls {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8) 0 var(--space-4);
+}
