@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avysen.Core.Areas;
 using Avysen.Core.Pages;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,7 +63,7 @@ public class PageLinkTests
         await Assertions.Expect(Editor(host).Locator("a.record-link.ProseMirror-selectednode")).ToBeVisibleAsync();
         await keyboard.PressAsync("Enter");
 
-        await host.Page.WaitForURLAsync($"**/areas/{home.Id}");
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/areas/{home.Id}$"));
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToContainTextAsync("Home");
         // Leaving the page saves what was typed.
         await WaitForAsync(async () => (await pages.GetContentAsync(notes)).Json.Contains(home.Id.ToString(), StringComparison.Ordinal));
@@ -88,7 +89,7 @@ public class PageLinkTests
 
         await Editor(host).Locator("a.record-link").First.ClickAsync();
 
-        await host.Page.WaitForURLAsync($"**/pages/{garden.Id}");
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/pages/{garden.Id}$"));
         await Assertions.Expect(host.Page.Locator("#page-title")).ToHaveValueAsync("Garden plans");
     }
 

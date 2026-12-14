@@ -122,6 +122,8 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
       }
       w.setContentSize(1200, 800);
     });
+    // The window is resized by the system, which can take a moment, and what follows needs the wide layout.
+    await until(async () => (await page.evaluate(() => innerWidth)) === 1200, 'the window to be 1200 px wide again');
 
     // The app's own font loads, and the licences of the font and icons come with it.
     assert.ok(await page.evaluate(async () => (await document.fonts.load('1rem "Atkinson Hyperlegible Next"')).length > 0), 'the font did not load');
@@ -155,7 +157,13 @@ test('starts with a splash, closes to the tray, comes back on a second launch an
     for (const colour of ['blue', 'pink']) {
       await areaMargin.getByRole('button', { name: 'Actions for Home' }).click();
       await page.getByRole('menuitem', { name: 'Settings…' }).click();
-      await page.getByRole('radio', { name: colour }).check();
+      // The swatch is the radio itself, so it has a size, and it is chosen as a user does: by clicking it or its label.
+      const dialog = page.getByRole('dialog', { name: 'Home settings' });
+      const swatch = dialog.getByRole('radio', { name: colour });
+      const box = await swatch.evaluate((element) => ({ ...element.getBoundingClientRect().toJSON(), innerWidth, devicePixelRatio }));
+      assert.ok(box.width > 0 && box.height > 0, `the ${colour} swatch has no size: ${JSON.stringify(box)}`);
+      await dialog.getByText(new RegExp(`^${colour}$`, 'i')).click();
+      await until(() => swatch.isChecked(), `the ${colour} swatch to be chosen`);
       await page.getByRole('button', { name: 'Save' }).click();
       await sidebar.locator(`a:has(.area-colour-${colour})`, { hasText: 'Home' }).waitFor();
     }

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Avysen.Core.Areas;
 using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
@@ -52,7 +53,7 @@ public class TaskEmbedTests
 
         await Editor(host).GetByRole(AriaRole.Link, new() { Name = "Order the seeds" }).ClickAsync();
 
-        await host.Page.WaitForURLAsync($"**/tasks/{task.Id}");
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/tasks/{task.Id}$"));
     }
 
     [Test]

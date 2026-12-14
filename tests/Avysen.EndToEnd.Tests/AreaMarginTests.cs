@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avysen.Core.Areas;
 using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
@@ -46,7 +47,7 @@ public class AreaMarginTests
         await host.Page.EvaluateAsync("() => { window.__margin = document.querySelector('.area-margin'); }");
         await margin.GetByRole(AriaRole.Treeitem, new() { Name = "Tile options", Exact = true }).ClickAsync();
 
-        await host.Page.WaitForURLAsync($"**/areas/{home.Id}/pages/**");
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/areas/{home.Id}/pages/[^/]+$"));
         await Assertions.Expect(host.Page).ToHaveTitleAsync("Tile options · Avysen");
         await Assertions.Expect(host.Page.Locator(".breadcrumbs a")).ToHaveTextAsync(["Home", "Bathroom"]);
         await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem, new() { Name = "Tile options", Exact = true })).ToHaveAttributeAsync("aria-selected", "true");

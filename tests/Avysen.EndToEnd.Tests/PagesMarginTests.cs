@@ -257,6 +257,8 @@ public class PagesMarginTests
 
         var dialog = host.Page.GetByRole(AriaRole.Dialog);
         await Assertions.Expect(dialog.Locator(".target")).ToHaveTextAsync(["Work"]);
+        // Escape is heard once focus is in the dialog, which comes after it is drawn: a key sent before is lost.
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Textbox, new() { Name = "Find a page" })).ToBeFocusedAsync();
         await host.Page.Keyboard.PressAsync("Escape");
 
         await Assertions.Expect(dialog).ToHaveCountAsync(0);

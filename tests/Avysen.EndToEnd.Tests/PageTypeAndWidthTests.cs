@@ -31,7 +31,10 @@ public class PageTypeAndWidthTests
     public async Task A_full_width_page_draws_its_text_wider_than_a_readable_one()
     {
         await using var host = await BrowserHost.StartAsync();
-        await host.Page.SetViewportSizeAsync(1600, 900);
+        // Readable is a number of characters, so its width follows the platform's font: 700 px on Linux and 726 px on
+        // Windows. Full width fills what the margin leaves, which was 1024 px at 1600, so only 298 px wider than
+        // readable on Windows. At 1920 it is 1344, well past readable plus 300 on either.
+        await host.Page.SetViewportSizeAsync(1920, 900);
         var pages = host.Services.GetRequiredService<PageService>();
         var page = await pages.CreateAsync("Timetable");
         await host.OpenAsync($"/pages/{page.Id}");
