@@ -1,3 +1,4 @@
+using Avysen.Core.Settings;
 using Avysen.UI.Components;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -153,6 +154,25 @@ public class ResizableMarginTests
 
         page.WaitForState(() => context.SettingsStore.Values.ContainsKey("margin.pages.width"));
         await Assert.That(context.SettingsStore.Values["margin.pages.width"]).IsEqualTo("318");
+    }
+
+    [Test]
+    public async Task A_save_still_waiting_is_something_the_app_can_wait_for_before_it_stops()
+    {
+        using var context = new AppTestContext();
+        var page = RenderResizable(context);
+        await Press(page, "ArrowRight");
+        var pending = context.Services.GetRequiredService<PendingSaves>();
+
+        var waiting = pending.WaitAsync();
+
+        await Assert.That(waiting.IsCompleted).IsFalse();
+        await Assert.That(context.SettingsStore.Values.ContainsKey("margin.pages.width")).IsFalse();
+
+        context.Time.Advance(TimeSpan.FromMilliseconds(300));
+        await waiting;
+
+        await Assert.That(context.SettingsStore.Values["margin.pages.width"]).IsEqualTo("286");
     }
 
     [Test]

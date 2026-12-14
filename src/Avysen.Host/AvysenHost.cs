@@ -147,6 +147,7 @@ public static class AvysenHost
         builder.Services.AddSingleton<DatabaseMigrator>();
         builder.Services.AddSingleton<ISettingsStore, SettingsStore>();
         builder.Services.AddSingleton<SettingsService>();
+        builder.Services.AddSingleton<PendingSaves>();
         builder.Services.AddSingleton<IAreaStore, AreaStore>();
         builder.Services.AddSingleton<AreaService>();
         builder.Services.AddSingleton<ITaskStore, TaskStore>();
@@ -172,6 +173,7 @@ public static class AvysenHost
         builder.Services.AddHostedService<DatabaseStartup>();
         builder.Services.AddHostedService<BackupScheduler>();
         builder.Services.AddHostedService<HousekeepingService>();
+        builder.Services.AddHostedService<PendingSavesService>();
         builder.Services.AddSingleton(appInfo);
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents(options =>

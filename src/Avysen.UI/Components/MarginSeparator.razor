@@ -1,5 +1,6 @@
 @implements IAsyncDisposable
 @inject SettingsService Settings
+@inject PendingSaves Pending
 @inject IJSRuntime JS
 @inject TimeProvider Time
 
@@ -90,7 +91,7 @@
         {
             _width = width;
             _unsaved = true;
-            _ = SaveSoonAsync();
+            _ = Pending.Track(SaveSoonAsync());
         }
     }
 
@@ -99,9 +100,13 @@
         _saving?.Cancel();
         _saving?.Dispose();
         var saving = _saving = new CancellationTokenSource();
+        var token = saving.Token;
         try
         {
-            await Task.Delay(SaveAfter, Time, saving.Token);
+            await Task.Delay(SaveAfter, Time, token);
+
+            // A newer change can have come in as the delay ended, and its own save will keep the width.
+            token.ThrowIfCancellationRequested();
             await SaveAsync();
         }
         catch (OperationCanceledException)
