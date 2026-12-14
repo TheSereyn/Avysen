@@ -207,6 +207,26 @@ public class DocumentEditorTests
     }
 
     [Test]
+    public async Task The_cursor_is_given_only_to_a_ready_editor_and_the_page_is_told_when_it_is()
+    {
+        using var context = new EditorContext(holdMount: true);
+        var told = 0;
+        var editor = context.RenderSaving(parameters => parameters.Add(component => component.OnReady, () => told++));
+
+        await editor.Instance.FocusAsync();
+        await Assert.That(editor.Instance.IsReady).IsFalse();
+        await Assert.That(told).IsEqualTo(0);
+        await Assert.That(context.Editor.Focuses).IsEqualTo(0);
+
+        context.Editor.FinishMounting();
+        editor.WaitForState(() => editor.Instance.IsReady);
+        await editor.Instance.FocusAsync();
+
+        await Assert.That(told).IsEqualTo(1);
+        await Assert.That(context.Editor.Focuses).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task A_document_that_cannot_be_read_back_is_not_saved_and_does_not_leave_saving_all_waiting()
     {
         using var context = new EditorContext();
