@@ -53,6 +53,9 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<PageNode> Tree { get; set; } = [];
 
+    [CascadingParameter]
+    private DrawerKeys? Drawer { get; set; }
+
     /// <summary>The open page.</summary>
     [Parameter]
     public Guid? OpenId { get; set; }
@@ -87,6 +90,8 @@
             SetFilter("");
             _fieldKey++;
             _focusField = true;
+            // The drawer around this hears the same key, and leaves it: the next Escape closes it.
+            Drawer?.UseEscape();
         }
     }
 

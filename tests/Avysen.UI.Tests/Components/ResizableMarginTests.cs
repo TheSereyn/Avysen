@@ -234,6 +234,96 @@ public class ResizableMarginTests
     }
 
     [Test]
+    public async Task An_open_drawer_is_a_modal_dialog_named_for_its_button_and_a_closed_one_is_not()
+    {
+        using var context = new AppTestContext();
+        var page = RenderResizable(context);
+        await Assert.That(page.Find(".margin-panel").HasAttribute("role")).IsFalse();
+        await Assert.That(page.Find(".margin-panel").HasAttribute("aria-modal")).IsFalse();
+
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+
+        var panel = page.Find(".margin-panel");
+        await Assert.That(panel.GetAttribute("role")).IsEqualTo("dialog");
+        await Assert.That(panel.GetAttribute("aria-modal")).IsEqualTo("true");
+        await Assert.That(panel.GetAttribute("aria-label")).IsEqualTo("Pages");
+
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+
+        await Assert.That(page.Find(".margin-panel").HasAttribute("role")).IsFalse();
+        await Assert.That(page.Find(".margin-panel").HasAttribute("aria-label")).IsFalse();
+    }
+
+    [Test]
+    public async Task The_page_content_is_inert_while_the_drawer_is_open_and_the_script_makes_the_rest_inert_and_lets_go()
+    {
+        using var context = new AppTestContext();
+        var page = RenderResizable(context);
+        await Assert.That(page.Find(".page-content").HasAttribute("inert")).IsFalse();
+
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+
+        await Assert.That(page.Find(".page-content").HasAttribute("inert")).IsTrue();
+        await Assert.That(page.Find(".page-content p").TextContent).IsEqualTo("Content");
+        await Assert.That(page.Find(".margin-panel").HasAttribute("inert")).IsFalse();
+        await Assert.That(context.JSInterop.Invocations["makeModal"]).Count().IsEqualTo(1);
+        await Assert.That(context.JSInterop.Invocations["release"]).IsEmpty();
+
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+
+        await Assert.That(page.Find(".page-content").HasAttribute("inert")).IsFalse();
+        await Assert.That(context.JSInterop.Invocations["release"]).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_drawer_that_goes_while_it_is_open_lets_go_of_the_rest()
+    {
+        using var context = new AppTestContext();
+        var page = RenderResizable(context);
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+
+        await page.Instance.DisposeAsync();
+
+        await Assert.That(context.JSInterop.Invocations["release"]).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Escape_used_by_something_in_the_drawer_leaves_it_open_for_that_key_only()
+    {
+        using var context = new AppTestContext();
+        DrawerKeys? keys = null;
+        var page = context.Render<Page>(parameters => parameters
+            .Add(p => p.MarginId, "pages").Add(p => p.NavigationLabel, "Pages")
+            .Add(p => p.Navigation, (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<CascadingValueCapture>(0);
+                builder.AddAttribute(1, nameof(CascadingValueCapture.OnKeys), (Action<DrawerKeys>)(found => keys = found));
+                builder.CloseComponent();
+            })));
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+
+        keys!.UseEscape();
+        await page.InvokeAsync(() => page.Find(".margin-panel").KeyDown(new KeyboardEventArgs { Key = "Escape" }));
+
+        await Assert.That(page.Find(".page").ClassList).Contains("drawer-open");
+
+        await page.InvokeAsync(() => page.Find(".margin-panel").KeyDown(new KeyboardEventArgs { Key = "Escape" }));
+
+        await Assert.That(page.Find(".page").ClassList).DoesNotContain("drawer-open");
+    }
+
+    private sealed class CascadingValueCapture : ComponentBase
+    {
+        [CascadingParameter]
+        public DrawerKeys? Keys { get; set; }
+
+        [Parameter]
+        public Action<DrawerKeys>? OnKeys { get; set; }
+
+        protected override void OnInitialized() => OnKeys?.Invoke(Keys!);
+    }
+
+    [Test]
     public async Task The_button_closes_it_again()
     {
         using var context = new AppTestContext();

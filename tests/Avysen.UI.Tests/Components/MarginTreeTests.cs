@@ -47,6 +47,19 @@ public class MarginTreeTests
     }
 
     [Test]
+    public async Task Every_list_item_in_the_tree_has_the_role_none_so_that_only_items_are_in_it()
+    {
+        using var context = new AppTestContext();
+
+        var tree = RenderTree(context);
+
+        // The spacers that stand in for rows not drawn are given the role by the list's script, so a browser test covers them.
+        var items = tree.FindAll("[role=tree] li.item");
+        await Assert.That(items.Count).IsEqualTo(_items.Length);
+        await Assert.That(items.All(item => item.GetAttribute("role") == "none")).IsTrue();
+    }
+
+    [Test]
     public async Task A_row_has_the_items_title_as_its_name_and_tooltip_and_its_state()
     {
         using var context = new AppTestContext();

@@ -157,6 +157,23 @@ public class PagesMarginTests
     }
 
     [Test]
+    public async Task Escape_with_text_in_the_find_field_tells_the_drawer_it_is_used_and_with_none_does_not()
+    {
+        using var context = new AppTestContext();
+        await context.Pages.CreateAsync("Garden");
+        var tree = await context.Pages.GetTreeAsync();
+        var keys = new DrawerKeys();
+        var margin = context.Render<PagesMargin>(parameters => parameters.Add(p => p.Tree, tree).AddCascadingValue(keys));
+
+        margin.Find("input[aria-label='Find a page']").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        await Assert.That(keys.EscapeUsed).IsFalse();
+
+        margin.Find("input[aria-label='Find a page']").Input("gar");
+        margin.Find("input[aria-label='Find a page']").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        await Assert.That(keys.EscapeUsed).IsTrue();
+    }
+
+    [Test]
     public async Task A_rows_menu_has_new_page_inside_move_export_archive_and_delete()
     {
         using var context = new AppTestContext();
