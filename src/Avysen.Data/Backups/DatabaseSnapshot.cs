@@ -19,6 +19,13 @@ internal static class DatabaseSnapshot
             await source.OpenAsync(cancellationToken);
             await destination.OpenAsync(cancellationToken);
             source.BackupDatabase(destination);
+
+            // The backup API copies the live database's write-ahead log mode into the copy. Every later connection
+            // would then create -wal and -shm files beside it, and a read-only one can't remove them. A copy that
+            // is only read, then zipped, is better in the rollback journal mode, which uses no extra files.
+            await using var command = destination.CreateCommand();
+            command.CommandText = "PRAGMA journal_mode = DELETE";
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
         await CheckIntegrityAsync(destinationPath, cancellationToken);

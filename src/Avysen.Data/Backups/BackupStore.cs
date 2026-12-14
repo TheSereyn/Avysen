@@ -59,6 +59,13 @@ public sealed partial class BackupStore(DatabaseLocation location, TimeProvider 
         finally
         {
             DeleteQuietly(database);
+            if (database is not null)
+            {
+                DeleteQuietly(database + "-wal");
+                DeleteQuietly(database + "-shm");
+                DeleteQuietly(database + "-journal");
+            }
+
             DeleteQuietly(archive);
         }
     }
