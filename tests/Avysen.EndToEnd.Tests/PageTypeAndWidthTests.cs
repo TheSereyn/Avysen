@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 
 namespace Avysen.EndToEnd.Tests;
 
-/// <summary>Document templates and page width (#144, #194) in a real browser.</summary>
+/// <summary>A page made from a template (#144) and page width (#194) in a real browser.</summary>
 public class PageTypeAndWidthTests
 {
     [Test]

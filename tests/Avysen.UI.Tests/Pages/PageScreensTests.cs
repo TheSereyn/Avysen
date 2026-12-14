@@ -40,7 +40,7 @@ public class PageScreensTests
     }
 
     [Test]
-    public async Task Clearing_the_title_says_why_and_keeps_the_old_one()
+    public async Task Clearing_the_title_makes_the_page_untitled_again()
     {
         using var context = new AppTestContext();
         var page = await context.Pages.CreateAsync("Notes");
@@ -48,8 +48,10 @@ public class PageScreensTests
 
         screen.Find("#page-title").Change("");
 
-        await Assert.That(screen.Find("[role=alert]").TextContent.Trim()).IsEqualTo("A page needs a title.");
-        await Assert.That((await context.Pages.FindAsync(page.Id))!.Title).IsEqualTo("Notes");
+        await Assert.That((await context.Pages.FindAsync(page.Id))!.Title).IsEqualTo("");
+        await Assert.That(screen.FindAll("[role=alert]")).IsEmpty();
+        await Assert.That(screen.Find("h1").TextContent.Trim()).IsEqualTo("Untitled");
+        await Assert.That(screen.Find("#page-title").GetAttribute("value")).IsEqualTo("");
     }
 
     [Test]
