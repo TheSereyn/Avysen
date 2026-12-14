@@ -13,6 +13,17 @@ public static class Browser
 
     public static IBrowser Current => _browser ?? throw new InvalidOperationException("The browser hasn't started.");
 
+    /// <summary>
+    /// A browser of its own whose default text size is this many times the usual, as a user who has made text larger has.
+    /// Unlike a page that sets the size of its root element, this makes the media queries in ems, which count larger text as
+    /// a narrower window, see it too. The caller closes it.
+    /// </summary>
+    public static async Task<IBrowser> LaunchWithTextSizeAsync(double scale)
+    {
+        var size = (int)Math.Round(16 * scale);
+        return await _playwright!.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Args = [$"--blink-settings=defaultFontSize={size},defaultFixedFontSize={size}"] });
+    }
+
     [Before(TestSession)]
     public static async Task StartAsync()
     {

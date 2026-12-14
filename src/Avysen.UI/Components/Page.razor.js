@@ -29,6 +29,15 @@ export async function focusFirst(panel) {
   }
 }
 
+// Gives focus to the drawer's button, but only if focus has been lost: it is nowhere, or it was in the drawer that has
+// just closed. A page that has taken focus itself, such as a new page in its title, keeps it.
+export function focusIfLost(toggleHost, panel) {
+  const focused = document.activeElement;
+  if (!focused || focused === document.body || panel?.contains(focused)) {
+    toggleHost?.querySelector("button")?.focus();
+  }
+}
+
 // Makes everything outside the drawer inert while it is open, as a Dialog does for the app: the keyboard can't reach it
 // and screen readers skip it. That is each sibling of the drawer and of every element it is inside, up to the document,
 // except the scrim, which closes it by a click, and live regions, which have to go on announcing. Whatever was inert

@@ -25,10 +25,12 @@ internal sealed class BrowserHost : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly string _dataDirectory;
     private readonly IBrowserContext _context;
+    private readonly IBrowser? _ownBrowser;
     private bool _stopped;
 
-    private BrowserHost(WebApplication app, string dataDirectory, IBrowserContext context, IPage page, ContentSecurityViolations violations, CapturedLogs logs)
+    private BrowserHost(WebApplication app, string dataDirectory, IBrowserContext context, IPage page, ContentSecurityViolations violations, CapturedLogs logs, IBrowser? ownBrowser)
     {
+        _ownBrowser = ownBrowser;
         Logs = logs;
         _app = app;
         _dataDirectory = dataDirectory;
@@ -55,7 +57,8 @@ internal sealed class BrowserHost : IAsyncDisposable
     /// <summary>Everything the host has logged, at every level.</summary>
     public CapturedLogs Logs { get; }
 
-    public static async Task<BrowserHost> StartAsync()
+    /// <summary>Starts the host and a window on it. Text larger than the usual is a multiple of the default text size.</summary>
+    public static async Task<BrowserHost> StartAsync(double textSize = 1)
     {
         var dataDirectory = Path.Combine(Path.GetTempPath(), "avysen-e2e", Guid.NewGuid().ToString("N"));
         var launchSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -79,11 +82,12 @@ internal sealed class BrowserHost : IAsyncDisposable
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
 
-        var context = await Browser.Current.NewContextAsync(new BrowserNewContextOptions { BaseURL = address });
+        var ownBrowser = textSize == 1 ? null : await Browser.LaunchWithTextSizeAsync(textSize);
+        var context = await (ownBrowser ?? Browser.Current).NewContextAsync(new BrowserNewContextOptions { BaseURL = address });
         var page = await context.NewPageAsync();
         var violations = await ContentSecurityViolations.WatchAsync(page);
         await page.GotoAsync($"/launch?secret={launchSecret}");
-        return new BrowserHost(app, dataDirectory, context, page, violations, logs);
+        return new BrowserHost(app, dataDirectory, context, page, violations, logs, ownBrowser);
     }
 
     /// <summary>Goes to a page and waits until Blazor has made it interactive.</summary>
@@ -111,6 +115,11 @@ internal sealed class BrowserHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await StopAsync();
+        if (_ownBrowser is not null)
+        {
+            await _ownBrowser.DisposeAsync();
+        }
+
         await _app.DisposeAsync();
         SqliteConnection.ClearAllPools();
 

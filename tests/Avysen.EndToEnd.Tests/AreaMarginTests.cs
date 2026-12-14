@@ -80,7 +80,8 @@ public class AreaMarginTests
         await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/areas/{home.Id}$"));
         await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "350");
         await Assert.That(await host.Page.EvaluateAsync<bool>("() => window.__loaded === true")).IsTrue();
-        await Assertions.Expect(host.Page.Locator(".page")).ToHaveCSSAsync("--margin-resized", "350px");
+        // The width is drawn in rem, so it grows with the text: 350 px at the default text size.
+        await Assertions.Expect(host.Page.Locator(".page")).ToHaveCSSAsync("--margin-resized", "21.875rem");
 
         // A resize there saves the Area's width and leaves Pages' alone.
         await separator.FocusAsync();

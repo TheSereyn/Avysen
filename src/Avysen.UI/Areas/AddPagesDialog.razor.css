@@ -1,15 +1,20 @@
+/* Shrinks with the dialog, so that the tree is what scrolls and the button beneath it stays in view. */
 .add-pages {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-16);
+  min-height: 0;
 }
 
 .add-pages ::deep input {
   width: 100%;
 }
 
-/* The tree scrolls on its own, so the dialog stays the size of its screen. */
+/* The tree scrolls on its own, so the dialog stays the size of its screen. It is 18 rem high, or less when the window is
+   shorter than that allows. */
 .tree {
-  height: min(18rem, 40vh);
+  flex: 0 1 18rem;
+  min-height: var(--control-height);
   overflow: hidden auto;
   scrollbar-width: thin;
   border: 1px solid var(--line);
@@ -30,4 +35,11 @@
 .buttons {
   display: flex;
   gap: var(--space-8);
+}
+
+/* A short window, or large text, which counts as one: closer together, to leave the room to the list. */
+@media (max-height: 30em) {
+  .add-pages {
+    gap: var(--space-8);
+  }
 }

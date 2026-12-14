@@ -52,9 +52,12 @@ h1 ::deep .marker {
   align-items: center;
 }
 
-/* Its text starts where the rest of the content does. */
+/* Its text starts where the rest of the content does. It reaches out to the left only, so that its focus ring has room
+   inside the page's padding at the right, where a narrow window has little. A title too long for it ends in an ellipsis
+   until it is edited, rather than being cut off in the middle of a letter. */
 .title-field ::deep > input {
-  width: calc(100% + 2 * var(--space-8));
+  width: calc(100% + var(--space-8));
+  text-overflow: ellipsis;
   margin-left: calc(-1 * var(--space-8));
   padding-inline: calc(var(--space-8) - 1px);
   border-color: transparent;

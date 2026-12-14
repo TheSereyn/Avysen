@@ -12,7 +12,7 @@
 <div class="page @(Wide ? "wide" : null) @(MarginId is not null ? "resizable" : null) @(_drawerOpen ? "drawer-open" : null)">
     @if (Navigation is not null)
     {
-        <div class="drawer-toggle" @onkeydown="OnKeyDown">
+        <div class="drawer-toggle" @onkeydown="OnKeyDown" @ref="_toggleHost">
             <Button Small Variant="ButtonVariant.Quiet" Icon="IconName.PanelLeft" aria-expanded="@(_drawerOpen ? "true" : "false")"
                     aria-controls="@PanelId" @onclick="ToggleDrawerAsync" @ref="_toggle">@NavigationLabel</Button>
         </div>
@@ -36,6 +36,7 @@
 @code {
     private readonly string PanelId = $"margin-{Guid.NewGuid():N}";
     private Button? _toggle;
+    private ElementReference _toggleHost;
     private ElementReference _panel;
     private IJSObjectReference? _module;
     private DotNetObjectReference<Page>? _self;
@@ -44,6 +45,7 @@
     private bool _modal;
     private bool _focusPanel;
     private bool _focusToggle;
+    private bool _focusToggleIfLost;
 
     /// <summary>For views that need the width, such as a board or a calendar.</summary>
     [Parameter]
@@ -71,7 +73,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_focusPanel && !_focusToggle && _modal == _drawerOpen)
+        if (!_focusPanel && !_focusToggle && !_focusToggleIfLost && _modal == _drawerOpen)
         {
             return;
         }
@@ -106,7 +108,14 @@
             if (_focusToggle && _toggle is not null)
             {
                 _focusToggle = false;
+                _focusToggleIfLost = false;
                 await _toggle.FocusAsync();
+            }
+
+            if (_focusToggleIfLost && _module is not null)
+            {
+                _focusToggleIfLost = false;
+                await _module.InvokeVoidAsync("focusIfLost", _toggleHost, _panel);
             }
         }
         catch (JSDisconnectedException)
@@ -134,13 +143,14 @@
     }
 
     // Choosing something in the drawer goes somewhere, and the drawer has done its job. The row that was chosen is shut
-    // away with it, so focus goes to the button that opened it, as when Escape closes it.
+    // away with it, so focus goes to the button that opened it, as when Escape closes it, unless the page it went to has
+    // already put focus somewhere, such as a new page in its title.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         if (_drawerOpen)
         {
             _drawerOpen = false;
-            _focusToggle = true;
+            _focusToggleIfLost = true;
             InvokeAsync(StateHasChanged);
         }
     }
