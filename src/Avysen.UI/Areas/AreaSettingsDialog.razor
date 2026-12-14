@@ -105,8 +105,10 @@
             return;
         }
 
-        Actions.Close();
+        // The tree is read before the dialog closes, so that focus goes back to the area's button as it is now: the area
+        // can have moved, and its button with it.
         await AreaTree.ReloadAsync();
         await Changes.NotifyAsync();
+        Actions.Close();
     }
 }

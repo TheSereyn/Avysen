@@ -114,12 +114,14 @@
         }
     }
 
-    // Choosing something in the drawer goes somewhere, and the drawer has done its job.
+    // Choosing something in the drawer goes somewhere, and the drawer has done its job. The row that was chosen is shut
+    // away with it, so focus goes to the button that opened it, as when Escape closes it.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         if (_drawerOpen)
         {
             _drawerOpen = false;
+            _focusToggle = true;
             InvokeAsync(StateHasChanged);
         }
     }

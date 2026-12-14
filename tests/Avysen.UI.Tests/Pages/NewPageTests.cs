@@ -9,7 +9,7 @@ public class NewPageTests
     private const string Typed = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Sow the beans"}]}]}""";
 
     private static int TitleFocuses(AppTestContext context) =>
-        context.JSInterop.Invocations.Count(invocation => invocation.Identifier.Contains("focus", StringComparison.OrdinalIgnoreCase) && invocation.Identifier != "focus");
+        context.JSInterop.Invocations.Count(invocation => invocation.Identifier.Contains("focus", StringComparison.OrdinalIgnoreCase) && invocation.Identifier is not ("focus" or "focusedRow"));
 
     [Test]
     public async Task A_page_with_no_title_shows_Untitled_in_its_heading_and_a_placeholder_in_its_empty_title_field()

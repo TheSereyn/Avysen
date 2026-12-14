@@ -153,6 +153,28 @@ public class MenuTests
     }
 
     [Test]
+    public async Task Focus_is_back_on_the_button_before_the_items_action_runs()
+    {
+        using var context = Context();
+        var focusCalls = -1;
+        var menu = context.Render<Menu>(parameters => parameters.Add(p => p.Label, "Actions for Weekly review").Add(p => p.ChildContent, (RenderFragment)(builder =>
+        {
+            builder.OpenComponent<MenuItem>(0);
+            builder.AddAttribute(1, nameof(MenuItem.OnSelect), EventCallback.Factory.Create(this, () => focusCalls = FocusCalls(context)));
+            builder.AddAttribute(2, nameof(MenuItem.ChildContent), (RenderFragment)(content => content.AddContent(0, "Delete")));
+            builder.CloseComponent();
+        })));
+        menu.Find("button").Click();
+        var before = FocusCalls(context);
+
+        Press(menu, "Enter");
+
+        // One call: the button's, and none after the action, which can take focus elsewhere or take the button away.
+        await Assert.That(focusCalls).IsEqualTo(before + 1);
+        await Assert.That(FocusCalls(context)).IsEqualTo(before + 1);
+    }
+
+    [Test]
     public async Task Clicking_an_item_chooses_it_and_closes_the_menu()
     {
         using var context = Context();

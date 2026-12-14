@@ -284,6 +284,19 @@ public class ResizableMarginTests
     }
 
     [Test]
+    public async Task Going_somewhere_from_the_drawer_puts_focus_on_its_button_since_the_row_chosen_is_shut_away()
+    {
+        using var context = new AppTestContext();
+        var page = RenderResizable(context);
+        await page.InvokeAsync(() => page.Find(".drawer-toggle button").Click());
+        var before = context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+
+        await page.InvokeAsync(() => context.Services.GetRequiredService<NavigationManager>().NavigateTo("pages/1"));
+
+        await Assert.That(context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count).IsEqualTo(before + 1);
+    }
+
+    [Test]
     public async Task Leaving_drawer_mode_closes_the_drawer_so_it_does_not_open_again_by_itself()
     {
         using var context = new AppTestContext();

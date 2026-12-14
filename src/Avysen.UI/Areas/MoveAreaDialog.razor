@@ -46,10 +46,12 @@
     private async Task MoveAsync()
     {
         var parentId = Guid.TryParse(_parent, out var parent) ? parent : (Guid?)null;
-        Actions.Close();
         if (parentId != Area.ParentId)
         {
             await Actions.MoveAsync(Area, parentId);
         }
+
+        // Closed once the area is in its new place, so that focus goes back to its button there.
+        Actions.Close();
     }
 }

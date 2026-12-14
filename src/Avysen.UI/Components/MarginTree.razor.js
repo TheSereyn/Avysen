@@ -11,6 +11,12 @@ export function watchKeys(tree) {
   });
 }
 
+// The ID of the row that has focus, or has something in it that does, such as its menu button. Null when focus is elsewhere.
+export function focusedRow(tree) {
+  const row = document.activeElement?.closest('[role="treeitem"]');
+  return row && tree.contains(row) ? row.dataset.id : null;
+}
+
 // A row that is out of view isn't in the page. Rows are all the same height, so scrolling to where it will be makes
 // the list draw it, which takes a moment as it is asked for from the server.
 export async function focusRow(tree, index, id) {

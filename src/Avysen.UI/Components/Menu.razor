@@ -5,14 +5,18 @@
    MenuDivider. It follows the menu button pattern: the button names it, Enter, Space or Down opens it on the first item,
    Up opens it on the last, and arrows, Home and End move between items. Enter or Space chooses, and Escape or Tab
    closes it with focus back on the button. A click outside it closes it too, and that click is used up doing so.
-   Enter and Space on the button reach it as clicks. *@
+   Enter and Space on the button reach it as clicks.
+
+   Focus goes back to the button before the menu is taken away, not after. A button in a row that shows its buttons
+   only while the row is pointed at or has focus can't take focus once focus has left the menu, since by then the row
+   has hidden it. *@
 <span class="menu" @ref="_root">
     <IconButton @attributes="Passed" Icon="Icon" Label="@Label" Tooltip="@Tooltip"
                 aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")" aria-controls="@(_open ? _listId : null)"
                 @onclick="() => Open(0)" @onkeydown="OnTriggerKeyDown" @ref="_trigger" />
     @if (_open)
     {
-        <div class="backdrop no-drag" @onclick="Close"></div>
+        <div class="backdrop no-drag" @onclick="CloseAsync"></div>
         @* Every key is used here, and none reaches what's behind: Escape must not also close a dialog around the menu. *@
         <div id="@_listId" class="list no-drag" role="menu" aria-label="@Label" @ref="_list"
              @onkeydown="OnKeyDown" @onkeydown:preventDefault @onkeydown:stopPropagation>
@@ -32,7 +36,6 @@
     private bool _open;
     private bool _place;
     private bool _focusItem;
-    private bool _focusTrigger;
     private int _active;
 
     /// <summary>What the menu is for, and of what: "Actions for Weekly review". It names the button and the menu.</summary>
@@ -71,7 +74,7 @@
             return;
         }
 
-        Close();
+        await CloseAsync();
         // An item's click is its own event, so nothing else draws the menu again.
         StateHasChanged();
         await item.OnSelect.InvokeAsync();
@@ -85,11 +88,19 @@
         _active = active;
     }
 
-    /// <summary>Closes the menu and puts focus back on its button.</summary>
-    private void Close()
+    /// <summary>Puts focus back on the menu's button, and closes the menu.</summary>
+    private async Task CloseAsync()
     {
+        try
+        {
+            await FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+
         _open = false;
-        _focusTrigger = true;
     }
 
     private void OnTriggerKeyDown(KeyboardEventArgs e)
@@ -133,7 +144,7 @@
                 await SelectAsync(_items[_active]);
                 break;
             case "Escape" or "Tab":
-                Close();
+                await CloseAsync();
                 break;
         }
     }
@@ -178,14 +189,6 @@
                 }
 
                 await _items[active].FocusAsync();
-            }
-            else if (!_open && _focusTrigger)
-            {
-                _focusTrigger = false;
-                if (_trigger is not null)
-                {
-                    await _trigger.FocusAsync();
-                }
             }
         }
         catch (JSDisconnectedException)

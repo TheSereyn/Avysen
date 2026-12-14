@@ -1,6 +1,8 @@
 @* Links to areas, with their colours. Nested, their sub-areas are indented beneath them. With Manage, each has its ⋯
    menu, always in view, so that the actions the sidebar's tree has are here when it gives way to the rail. *@
-<div class="area-list">@Branch(Nodes)</div>
+<div class="area-list">
+    <FocusKeeper Rows=".row" Target="a">@Branch(Nodes)</FocusKeeper>
+</div>
 
 @code {
     [Parameter, EditorRequired]
