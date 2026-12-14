@@ -12,6 +12,9 @@ internal sealed class MemoryPageStore : IPageStore
     private readonly Dictionary<Guid, AreaPageEntry> _entries = [];
     private readonly Dictionary<Guid, DateTimeOffset> _contentEdited = [];
 
+    /// <summary>When set, a page added is stamped with this clock's time as its created time, as the real store does.</summary>
+    public TimeProvider? Time { get; set; }
+
     /// <summary>Lists pages newest first, to show that callers don't depend on the store's order.</summary>
     public bool ListNewestFirst { get; set; }
 
@@ -37,6 +40,11 @@ internal sealed class MemoryPageStore : IPageStore
     {
         page.Id = Guid.CreateVersion7();
         page.Revision = 1;
+        if (Time is not null)
+        {
+            page.CreatedAt = Time.GetUtcNow();
+        }
+
         _pages[page.Id] = Copy(page);
         if (content is not null)
         {

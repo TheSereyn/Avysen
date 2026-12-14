@@ -17,6 +17,7 @@ public class PageServiceTests
 
     public PageServiceTests()
     {
+        _store.Time = _time;
         _pages = new PageService(_store, _areaStore, _time);
         _areas = new AreaService(_areaStore, _time);
     }
@@ -110,14 +111,14 @@ public class PageServiceTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Pages_with_the_same_title_are_in_creation_order_whatever_order_the_store_lists_them_in(bool newestFirst)
+    public async Task Pages_with_the_same_title_are_in_the_order_they_were_created(bool newestFirst)
     {
         _store.ListNewestFirst = newestFirst;
         var parent = await _pages.CreateAsync("Garden");
-        var topFirst = await _pages.CreateAsync("Untitled");
-        var topSecond = await _pages.CreateAsync("Untitled");
-        var insideFirst = await _pages.CreateAsync("Untitled", parent.Id);
-        var insideSecond = await _pages.CreateAsync("Untitled", parent.Id);
+        var topFirst = await CreateLaterAsync("Untitled");
+        var topSecond = await CreateLaterAsync("Untitled");
+        var insideFirst = await CreateLaterAsync("Untitled", parent.Id);
+        var insideSecond = await CreateLaterAsync("Untitled", parent.Id);
 
         var tree = await _pages.GetTreeAsync();
 
@@ -128,18 +129,39 @@ public class PageServiceTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task An_Areas_pages_with_the_same_title_are_in_creation_order_whatever_order_the_store_lists_them_in(bool newestFirst)
+    public async Task An_Areas_pages_with_the_same_title_are_in_the_order_they_were_created(bool newestFirst)
     {
         _store.ListNewestFirst = newestFirst;
         var home = await _areas.CreateAsync("Home");
         var house = await _pages.CreateAsync("House");
-        var first = await _pages.CreateAsync("Untitled", house.Id);
-        var second = await _pages.CreateAsync("Untitled", house.Id);
+        var first = await CreateLaterAsync("Untitled", house.Id);
+        var second = await CreateLaterAsync("Untitled", house.Id);
         await _pages.AddToAreaAsync(house, home.Id);
 
         var tree = await _pages.GetAreaTreeAsync(home.Id);
 
         await Assert.That(tree.Single().Children.Select(node => node.Page.Id)).IsEquivalentTo([first.Id, second.Id], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Pages_with_the_same_title_and_created_time_are_in_the_same_order_whatever_order_the_store_lists_them_in()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            await _pages.CreateAsync("Untitled");
+        }
+
+        var listedOldestFirst = (await _pages.GetTreeAsync()).Select(node => node.Page.Id).ToList();
+        _store.ListNewestFirst = true;
+        var listedNewestFirst = (await _pages.GetTreeAsync()).Select(node => node.Page.Id).ToList();
+
+        await Assert.That(listedNewestFirst).IsEquivalentTo(listedOldestFirst, CollectionOrdering.Matching);
+    }
+
+    private async Task<LibraryPage> CreateLaterAsync(string title, Guid? parentId = null)
+    {
+        _time.Advance(TimeSpan.FromSeconds(1));
+        return await _pages.CreateAsync(title, parentId);
     }
 
     [Test]
