@@ -69,6 +69,21 @@ public class PageExportScreenTests
         await Assert.That(context.ExportStore.Files).IsEmpty();
     }
 
+    [Test]
+    public async Task Any_other_failure_in_exporting_is_told_to_the_user_too_and_does_not_end_the_session()
+    {
+        using var context = new AppTestContext();
+        var page = await context.Pages.CreateAsync("Garden plan");
+        context.JSInterop.Setup<string?>("avysen.chooseFolder", "export").SetResult("/home/someone/Notes");
+        context.ExportStore.FailNextWrite = new InvalidOperationException("The database is locked.");
+        var layout = RenderPage(context, page.Id);
+
+        Export(layout, "Garden plan");
+
+        await Assert.That(layout.Find(".toast").TextContent).Contains("“Garden plan” couldn't be exported. Choose another folder, or try again.");
+        await Assert.That(context.ExportStore.Files).IsEmpty();
+    }
+
     // The page's row in the tree has the Export action, since the page has no button of its own.
     private static void Export(IRenderedComponent<MainLayout> layout, string title)
     {

@@ -10,6 +10,7 @@ internal sealed class TestEditor
     public const string Module = "./_content/Avysen.UI/editor/editor.js";
 
     private readonly BunitJSModuleInterop _handle;
+    private readonly TaskCompletionSource _mounting = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public TestEditor(BunitJSInterop interop)
     {
@@ -20,6 +21,15 @@ internal sealed class TestEditor
         Contains("""{"type":"doc","content":[{"type":"paragraph"}]}""");
     }
 
+    /// <summary>
+    /// The runtime to give the page so the call that mounts the island is not answered until <see cref="FinishMounting"/>,
+    /// as when its answer is still on its way to .NET while the island is already there to type in.
+    /// </summary>
+    public IJSRuntime HoldingMount(IJSRuntime runtime) => new HeldRuntime(runtime, _mounting.Task);
+
+    /// <summary>Answers the held call that mounts the island.</summary>
+    public void FinishMounting() => _mounting.SetResult();
+
     public BunitJSModuleInterop Mounts { get; }
 
     /// <summary>What the editor hands back when asked for its document.</summary>
@@ -27,8 +37,43 @@ internal sealed class TestEditor
 
     public void Contains(byte[] json) => _handle.Setup<IJSStreamReference>("getContentBytes").SetResult(new TestStreamReference(json));
 
+    /// <summary>Makes reading the document back fail, as when its stream never arrives.</summary>
+    public void Fails() => _handle.Setup<IJSStreamReference>("getContentBytes").SetException(new TimeoutException("The stream didn't arrive."));
+
     /// <summary>The times the page asked the editor for its document.</summary>
     public int Reads => _handle.Invocations["getContentBytes"].Count;
+
+    private sealed class HeldRuntime(IJSRuntime inner, Task gate) : IJSRuntime
+    {
+        public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+        {
+            var result = await inner.InvokeAsync<TValue>(identifier, args);
+            return result is IJSObjectReference module ? (TValue)(object)new HeldModule(module, gate) : result;
+        }
+
+        public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+        {
+            var result = await inner.InvokeAsync<TValue>(identifier, cancellationToken, args);
+            return result is IJSObjectReference module ? (TValue)(object)new HeldModule(module, gate) : result;
+        }
+    }
+
+    private sealed class HeldModule(IJSObjectReference inner, Task gate) : IJSObjectReference
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
+
+        public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+        {
+            if (identifier == "mount")
+            {
+                await gate;
+            }
+
+            return await inner.InvokeAsync<TValue>(identifier, cancellationToken, args);
+        }
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
 
     private sealed class TestStreamReference(byte[] bytes) : IJSStreamReference
     {

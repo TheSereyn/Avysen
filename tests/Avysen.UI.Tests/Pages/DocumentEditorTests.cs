@@ -171,15 +171,70 @@ public class DocumentEditorTests
         await Assert.That(editor.Instance.Status).IsEqualTo(DocumentSaveStatus.NotSaved);
     }
 
+    [Test]
+    public async Task Saving_all_waits_for_an_island_still_mounting_and_then_saves_what_was_typed()
+    {
+        using var context = new EditorContext(holdMount: true);
+        var editor = context.RenderSaving();
+        await editor.InvokeAsync(editor.Instance.Changed);
+
+        var saving = editor.Instance.SaveAllAsync();
+
+        await Assert.That(saving.IsCompleted).IsFalse();
+        await Assert.That(context.Saved).IsEmpty();
+
+        context.Editor.FinishMounting();
+
+        await Assert.That(await saving.WaitAsync(TimeSpan.FromSeconds(10))).IsTrue();
+        await Assert.That(context.Saved.Single()).IsEqualTo(EditorContext.Document);
+        await Assert.That(editor.Instance.Status).IsEqualTo(DocumentSaveStatus.Saved);
+    }
+
+    [Test]
+    public async Task Losing_focus_before_the_island_has_mounted_saves_once_it_has()
+    {
+        using var context = new EditorContext(holdMount: true);
+        var editor = context.RenderSaving();
+        await editor.InvokeAsync(editor.Instance.Changed);
+
+        var blurred = editor.Instance.Blurred();
+        await Assert.That(blurred.IsCompleted).IsFalse();
+        context.Editor.FinishMounting();
+        await blurred.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await Assert.That(context.Saved.Count).IsEqualTo(1);
+        await Assert.That(editor.Instance.Status).IsEqualTo(DocumentSaveStatus.Saved);
+    }
+
+    [Test]
+    public async Task A_document_that_cannot_be_read_back_is_not_saved_and_does_not_leave_saving_all_waiting()
+    {
+        using var context = new EditorContext();
+        var editor = context.RenderSaving();
+        context.Editor.Fails();
+        await editor.InvokeAsync(editor.Instance.Changed);
+
+        var saved = await editor.Instance.SaveAllAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+        await Assert.That(saved).IsFalse();
+        await Assert.That(context.Saved).IsEmpty();
+        await Assert.That(editor.Instance.Status).IsEqualTo(DocumentSaveStatus.NotSaved);
+    }
+
     /// <summary>A bUnit context with the editor island and a clock, recording what the editor saves.</summary>
     private sealed class EditorContext : BunitContext
     {
         public const string Document = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Seeds"}]}]}""";
 
-        public EditorContext()
+        public EditorContext(bool holdMount = false)
         {
             Services.AddSingleton<TimeProvider>(Time);
             Editor = new TestEditor(JSInterop);
+            if (holdMount)
+            {
+                Services.AddSingleton(Editor.HoldingMount(JSInterop.JSRuntime));
+            }
+
             Editor.Contains(Document);
         }
 

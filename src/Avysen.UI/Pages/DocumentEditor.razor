@@ -1,6 +1,8 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject TimeProvider Time
+@using Microsoft.Extensions.Logging
+@inject ILogger<DocumentEditor> Logger
 
 @* The document editor island (decision 0003): Tiptap edits the text in the browser, and Blazor
    components mounted inside it show live embeds. Given Save, it saves the document about a second
@@ -22,6 +24,9 @@
     private bool _dirty;
     private bool _saving;
     private TaskCompletionSource _saved = new();
+
+    // Done once the island has mounted, or can't be: a change can reach .NET before the call that mounts it has come back.
+    private readonly TaskCompletionSource _mounted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _stopped;
     private bool _disposed;
 
@@ -199,10 +204,18 @@
         return Status == DocumentSaveStatus.Saved;
     }
 
-    /// <summary>Saves any change now, rather than waiting, unless saving has stopped.</summary>
+    /// <summary>
+    /// Saves any change now, rather than waiting, unless saving has stopped. A change made before the island has
+    /// finished mounting is saved once it has.
+    /// </summary>
     public async Task SaveNowAsync()
     {
         _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        if (_dirty && _editor is null)
+        {
+            await _mounted.Task;
+        }
+
         if (!_dirty || _stopped || _saving || Save is null || _editor is null)
         {
             return;
@@ -237,6 +250,12 @@
         }
         catch (JSException)
         {
+            result = DocumentSaveResult.Failed;
+        }
+        catch (Exception exception)
+        {
+            // Reading the document back from the island failed, such as its stream not arriving. Never the content is logged.
+            Logger.LogWarning("The editor's content couldn't be read to save it: {Failure}", exception.GetType().Name);
             result = DocumentSaveResult.Failed;
         }
         finally
@@ -333,6 +352,10 @@
         {
             return;
         }
+        finally
+        {
+            _mounted.TrySetResult();
+        }
 
         await OnReady.InvokeAsync();
     }
@@ -341,6 +364,7 @@
     {
         _disposed = true;
         _timer?.Dispose();
+        _mounted.TrySetResult();
         try
         {
             // What was typed in the last second is saved before the editor goes, such as when leaving the page.
