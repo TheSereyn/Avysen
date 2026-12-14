@@ -116,6 +116,81 @@ public class PageServiceTests
     }
 
     [Test]
+    public async Task Adding_a_page_that_another_add_just_added_changes_nothing_and_is_not_an_error()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var garden = await _pages.CreateAsync("Garden");
+        _store.BeforeSavingAreaEntries = () => _store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = garden.Id, Kind = AreaPageKind.Added }], [], []);
+
+        await _pages.AddToAreaAsync(garden, home.Id);
+
+        await Assert.That(_store.AreaEntries.Select(entry => (entry.PageId, entry.Kind))).IsEquivalentTo([(garden.Id, AreaPageKind.Added)]);
+    }
+
+    [Test]
+    public async Task Adding_a_hidden_page_that_another_add_just_added_changes_nothing_and_is_not_an_error()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var house = await _pages.CreateAsync("House");
+        var boiler = await _pages.CreateAsync("Boiler", house.Id);
+        await _pages.AddToAreaAsync(house, home.Id);
+        await _pages.HideInAreaAsync(boiler, home.Id);
+        _store.BeforeSavingAreaEntries = async () =>
+        {
+            var hidden = (await _store.ListAreaEntriesAsync(home.Id)).Single(entry => entry.PageId == boiler.Id);
+            hidden.Kind = AreaPageKind.Added;
+            await _store.SaveAreaEntriesAsync([], [hidden], []);
+        };
+
+        await _pages.AddToAreaAsync(boiler, home.Id);
+
+        await Assert.That(_store.AreaEntries.Single(entry => entry.PageId == boiler.Id).Kind).IsEqualTo(AreaPageKind.Added);
+    }
+
+    [Test]
+    public async Task Adding_a_hidden_page_that_another_save_removed_is_still_a_conflict()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var house = await _pages.CreateAsync("House");
+        var boiler = await _pages.CreateAsync("Boiler", house.Id);
+        await _pages.AddToAreaAsync(house, home.Id);
+        await _pages.HideInAreaAsync(boiler, home.Id);
+        _store.BeforeSavingAreaEntries = async () =>
+        {
+            var hidden = (await _store.ListAreaEntriesAsync(home.Id)).Single(entry => entry.PageId == boiler.Id);
+            await _store.SaveAreaEntriesAsync([], [], [hidden]);
+        };
+
+        await Assert.That(() => _pages.AddToAreaAsync(boiler, home.Id)).Throws<RecordConflictException>();
+    }
+
+    [Test]
+    public async Task Hiding_a_page_that_another_hide_just_hid_changes_nothing_and_is_not_an_error()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var house = await _pages.CreateAsync("House");
+        var boiler = await _pages.CreateAsync("Boiler", house.Id);
+        await _pages.AddToAreaAsync(house, home.Id);
+        _store.BeforeSavingAreaEntries = () => _store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = boiler.Id, Kind = AreaPageKind.Hidden }], [], []);
+
+        await _pages.HideInAreaAsync(boiler, home.Id);
+
+        await Assert.That(_store.AreaEntries.Where(entry => entry.PageId == boiler.Id).Select(entry => entry.Kind)).IsEquivalentTo([AreaPageKind.Hidden]);
+    }
+
+    [Test]
+    public async Task Hiding_a_page_that_another_save_added_in_the_meantime_is_still_a_conflict()
+    {
+        var home = await _areas.CreateAsync("Home");
+        var house = await _pages.CreateAsync("House");
+        var boiler = await _pages.CreateAsync("Boiler", house.Id);
+        await _pages.AddToAreaAsync(house, home.Id);
+        _store.BeforeSavingAreaEntries = () => _store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = boiler.Id, Kind = AreaPageKind.Added }], [], []);
+
+        await Assert.That(() => _pages.HideInAreaAsync(boiler, home.Id)).Throws<RecordConflictException>();
+    }
+
+    [Test]
     public async Task A_page_inside_another_needs_a_live_parent()
     {
         var garden = await _pages.CreateAsync("Garden");

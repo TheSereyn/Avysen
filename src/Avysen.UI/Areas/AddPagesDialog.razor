@@ -41,6 +41,9 @@
     private string _said = "";
     private bool _loaded;
 
+    // The pages whose add is still saving, so choosing one again, as a double-click does, adds nothing more.
+    private readonly HashSet<Guid> _adding = [];
+
     [Parameter, EditorRequired]
     public Area Area { get; set; } = default!;
 
@@ -84,13 +87,21 @@
 
     private async Task ChooseAsync(Guid id)
     {
-        if (!_nodes.TryGetValue(id, out var node) || _states.GetValueOrDefault(id) == AreaPageState.Added)
+        if (!_nodes.TryGetValue(id, out var node) || _states.GetValueOrDefault(id) == AreaPageState.Added || !_adding.Add(id))
         {
             return;
         }
 
-        await Actions.AddPageAsync(node.Page, Area.Id);
-        await ReadAsync();
+        try
+        {
+            await Actions.AddPageAsync(node.Page, Area.Id);
+            await ReadAsync();
+        }
+        finally
+        {
+            _adding.Remove(id);
+        }
+
         var inside = PageService.Flatten(node.Children).Count(child => _states.GetValueOrDefault(child.Page.Id) == AreaPageState.Included);
         _said = inside == 0 ? $"Added {node.Page.DisplayTitle}." : $"Added {node.Page.DisplayTitle}, with {inside} page{(inside == 1 ? "" : "s")} inside it.";
     }

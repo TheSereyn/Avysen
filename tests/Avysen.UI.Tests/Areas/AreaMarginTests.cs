@@ -246,6 +246,29 @@ public class AreaMarginTests
     }
 
     [Test]
+    public async Task Choosing_a_page_twice_while_its_add_is_saving_adds_it_once()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        await context.Pages.CreateAsync("Alarm codes");
+        var screen = Render(context, home.Id);
+        screen.Find(".pages-heading button[aria-label='Add pages to Home']").Click();
+        var saving = new TaskCompletionSource();
+        context.PageStore.HoldAreaEntrySaves = saving.Task;
+
+        // A double-click, or Enter pressed twice, reaches the row again before the first add has finished.
+        DialogRow(screen, "Alarm codes").Click();
+        DialogRow(screen, "Alarm codes").Click();
+        saving.SetResult();
+        screen.WaitForAssertion(() => DialogRow(screen, "Alarm codes, Added"));
+
+        await Assert.That(context.PageStore.AreaEntrySaves).IsEqualTo(1);
+        await Assert.That(context.PageStore.AreaEntries.Count()).IsEqualTo(1);
+        await Assert.That(screen.FindAll(".toast")).IsEmpty();
+        await Assert.That(await context.Pages.GetAreaTreeAsync(home.Id)).Count().IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Find_a_page_narrows_the_tree_to_the_matches_and_the_pages_they_are_inside()
     {
         using var context = new AppTestContext();
