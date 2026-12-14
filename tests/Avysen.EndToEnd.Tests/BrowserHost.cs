@@ -25,6 +25,7 @@ internal sealed class BrowserHost : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly string _dataDirectory;
     private readonly IBrowserContext _context;
+    private bool _stopped;
 
     private BrowserHost(WebApplication app, string dataDirectory, IBrowserContext context, IPage page, ContentSecurityViolations violations, CapturedLogs logs)
     {
@@ -92,15 +93,39 @@ internal sealed class BrowserHost : IAsyncDisposable
         await Page.WaitForFunctionAsync("() => document.querySelector('[data-interactive]') !== null");
     }
 
+    /// <summary>
+    /// Closes the window and stops the app, leaving its data directory in place. Stopping waits for the saves that
+    /// screens have put off for a moment, since the server keeps a closed window's screen until it times out and a save
+    /// that ran after the stop would open the database again.
+    /// </summary>
+    public async Task StopAsync()
+    {
+        if (!_stopped)
+        {
+            _stopped = true;
+            await _context.DisposeAsync();
+            await _app.StopAsync();
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
-        await _context.DisposeAsync();
-        await _app.StopAsync();
+        await StopAsync();
         await _app.DisposeAsync();
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(_dataDirectory))
+
+        // On Windows a file that was open a moment ago can stay locked for a moment. Anything still holding it after
+        // this long is a real leak, and the last attempt's exception is thrown.
+        for (var attempt = 1; Directory.Exists(_dataDirectory); attempt++)
         {
-            Directory.Delete(_dataDirectory, recursive: true);
+            try
+            {
+                Directory.Delete(_dataDirectory, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20)
+            {
+                await Task.Delay(100);
+            }
         }
     }
 }

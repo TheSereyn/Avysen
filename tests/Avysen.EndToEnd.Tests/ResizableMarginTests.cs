@@ -78,6 +78,26 @@ public class ResizableMarginTests
     }
 
     [Test]
+    public async Task A_change_still_waiting_to_be_saved_is_kept_when_the_app_stops_and_nothing_is_written_after()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        await OpenAsync(host);
+        var separator = host.Page.GetByRole(AriaRole.Separator);
+        await FocusSeparatorAsync(host);
+        await host.Page.Keyboard.PressAsync("ArrowRight");
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "286");
+
+        // The window goes before the save's moment is up. Its screen is kept by the server, so the save is still due.
+        await host.StopAsync();
+        var written = host.Logs.Entries.Count;
+
+        var settings = host.Services.GetRequiredService<SettingsService>();
+        await Assert.That(await settings.GetAsync(_width)).IsEqualTo(286);
+        await Task.Delay(500);
+        await Assert.That(host.Logs.Entries.Skip(written).Any(entry => entry.Contains("UPDATE") || entry.Contains("INSERT"))).IsFalse();
+    }
+
+    [Test]
     public async Task The_line_lights_up_when_pointed_at_or_focused_and_runs_the_full_height()
     {
         await using var host = await BrowserHost.StartAsync();

@@ -52,6 +52,7 @@ internal sealed class AppTestContext : BunitContext
         Services.AddSingleton<PageExportService>();
         Services.AddSingleton<ISettingsStore>(SettingsStore);
         Services.AddSingleton<SettingsService>();
+        Services.AddSingleton<PendingSaves>();
         Services.AddSingleton<CaptureShortcutService>();
         Services.AddSingleton<InboxChanges>();
         Services.AddSingleton(new AppInfo("1.2.3", ".NET 10.0.0"));
