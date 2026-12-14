@@ -76,6 +76,17 @@ public class BackupStoreTests
     }
 
     [Test]
+    public async Task Leaves_only_the_archive_in_the_backup_folder()
+    {
+        using var database = await MigratedAsync();
+        await new SettingsStore(database).SaveValueAsync("synthetic.setting", "\"one\"");
+
+        var backup = (await database.CreateBackupStore().CreateAsync(BackupKind.Manual)).Backup;
+
+        await Assert.That(Directory.GetFiles(database.BackupDirectory)).IsEquivalentTo([backup.Path]);
+    }
+
+    [Test]
     public async Task Leaves_nothing_behind_when_the_backup_fails()
     {
         using var database = await MigratedAsync();

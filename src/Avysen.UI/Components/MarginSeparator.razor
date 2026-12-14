@@ -24,6 +24,7 @@
     private int _width = MarginWidth.Default;
     private int _shown = -1;
     private bool _unsaved;
+    private string? _screen;
 
     /// <summary>Names the screen, so each keeps its own width.</summary>
     [Parameter, EditorRequired]
@@ -32,8 +33,25 @@
     [Parameter]
     public string Label { get; set; } = "Resize the margin";
 
-    protected override async Task OnInitializedAsync() =>
+    // One separator can serve several screens, since the page that holds it is reused as the user moves between them.
+    // When the screen changes, a width still waiting to be kept is kept for the screen it was made on, and then the
+    // new screen's own width is read. Doing both here, in order, means a return to the first screen finds its width.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_screen == ScreenId)
+        {
+            return;
+        }
+
+        if (_screen is not null)
+        {
+            _saving?.Cancel();
+            await Pending.Track(SaveAsync());
+        }
+
+        _screen = ScreenId;
         _width = MarginWidth.Clamp(await Settings.GetAsync(MarginWidth.SettingFor(ScreenId)));
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -120,7 +138,7 @@
         if (_unsaved)
         {
             _unsaved = false;
-            await Settings.SetAsync(MarginWidth.SettingFor(ScreenId), _width);
+            await Settings.SetAsync(MarginWidth.SettingFor(_screen!), _width);
         }
     }
 
@@ -131,7 +149,7 @@
         _self?.Dispose();
 
         // A change made just before leaving the screen is kept.
-        await SaveAsync();
+        await Pending.Track(SaveAsync());
         if (_module is not null)
         {
             try
