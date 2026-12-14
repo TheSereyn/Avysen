@@ -27,4 +27,7 @@ public enum IconName
     PanelLeft,
     Archive,
     FolderInput,
+    Eye,
+    EyeOff,
+    Check,
 }

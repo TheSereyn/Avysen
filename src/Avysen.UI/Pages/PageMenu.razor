@@ -1,8 +1,14 @@
 @inject PageActions Actions
 
-@* The ⋯ menu of a page in the tree. Archive and Delete happen at once, with a toast to undo them. *@
+@* The ⋯ menu of a page in the tree. Archive and Delete happen at once, with a toast to undo them. Where the page is in an
+   Area's margin, its Area actions come first, above a divider. *@
 <Menu Label="@($"Actions for {Page.Title}")" Tooltip="More" @attributes="Passed" @ref="_menu">
-    <MenuItem Icon="IconName.Plus" OnSelect="() => Actions.NewPageAsync(Page.Id)">New page inside</MenuItem>
+    @if (Before is not null)
+    {
+        @Before
+        <MenuDivider />
+    }
+    <MenuItem Icon="IconName.Plus" OnSelect="() => Actions.NewPageAsync(Page.Id, AreaId)">New page inside</MenuItem>
     <MenuItem Icon="IconName.FolderInput" OnSelect="() => Actions.MoveTo(Page, ReturnFocus ?? FocusAsync)">Move to…</MenuItem>
     <MenuItem Icon="IconName.FileText" OnSelect="() => Actions.ExportAsync(Page)">Export to Markdown…</MenuItem>
     <MenuDivider />
@@ -15,6 +21,14 @@
 
     [Parameter, EditorRequired]
     public LibraryPage Page { get; set; } = default!;
+
+    /// <summary>Items to put first, such as what can be done to the page in an Area, when there are any. A divider follows them.</summary>
+    [Parameter]
+    public RenderFragment? Before { get; set; }
+
+    /// <summary>The Area the page is open from, if it is, so that a page made inside it opens there too.</summary>
+    [Parameter]
+    public Guid? AreaId { get; set; }
 
     /// <summary>Where focus goes when the Move to… dialog closes. The menu's button, unless this is given, such as the page's row when the button is hidden until the row is pointed at.</summary>
     [Parameter]

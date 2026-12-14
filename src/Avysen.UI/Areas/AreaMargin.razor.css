@@ -1,0 +1,132 @@
+/* The area's name, its open tasks and a heading above a tree that scrolls on its own. The margin's content ends 24 px
+   short of the line, as the rows of the tree do. */
+.area-margin {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.heading,
+.pages-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0 var(--space-24) var(--space-8) var(--space-8);
+  padding-inline: var(--space-4);
+}
+
+.heading h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--size-section);
+  font-weight: var(--weight-section);
+}
+
+.pages-heading {
+  margin-top: var(--space-16);
+}
+
+.pages-heading h3 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--size-body);
+  font-weight: var(--weight-section);
+}
+
+/* Faded until pressed, then in the accent as a button that is on. */
+.pages-heading ::deep .eye {
+  opacity: 0.6;
+}
+
+.pages-heading ::deep .eye[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  opacity: 1;
+}
+
+/* A row of the tree, with the count at its end and the open item's dot on the line. */
+.open-tasks {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 2.125rem;
+  margin: 0 var(--space-24) 0 var(--space-8);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.open-tasks:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.open-tasks.open {
+  background: var(--accent-soft);
+  font-weight: var(--weight-section);
+}
+
+.open-tasks .icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  margin-right: var(--space-8);
+  color: var(--muted);
+}
+
+.open-tasks .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.open-tasks .count {
+  flex: none;
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.open-tasks .dot {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--page-margin) + var(--margin-line) / 2 - var(--space-8));
+  display: var(--line-dots, block);
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0.1875rem var(--ground);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.none {
+  margin: var(--space-8) var(--space-24) 0 var(--space-12);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+@media (forced-colors: active) {
+  .open-tasks.open {
+    border: 1px solid Highlight;
+  }
+
+  .open-tasks .dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

@@ -1,0 +1,120 @@
+@inject PageService Pages
+@inject AreaActions Actions
+
+@* Chooses pages to add to an area. It shows every page as a tree, so a page can be chosen at any level. A page is added as
+   soon as it is chosen, with the pages inside it, which then show as included beneath it, and the pages already in the
+   area show as chosen. *@
+<Dialog Title="@($"Add pages to {Area.Name}")" OnClose="Actions.Close" TakeFocus="false">
+    <div class="add-pages">
+        <Field Label="Find a page" For="add-pages-find">
+            @* The browser owns the field's text while it is typed, so it is never given back as a value (see PagesMargin). *@
+            <TextInput type="search" Value="" @oninput="OnInput" @ref="_find" />
+        </Field>
+
+        <div class="tree">
+            @if (_loaded && _shown.Count > 0)
+            {
+                <MarginTree TreeId="add-pages" Label="Pages to add" Items="_shown" OnOpen="ChooseAsync" ForceExpanded="Filtering" ReserveIconSpace />
+            }
+            else if (_loaded)
+            {
+                <p class="none" role="status">@(Filtering ? "No pages match." : "There are no pages to add yet.")</p>
+            }
+        </div>
+
+        <p class="hint">The pages inside the ones you choose come with them. Hide any you don't want here from the page's menu.</p>
+        <p class="visually-hidden" role="status">@_said</p>
+
+        <div class="buttons">
+            <Button Variant="ButtonVariant.Primary" @onclick="Actions.Close">Done</Button>
+        </div>
+    </div>
+</Dialog>
+
+@code {
+    private TextInput? _find;
+    private Dictionary<Guid, PageNode> _nodes = [];
+    private Dictionary<Guid, AreaPageState> _states = [];
+    private MarginTreeItem[] _all = [];
+    private IReadOnlyList<MarginTreeItem> _shown = [];
+    private string _query = "";
+    private string _said = "";
+    private bool _loaded;
+
+    [Parameter, EditorRequired]
+    public Area Area { get; set; } = default!;
+
+    private bool Filtering => _query.Trim().Length > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var tree = await Pages.GetTreeAsync();
+        _nodes = PageService.Flatten(tree).ToDictionary(node => node.Page.Id);
+        await ReadAsync();
+        _loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _find is not null)
+        {
+            await _find.FocusAsync();
+        }
+    }
+
+    // How each page is in the area now: added, included by a page above it, or hidden.
+    private async Task ReadAsync()
+    {
+        _states = PageService.Flatten(await Pages.GetAreaTreeAsync(Area.Id, includeHidden: true)).ToDictionary(node => node.Page.Id, node => node.State);
+        _all = [.. _nodes.Values.Select(Describe)];
+        _shown = Filtering ? Filter() : _all;
+    }
+
+    private MarginTreeItem Describe(PageNode node)
+    {
+        var item = new MarginTreeItem(node.Page.Id, node.Page.ParentId, node.Page.Title);
+        return _states.GetValueOrDefault(node.Page.Id) switch
+        {
+            AreaPageState.Added => item with { Icon = IconName.Check, Selected = true, Note = "Added" },
+            AreaPageState.Included => item with { Selected = true, Muted = true, Note = "Included" },
+            AreaPageState.Hidden or AreaPageState.InsideHidden => item with { Muted = true, Italic = true, Note = "Hidden here" },
+            _ => item,
+        };
+    }
+
+    private async Task ChooseAsync(Guid id)
+    {
+        if (!_nodes.TryGetValue(id, out var node) || _states.GetValueOrDefault(id) == AreaPageState.Added)
+        {
+            return;
+        }
+
+        await Actions.AddPageAsync(node.Page, Area.Id);
+        await ReadAsync();
+        var inside = PageService.Flatten(node.Children).Count(child => _states.GetValueOrDefault(child.Page.Id) == AreaPageState.Included);
+        _said = inside == 0 ? $"Added {node.Page.Title}." : $"Added {node.Page.Title}, with {inside} page{(inside == 1 ? "" : "s")} inside it.";
+    }
+
+    private void OnInput(ChangeEventArgs e) => SetQuery(e.Value?.ToString() ?? "");
+
+    private void SetQuery(string value)
+    {
+        _query = value;
+        _shown = Filtering ? Filter() : _all;
+    }
+
+    // The pages whose titles hold what was typed, and the pages they are inside, which keep them in their place.
+    private IReadOnlyList<MarginTreeItem> Filter()
+    {
+        var query = _query.Trim();
+        var keep = new HashSet<Guid>();
+        foreach (var item in _all.Where(item => item.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            for (Guid? id = item.Id; id is { } current && keep.Add(current); id = _nodes.GetValueOrDefault(current)?.Page.ParentId)
+            {
+            }
+        }
+
+        return [.. _all.Where(item => keep.Contains(item.Id))];
+    }
+}

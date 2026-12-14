@@ -6,6 +6,28 @@
   min-height: calc((var(--size-row) + var(--size-small)) * var(--line-height));
 }
 
+/* With the date at the end of the row, it is beside the title and the details are beneath both. */
+.task.date-end {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-12);
+}
+
+.date-end .due:not(.overdue) {
+  color: var(--muted);
+}
+
+.date-end .due {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.date-end .details {
+  grid-column: 1 / -1;
+}
+
 .title {
   justify-self: start;
   max-width: 100%;

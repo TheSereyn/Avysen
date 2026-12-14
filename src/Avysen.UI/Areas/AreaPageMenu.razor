@@ -1,0 +1,38 @@
+@* The ⋯ menu of a page in an area's margin: what can be done to it in this area, then the page's own actions, which are the
+   page tree's. A page added to the area can be removed from it. A page inside one that was added can be hidden in it, and
+   shown again. *@
+@inject AreaActions Actions
+
+<PageMenu Page="Page" AreaId="Area.Id" ReturnFocus="ReturnFocus" Before="AreaItems" @attributes="Passed" @ref="_menu" />
+
+@code {
+    private PageMenu? _menu;
+
+    private RenderFragment? AreaItems => State switch
+    {
+        AreaPageState.Added => @<MenuItem Icon="IconName.Close" OnSelect="() => Actions.RemovePageAsync(Page, Area.Id)">Remove from @Area.Name</MenuItem>,
+        AreaPageState.Included => @<MenuItem Icon="IconName.EyeOff" OnSelect="() => Actions.HidePageAsync(Page, Area.Id)">Hide in @Area.Name</MenuItem>,
+        AreaPageState.Hidden => @<MenuItem Icon="IconName.Eye" OnSelect="() => Actions.ShowPageAsync(Page, Area.Id)">Show in @Area.Name</MenuItem>,
+        _ => null,
+    };
+
+    [Parameter, EditorRequired]
+    public LibraryPage Page { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Area Area { get; set; } = default!;
+
+    /// <summary>How the page is in the area.</summary>
+    [Parameter, EditorRequired]
+    public AreaPageState State { get; set; }
+
+    /// <summary>Where focus goes when a dialog the menu opened has closed. The menu's button, unless this is given, such as the page's row when the button is hidden until the row is pointed at.</summary>
+    [Parameter]
+    public Func<ValueTask>? ReturnFocus { get; set; }
+
+    /// <summary>Passed to the menu's button, such as its class.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+
+    public ValueTask FocusAsync() => _menu?.FocusAsync() ?? ValueTask.CompletedTask;
+}

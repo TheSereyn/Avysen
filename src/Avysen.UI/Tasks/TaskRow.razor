@@ -5,24 +5,18 @@
 @inject UserClock Clock
 
 @* One task in a list, with Complete, Reschedule and Snooze as single actions that can be undone. *@
-<MarginRow class="task-row" Below="@(_panel != Panel.None || _openSubtasks > 0 || _error is not null ? Opened : null)">
+<MarginRow class="task-row" Margin="@(DateAtEnd ? null : DueInMargin)" Below="@(_panel != Panel.None || _openSubtasks > 0 || _error is not null ? Opened : null)">
     <Ring>
         <CompletionRing Checked="Task.Status == WorkTaskStatus.Done" Label="@($"Done: {Task.Title}")"
                         disabled="@(Task.Status == WorkTaskStatus.Cancelled)" OnChange="ToggleDoneAsync" />
     </Ring>
-    <Margin>
-        @if (TaskFormat.DueInMargin(Task, Clock) is { } due)
-        {
-            var overdue = Task.IsOpen && Clock.IsOverdue(Task.DueDate!.Value);
-            <span class="@(overdue ? "overdue" : null)" title="@TaskFormat.Due(Task, Clock)">@if (overdue)
-            {
-                <span class="visually-hidden">Overdue: </span>
-            }@due</span>
-        }
-    </Margin>
     <ChildContent>
-        <div class="task @(Task.IsOpen ? null : "closed")">
+        <div class="task @(Task.IsOpen ? null : "closed") @(DateAtEnd ? "date-end" : null)">
             <a class="title" href="@($"tasks/{Task.Id}")" title="@Task.Title">@Task.Title</a>
+            @if (DateAtEnd)
+            {
+                @DueInMargin
+            }
             @if (HasDetails)
             {
                 <div class="details">
@@ -58,6 +52,19 @@
 </MarginRow>
 
 @code {
+    /// <summary>When the task is due, short. In the margin, or at the end of the row where the margin holds something else.</summary>
+    private RenderFragment DueInMargin =>
+        @<text>
+            @if (TaskFormat.DueInMargin(Task, Clock) is { } due)
+            {
+                var overdue = Task.IsOpen && Clock.IsOverdue(Task.DueDate!.Value);
+                <span class="due @(overdue ? "overdue" : null)" title="@TaskFormat.Due(Task, Clock)">@if (overdue)
+                {
+                    <span class="visually-hidden">Overdue: </span>
+                }@due</span>
+            }
+        </text>;
+
     /// <summary>What's open beneath the row.</summary>
     private RenderFragment Opened =>
         @<div class="opened">
@@ -110,6 +117,10 @@
 
     [Parameter]
     public bool ShowArea { get; set; } = true;
+
+    /// <summary>Puts when the task is due at the end of its row, for a page whose margin holds navigation instead.</summary>
+    [Parameter]
+    public bool DateAtEnd { get; set; }
 
     private Area? Area => ShowArea && Task.AreaId is { } id ? AreaTree.Find(id)?.Area : null;
 

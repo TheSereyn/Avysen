@@ -33,6 +33,12 @@ h1 ::deep .marker {
   font-size: var(--size-small);
 }
 
+/* A long name, such as an area's, wraps rather than reaching past the window. */
+.breadcrumbs ::deep > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .title-field {
   position: relative;
 }

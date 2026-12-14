@@ -32,9 +32,11 @@
 }
 
 /* The margin's own content, beside the line, scrolling on its own while the page's content scrolls with the window.
-   It reaches a little past the line, so that the markers centred on it aren't cut off. */
+   It reaches a little past the line, so that the markers centred on it aren't cut off. It is above the page's own
+   content, which is positioned too, so that a menu opened from the margin is over it. */
 .margin-panel {
   position: absolute;
+  z-index: 1;
   inset-block: 0;
   left: 0;
   width: calc(var(--page-margin) + var(--margin-line) + var(--space-12));
@@ -75,6 +77,13 @@
   .drawer-toggle {
     display: block;
     margin-bottom: var(--space-12);
+  }
+
+  /* What it says can be a long name, such as an area's: it wraps rather than reaching past the window. */
+  .drawer-toggle ::deep .button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
 
   /* Over the top of the window, so no-drag: the window's strip moves the window and ignores what is above it. */

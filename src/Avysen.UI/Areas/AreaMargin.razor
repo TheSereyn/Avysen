@@ -1,0 +1,147 @@
+@implements IDisposable
+@inject PageService Pages
+@inject TaskService Tasks
+@inject TaskChanges Changes
+@inject AreaActions Actions
+@inject PageActions PageActions
+@inject NavigationManager Navigation
+
+@* An area's margin: its marker and name with its ⋯ menu, its open tasks with how many there are, and its pages as a tree,
+   with + to add pages and an eye that shows the ones hidden here. It lives as long as the area is open, so opening one
+   page from another keeps the tree and its place in it. *@
+<div class="area-margin">
+    <div class="heading">
+        <h2><AreaMarker Colour="Area.Colour" Name="@Area.Name" /></h2>
+        <AreaMenu Area="Area" />
+    </div>
+
+    <a class="open-tasks @(TasksOpen ? "open" : null)" href="@($"areas/{Area.Id}")" aria-current="@(TasksOpen ? "page" : null)">
+        <span class="icon"><Icon Name="IconName.ListChecks" /></span>
+        <span class="label">Open tasks</span>
+        <span class="count">@_taskCount<span class="visually-hidden"> open</span></span>
+        @if (TasksOpen)
+        {
+            <span class="dot" aria-hidden="true"></span>
+        }
+    </a>
+
+    <div class="pages-heading">
+        <h3>Pages</h3>
+        @if (_hiddenCount > 0 || _showHidden)
+        {
+            <IconButton class="eye" Icon="@(_showHidden ? IconName.Eye : IconName.EyeOff)" Label="Show hidden pages"
+                        Tooltip="@($"{(_showHidden ? "Leave out" : "Show")} the {_hiddenCount} page{(_hiddenCount == 1 ? "" : "s")} hidden in {Area.Name}")"
+                        aria-pressed="@(_showHidden ? "true" : "false")" @onclick="ToggleHidden" />
+        }
+        <IconButton Icon="IconName.Plus" Label="@($"Add pages to {Area.Name}")" Tooltip="Add pages" @onclick="() => Actions.AddPages(Area, FocusAddAsync)" @ref="_add" />
+    </div>
+
+    @* Drawn once the page is interactive: until then it would be empty, and its spacers are styled with a style attribute
+       the policy blocks. *@
+    <div class="tree">
+        @if (RendererInfo.IsInteractive && _loaded)
+        {
+            @if (_items.Count == 0)
+            {
+                <p class="none">No pages yet. Add some with +.</p>
+            }
+            else
+            {
+                <MarginTree @ref="_tree" TreeId="@($"area-{Area.Id}")" Label="@($"Pages in {Area.Name}")" Items="_items" OpenId="OpenPageId" OnOpen="Open">
+                    <Actions Context="item">
+                        @if (_nodes.GetValueOrDefault(item.Id) is { } node)
+                        {
+                            <AreaPageMenu Page="node.Page" Area="Area" State="node.State" ReturnFocus="() => FocusRowAsync(node.Page.Id)" />
+                        }
+                    </Actions>
+                </MarginTree>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private MarginTree? _tree;
+    private IconButton? _add;
+    private Dictionary<Guid, AreaPageNode> _nodes = [];
+    private IReadOnlyList<MarginTreeItem> _items = [];
+    private Guid _loadedFor;
+    private int _taskCount;
+    private int _hiddenCount;
+    private bool _showHidden;
+    private bool _loaded;
+
+    [Parameter, EditorRequired]
+    public Area Area { get; set; } = default!;
+
+    /// <summary>The page that is open in the area, if one is. Otherwise its open tasks are.</summary>
+    [Parameter]
+    public Guid? OpenPageId { get; set; }
+
+    private bool TasksOpen => OpenPageId is null;
+
+    protected override void OnInitialized()
+    {
+        Actions.PagesChanged += OnChanged;
+        PageActions.PagesChanged += OnChanged;
+        Changes.Changed += OnTasksChangedAsync;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The area's tree is read again for another area or after a change, not each time the page draws this.
+        if (_loadedFor != Area.Id)
+        {
+            _loadedFor = Area.Id;
+            _showHidden = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var tree = await Pages.GetAreaTreeAsync(Area.Id, includeHidden: true);
+        var nodes = PageService.Flatten(tree).ToList();
+        _nodes = nodes.ToDictionary(node => node.Page.Id);
+        _hiddenCount = nodes.Count(node => !node.IsShown);
+        _showHidden &= _hiddenCount > 0;
+        _items = [.. nodes.Where(node => _showHidden || node.IsShown).Select(Describe)];
+        _taskCount = (await Tasks.FindAsync(TaskViews.OpenIn(Area.Id))).Count;
+        _loaded = true;
+    }
+
+    // A hidden page, and a page inside one, are still here but out of the way.
+    private static MarginTreeItem Describe(AreaPageNode node) =>
+        new(node.Page.Id, node.Page.ParentId, node.Page.Title, node.IsShown ? null : IconName.EyeOff, Muted: !node.IsShown, Italic: !node.IsShown);
+
+    private async Task ToggleHidden()
+    {
+        _showHidden = !_showHidden;
+        await LoadAsync();
+    }
+
+    private void Open(Guid id) => Navigation.NavigateTo($"areas/{Area.Id}/pages/{id}");
+
+    private ValueTask FocusRowAsync(Guid id) => _tree?.FocusItemAsync(id) ?? ValueTask.CompletedTask;
+
+    private ValueTask FocusAddAsync() => _add?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private Task OnTasksChangedAsync() => InvokeAsync(async () =>
+    {
+        _taskCount = (await Tasks.FindAsync(TaskViews.OpenIn(Area.Id))).Count;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Actions.PagesChanged -= OnChanged;
+        PageActions.PagesChanged -= OnChanged;
+        Changes.Changed -= OnTasksChangedAsync;
+    }
+}

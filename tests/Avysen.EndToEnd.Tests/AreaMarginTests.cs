@@ -1,0 +1,207 @@
+using Avysen.Core.Areas;
+using Avysen.Core.Pages;
+using Avysen.Core.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Playwright;
+
+namespace Avysen.EndToEnd.Tests;
+
+/// <summary>An Area's margin (#197) in a real browser: adding, hiding, removing and opening the pages it holds.</summary>
+public class AreaMarginTests
+{
+    [Test]
+    public async Task Adding_a_page_brings_the_pages_inside_it_and_opening_one_keeps_the_margin()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        var renovation = await pages.CreateAsync("Home renovation");
+        var bathroom = await pages.CreateAsync("Bathroom", renovation.Id);
+        await pages.CreateAsync("Tile options", bathroom.Id);
+        await pages.CreateAsync("Alarm codes");
+        await host.OpenAsync($"/areas/{home.Id}");
+        await Assertions.Expect(host.Page.GetByText("No pages yet.")).ToBeVisibleAsync();
+
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Add pages to Home" }).ClickAsync();
+        var dialog = host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Add pages to Home" });
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(4);
+
+        // Bathroom alone brings itself and Tile options, not Home renovation.
+        await dialog.GetByRole(AriaRole.Treeitem, new() { Name = "Bathroom", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem, new() { Name = "Bathroom, Added" })).ToHaveAttributeAsync("aria-selected", "true");
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem, new() { Name = "Tile options, Included" })).ToHaveAttributeAsync("aria-selected", "true");
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem, new() { Name = "Home renovation", Exact = true })).ToHaveAttributeAsync("aria-selected", "false");
+
+        // Find a page narrows the tree, and any page at any level can be chosen.
+        await dialog.GetByRole(AriaRole.Searchbox, new() { Name = "Find a page" }).FillAsync("alarm");
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(1);
+        await dialog.GetByRole(AriaRole.Treeitem, new() { Name = "Alarm codes", Exact = true }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+
+        var margin = host.Page.Locator(".area-margin");
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync(["Alarm codes", "Bathroom", "Tile options"]);
+
+        // Opening a page shows it beside the margin, the Area first in its breadcrumb, and the margin stays.
+        await host.Page.EvaluateAsync("() => { window.__margin = document.querySelector('.area-margin'); }");
+        await margin.GetByRole(AriaRole.Treeitem, new() { Name = "Tile options", Exact = true }).ClickAsync();
+
+        await host.Page.WaitForURLAsync($"**/areas/{home.Id}/pages/**");
+        await Assertions.Expect(host.Page).ToHaveTitleAsync("Tile options · Avysen");
+        await Assertions.Expect(host.Page.Locator(".breadcrumbs a")).ToHaveTextAsync(["Home", "Bathroom"]);
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem, new() { Name = "Tile options", Exact = true })).ToHaveAttributeAsync("aria-selected", "true");
+        await Assert.That(await host.Page.EvaluateAsync<bool>("() => window.__margin === document.querySelector('.area-margin')")).IsTrue();
+
+        // Open tasks takes the screen back.
+        await margin.GetByRole(AriaRole.Link, new() { Name = "Open tasks" }).ClickAsync();
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Heading, new() { Name = "Home", Level = 1 })).ToBeVisibleAsync();
+        await Assert.That(await host.Page.EvaluateAsync<bool>("() => window.__margin === document.querySelector('.area-margin')")).IsTrue();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Typing_quickly_in_the_Add_pages_field_loses_no_key_and_keeps_the_order()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        const string Typed = "planting plan for the vegetable patch behind the shed";
+        await pages.CreateAsync(Typed);
+        await pages.CreateAsync("Alarm codes");
+        await host.OpenAsync($"/areas/{home.Id}");
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Add pages to Home" }).ClickAsync();
+        var dialog = host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Add pages to Home" });
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(2);
+        var find = dialog.GetByRole(AriaRole.Searchbox, new() { Name = "Find a page" });
+
+        // Every key as fast as the browser sends them, each answered by the page after the next has been typed.
+        await find.PressSequentiallyAsync(Typed, new() { Delay = 0 });
+
+        await Assertions.Expect(find).ToHaveValueAsync(Typed);
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync([Typed]);
+        await Task.Delay(300);
+        await Assertions.Expect(find).ToHaveValueAsync(Typed);
+    }
+
+    [Test]
+    public async Task Hiding_a_page_leaves_it_out_until_the_eye_shows_it_and_Show_brings_it_back()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        var renovation = await pages.CreateAsync("Home renovation");
+        var bathroom = await pages.CreateAsync("Bathroom", renovation.Id);
+        await pages.CreateAsync("Tile options", bathroom.Id);
+        await pages.AddToAreaAsync(renovation, home.Id);
+        await host.OpenAsync($"/areas/{home.Id}");
+        var margin = host.Page.Locator(".area-margin");
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(3);
+        await Assertions.Expect(margin.GetByRole(AriaRole.Button, new() { Name = "Show hidden pages" })).ToHaveCountAsync(0);
+
+        await OpenMenuAsync(margin, "Bathroom");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Hide in Home" }).ClickAsync();
+
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync(["Home renovation"]);
+        var eye = margin.GetByRole(AriaRole.Button, new() { Name = "Show hidden pages" });
+        await Assertions.Expect(eye).ToHaveAttributeAsync("aria-pressed", "false");
+
+        await eye.ClickAsync();
+
+        await Assertions.Expect(eye).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync(["Home renovation", "Bathroom", "Tile options"]);
+        await Assertions.Expect(margin.Locator(".title.italic.muted")).ToHaveTextAsync(["Bathroom", "Tile options"]);
+
+        await OpenMenuAsync(margin, "Bathroom");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Show in Home" }).ClickAsync();
+
+        await Assertions.Expect(margin.Locator(".title.italic")).ToHaveCountAsync(0);
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(3);
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Removing_an_added_page_takes_it_and_the_pages_it_brought_out_of_the_area()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        var renovation = await pages.CreateAsync("Home renovation");
+        await pages.CreateAsync("Bathroom", renovation.Id);
+        await pages.AddToAreaAsync(renovation, home.Id);
+        await host.OpenAsync($"/areas/{home.Id}");
+        var margin = host.Page.Locator(".area-margin");
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(2);
+
+        await OpenMenuAsync(margin, "Home renovation");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Remove from Home" }).ClickAsync();
+
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(0);
+        await Assertions.Expect(host.Page.GetByText("No pages yet.")).ToBeVisibleAsync();
+        // The pages themselves are untouched.
+        await Assert.That((await pages.GetTreeAsync()).Single().Children.Single().Page.Title).IsEqualTo("Bathroom");
+    }
+
+    [Test]
+    public async Task The_open_tasks_show_each_tasks_date_at_the_end_of_its_row_and_the_margin_counts_them()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        await host.Services.GetRequiredService<AreaService>().CreateAsync("Garden", home.Id);
+        var tasks = host.Services.GetRequiredService<TaskService>();
+        var task = await tasks.CreateAsync("Mow the lawn", home.Id);
+        await tasks.RescheduleAsync(task, DateOnly.FromDateTime(DateTime.Now));
+        await tasks.CreateAsync("Fix the gate", home.Id);
+        await host.OpenAsync($"/areas/{home.Id}");
+
+        await Assertions.Expect(host.Page.Locator(".area-margin .open-tasks .count")).ToHaveTextAsync("2 open");
+        var row = host.Page.Locator(".task-row", new() { HasTextString = "Mow the lawn" });
+        await Assertions.Expect(row.Locator(".due")).ToHaveTextAsync("Today");
+        var title = await row.Locator(".title").BoundingBoxAsync();
+        var due = await row.Locator(".due").BoundingBoxAsync();
+        var rowBox = await row.BoundingBoxAsync();
+        await Assert.That(due!.X).IsGreaterThan(title!.X + title.Width - 1);
+        await Assert.That(due.X + due.Width).IsGreaterThan(rowBox!.X + rowBox.Width - 80);
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Heading, new() { Name = "Sub-areas" })).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task The_areas_menu_opens_over_the_title_beside_it_and_settings_can_be_chosen()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        await host.OpenAsync($"/areas/{home.Id}");
+
+        await host.Page.Locator(".area-margin").GetByRole(AriaRole.Button, new() { Name = "Actions for Home" }).ClickAsync();
+        // The menu reaches over the page's title, and still takes the click.
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Settings…" }).ClickAsync();
+
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Home settings" })).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task At_640_by_480_the_margin_is_a_drawer_and_choosing_a_page_closes_it()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        var plan = await pages.CreateAsync("Garden plan");
+        await pages.AddToAreaAsync(plan, home.Id);
+        await host.Page.SetViewportSizeAsync(640, 480);
+        await host.OpenAsync($"/areas/{home.Id}");
+
+        var toggle = host.Page.GetByRole(AriaRole.Button, new() { Name = "Home", Exact = true });
+        await toggle.ClickAsync();
+        await host.Page.GetByRole(AriaRole.Treeitem, new() { Name = "Garden plan", Exact = true }).ClickAsync();
+
+        await Assertions.Expect(host.Page).ToHaveTitleAsync("Garden plan · Avysen");
+        await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    // The buttons at the end of a row show while it is pointed at.
+    private static async Task OpenMenuAsync(ILocator margin, string title)
+    {
+        await margin.GetByRole(AriaRole.Treeitem, new() { Name = title, Exact = true }).HoverAsync();
+        await margin.GetByRole(AriaRole.Button, new() { Name = $"Actions for {title}" }).ClickAsync();
+    }
+}

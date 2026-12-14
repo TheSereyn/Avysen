@@ -1,0 +1,33 @@
+.add-pages {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.add-pages ::deep input {
+  width: 100%;
+}
+
+/* The tree scrolls on its own, so the dialog stays the size of its screen. */
+.tree {
+  height: min(18rem, 40vh);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.none,
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.none {
+  padding: var(--space-8) var(--space-12);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-8);
+}
