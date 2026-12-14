@@ -145,6 +145,14 @@ nav .foot {
     display: none;
   }
 
+  /* The rail holds no list that scrolls beneath the foot, so the foot is not kept in view: in a window too short for every
+     item the whole rail scrolls, and nothing is covered. */
+  nav .foot {
+    position: static;
+    margin-bottom: 0;
+    padding-block: 0;
+  }
+
   /* The label is still the accessible name. It shows beside the icon, on hover and focus. */
   .sidebar ::deep .sidebar-label {
     position: fixed;

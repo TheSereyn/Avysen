@@ -1,8 +1,17 @@
 // A resizable margin's width is the page's --margin-resized property, set here because a style attribute is blocked
 // by the Content Security Policy but a style set by script is not. Dragging is here too, since it needs the pointer
 // captured and follows it faster than a round trip to the server could. The keys and double-click are Blazor's.
+//
+// The width is kept in pixels at the default text size, and set in rem, so that the margin grows with the text in it: at
+// 200% text a 270 px margin would be a title's width of a few characters.
 
 const property = "--margin-resized";
+const defaultTextSize = 16;
+
+// How many pixels one at the default text size is now.
+function scale() {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) / defaultTextSize;
+}
 
 export function attach(separator, dotNet, minimum, maximum, width) {
   // The separator can be gone by the time this runs, if the user has moved on.
@@ -18,12 +27,13 @@ export function attach(separator, dotNet, minimum, maximum, width) {
 
     const start = event.clientX;
     const from = Number(separator.getAttribute("aria-valuenow"));
+    const pixel = scale();
     let width = from;
     separator.setPointerCapture(event.pointerId);
     separator.focus({ preventScroll: true });
 
     const move = (moved) => {
-      width = Math.round(Math.min(maximum, Math.max(minimum, from + moved.clientX - start)));
+      width = Math.round(Math.min(maximum, Math.max(minimum, from + (moved.clientX - start) / pixel)));
       show(separator, width);
     };
     const stop = () => {
@@ -43,6 +53,6 @@ export function attach(separator, dotNet, minimum, maximum, width) {
 }
 
 export function show(separator, width) {
-  separator.closest(".page")?.style.setProperty(property, `${width}px`);
+  separator.closest(".page")?.style.setProperty(property, `${width / defaultTextSize}rem`);
   separator.setAttribute("aria-valuenow", String(width));
 }

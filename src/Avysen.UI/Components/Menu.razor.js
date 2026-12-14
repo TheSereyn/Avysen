@@ -1,5 +1,6 @@
 // A menu is fixed to the window so that nothing around its button can cut it off. This puts it just below the button,
-// level with its left edge, or above the button if there isn't room below, and keeps it inside the window. It sets the
+// level with its left edge, or above the button if there isn't room below, or over it if there is room on neither side,
+// and keeps it inside the window. It sets the
 // position from script because the Content Security Policy blocks style attributes but not styles set by script.
 
 const gap = 4;
@@ -35,13 +36,22 @@ function position(list, anchor) {
 
   const below = view.clientHeight - margin - button.bottom - gap;
   const above = button.top - margin - gap;
-  const useBelow = height <= below || below >= above;
-  const room = useBelow ? below : above;
-  const shown = Math.min(height, room);
+  const roomInWindow = view.clientHeight - 2 * margin;
 
-  // A menu taller than the room it has scrolls.
-  list.style.maxHeight = `${Math.max(room, 0)}px`;
-  list.style.top = `${useBelow ? button.bottom + gap : button.top - gap - shown}px`;
+  let top;
+  if (height <= below) {
+    top = button.bottom + gap;
+  } else if (height <= above) {
+    top = button.top - gap - height;
+  } else {
+    // Room on neither side, which is so for a menu opened low in a short window or with large text: it goes over its button,
+    // as far down as it can without leaving the window, rather than being cut short to the room beside it. Only a menu
+    // taller than the window itself scrolls, and then it has all of the window.
+    top = Math.max(margin, Math.min(button.bottom + gap, view.clientHeight - margin - height));
+  }
+
+  list.style.maxHeight = `${Math.max(roomInWindow, 0)}px`;
+  list.style.top = `${top}px`;
   list.style.left = `${Math.max(margin, Math.min(button.left, view.clientWidth - margin - width))}px`;
 }
 
