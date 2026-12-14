@@ -25,8 +25,8 @@
     private bool _saving;
     private TaskCompletionSource _saved = new();
 
-    // Done once the island has mounted, or can't be: a change can reach .NET before the call that mounts it has come back.
-    private readonly TaskCompletionSource _mounted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // Done once the editor is ready (see IsReady), or never will be: a change can reach .NET before the call that mounts it has come back.
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _stopped;
     private bool _disposed;
 
@@ -48,6 +48,10 @@
     /// <summary>The root component registered for each kind of embed, by the editor's node name.</summary>
     [Parameter]
     public IReadOnlyDictionary<string, string> Embeds { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>Tells the page the document was changed by the user, before it is saved.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
 
     /// <summary>Tells the page the editor is ready, after it is mounted in the browser.</summary>
     [Parameter]
@@ -105,7 +109,22 @@
 
     /// <summary>The document as the editor has it now.</summary>
     public async Task<JsonElement> GetContentAsync() =>
-        _editor is null ? throw new InvalidOperationException("The editor isn't ready.") : await _editor.InvokeAsync<JsonElement>("getContent");
+        !IsReady ? throw new InvalidOperationException("The editor isn't ready.") : await _editor!.InvokeAsync<JsonElement>("getContent");
+
+    /// <summary>
+    /// Whether the editor is mounted in the browser and can be asked for its document or given the cursor, which it isn't for a
+    /// moment after the page opens. Saving waits for it, and <see cref="OnReady"/> says when it is.
+    /// </summary>
+    public bool IsReady => _editor is not null;
+
+    /// <summary>Puts the cursor in the document.</summary>
+    public async Task FocusAsync()
+    {
+        if (IsReady)
+        {
+            await _editor!.InvokeVoidAsync("focus");
+        }
+    }
 
     /// <summary>Replaces the document, without adding to the editor's undo history. It counts as saved.</summary>
     public async Task SetContentAsync(string content)
@@ -124,6 +143,7 @@
     public async Task Changed()
     {
         _dirty = true;
+        await OnChanged.InvokeAsync();
         if (_stopped || Save is null)
         {
             return;
@@ -211,12 +231,12 @@
     public async Task SaveNowAsync()
     {
         _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        if (_dirty && _editor is null)
+        if (_dirty && !IsReady)
         {
-            await _mounted.Task;
+            await _ready.Task;
         }
 
-        if (!_dirty || _stopped || _saving || Save is null || _editor is null)
+        if (!_dirty || _stopped || _saving || Save is null || !IsReady)
         {
             return;
         }
@@ -354,7 +374,7 @@
         }
         finally
         {
-            _mounted.TrySetResult();
+            _ready.TrySetResult();
         }
 
         await OnReady.InvokeAsync();
@@ -364,7 +384,7 @@
     {
         _disposed = true;
         _timer?.Dispose();
-        _mounted.TrySetResult();
+        _ready.TrySetResult();
         try
         {
             // What was typed in the last second is saved before the editor goes, such as when leaving the page.

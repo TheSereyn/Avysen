@@ -38,7 +38,7 @@ It runs entirely on the user's machine, with no account or server. Data stays lo
 | Organisation | Nested Areas. Projects (in an Area or standalone). Nested pages. Tags. Links and backlinks. Favourites. Archive and trash. |
 | Tasks | Title, notes, status, priority, due date, optional due time, tags, one level of subtasks. Inbox, Today, Upcoming, Overdue and Waiting views. Repeating tasks. Reminders. |
 | Projects | Project, up to two optional container levels (Group or Objective, in either order), Task, optional Subtask. List, board and outline views. Progress. Target date. Complete and archive. |
-| Documents | Block editor with slash commands, headings, lists, checklists, quotes, code, callouts, dividers, simple tables, images and file attachments, internal links. Live embeds: task list and single task. Page width setting. Built-in document types. |
+| Documents | Block editor with slash commands, headings, lists, checklists, quotes, code, callouts, dividers, simple tables, images and file attachments, internal links. Live embeds: task list and single task. Page width setting. Built-in templates to start a page from. |
 | Dashboards | Generated home pages for each Area and Project. User dashboards on a 12-column grid with a fixed widget set and size presets. |
 | Calendar | Timed and all-day events. Work blocks linked to tasks. Day, week and agenda views (month view if time allows). Task due dates and project target dates on the agenda. Repeating events. Reminders. |
 | Search and views | Full-text search across everything. Quick switcher (Ctrl+K). Saved task filters over a fixed set of fields. |
@@ -113,7 +113,7 @@ Test dataset: 10,000 tasks, 2,000 pages, 5,000 events and 1 GB of attachments, a
 
 Planned, in rough order, and not part of MVP work:
 
-1. Custom fields, custom document types and templates.
+1. Custom fields and custom templates.
 2. Richer views: OR filters, filters over pages and events, shared dashboard filters, free widget resizing, charts.
 3. Encrypted backups and backup to a chosen cloud folder.
 4. Markdown import.

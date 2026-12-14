@@ -11,17 +11,25 @@ public sealed class LibraryPage : Record
 {
     public const int TitleMaxLength = 500;
 
+    /// <summary>What a page with no title is called wherever its title is shown.</summary>
+    public const string UntitledTitle = "Untitled";
+
+    /// <summary>The page's title, which is empty until the user names it. Show <see cref="DisplayTitle"/> instead.</summary>
     public required string Title { get; set; }
+
+    /// <summary>The title to show: <see cref="Title"/>, or Untitled if the page has none.</summary>
+    public string DisplayTitle => Title.Length == 0 ? UntitledTitle : Title;
 
     /// <summary>The page this one sits under, or null for a top-level page.</summary>
     public Guid? ParentId { get; set; }
 
+    /// <summary>The template the page started from. It is kept for the record: nothing changes it after the page's first content.</summary>
     public DocumentType DocumentType { get; set; }
 
     public PageWidth Width { get; set; }
 }
 
-/// <summary>The built-in document types. Stored as these numbers; never renumber them.</summary>
+/// <summary>The built-in templates a page starts from, named document types in the database. Stored as these numbers; never renumber them.</summary>
 public enum DocumentType
 {
     Note = 0,
@@ -41,16 +49,6 @@ public enum PageWidth
 
 public static class PageLabels
 {
-    public static string Of(DocumentType type) => type switch
-    {
-        DocumentType.Note => "Note",
-        DocumentType.Reference => "Reference",
-        DocumentType.Meeting => "Meeting",
-        DocumentType.Journal => "Journal",
-        DocumentType.Decision => "Decision",
-        _ => type.ToString(),
-    };
-
     public static string Of(PageWidth width) => width switch
     {
         PageWidth.Readable => "Readable",

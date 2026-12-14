@@ -52,9 +52,21 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         return await context.PageContents.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(content => content.Id == pageId, cancellationToken);
     }
 
-    public async Task SaveContentAsync(PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken = default)
+    public Task SaveContentAsync(PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken = default) =>
+        SaveContentAsync(null, content, links, cancellationToken);
+
+    public Task StartFromTemplateAsync(LibraryPage page, PageContent content, CancellationToken cancellationToken = default) =>
+        SaveContentAsync(page, content, [], cancellationToken);
+
+    /// <summary>Saves the content and the links found in it, and with them the page, if one is given, in one transaction.</summary>
+    private async Task SaveContentAsync(LibraryPage? page, PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        if (page is not null)
+        {
+            context.Pages.Update(page);
+        }
+
         var adding = content.Revision == 0;
         if (adding)
         {

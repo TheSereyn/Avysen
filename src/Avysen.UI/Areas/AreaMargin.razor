@@ -112,7 +112,7 @@
 
     // A hidden page, and a page inside one, are still here but out of the way.
     private static MarginTreeItem Describe(AreaPageNode node) =>
-        new(node.Page.Id, node.Page.ParentId, node.Page.Title, node.IsShown ? null : IconName.EyeOff, Muted: !node.IsShown, Italic: !node.IsShown);
+        new(node.Page.Id, node.Page.ParentId, node.Page.DisplayTitle, node.IsShown ? null : IconName.EyeOff, Muted: !node.IsShown, Italic: !node.IsShown);
 
     private async Task ToggleHidden()
     {

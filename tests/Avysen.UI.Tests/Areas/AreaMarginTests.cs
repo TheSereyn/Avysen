@@ -425,7 +425,7 @@ public class AreaMarginTests
         screen.FindAll("[role=menuitem]").Single(item => item.TextContent.Trim() == "New page inside").Click();
 
         var created = (await context.Pages.GetAreaTreeAsync(home.Id)).Single().Children.Single();
-        await Assert.That(created.Page.Title).IsEqualTo("Untitled");
+        await Assert.That((created.Page.Title, created.Page.DisplayTitle)).IsEqualTo(("", "Untitled"));
         await Assert.That(created.State).IsEqualTo(AreaPageState.Included);
         await Assert.That(context.CurrentUri).EndsWith($"/areas/{home.Id}/pages/{created.Page.Id}");
         screen.WaitForState(() => Titles(screen).Count() == 2);

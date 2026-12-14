@@ -23,7 +23,7 @@
                 <Actions Context="item">
                     @if (_byId.GetValueOrDefault(item.Id) is { } page)
                     {
-                        <IconButton Icon="IconName.Plus" Label="@($"New page inside {page.Title}")" Tooltip="New page inside" @onclick="() => Actions.NewPageAsync(page.Id)" />
+                        <IconButton Icon="IconName.Plus" Label="@($"New page inside {page.DisplayTitle}")" Tooltip="New page inside" @onclick="() => Actions.NewPageAsync(page.Id)" />
                         <PageMenu Page="page" ReturnFocus="() => FocusRowAsync(page.Id)" />
                     }
                 </Actions>
@@ -64,7 +64,7 @@
         {
             _builtFrom = Tree;
             var nodes = PageService.Flatten(Tree).ToList();
-            _all = [.. nodes.Select(node => new MarginTreeItem(node.Page.Id, node.Page.ParentId, node.Page.Title))];
+            _all = [.. nodes.Select(node => new MarginTreeItem(node.Page.Id, node.Page.ParentId, node.Page.DisplayTitle))];
             _byId = nodes.ToDictionary(node => node.Page.Id, node => node.Page);
             _shown = Filtering ? Filter() : _all;
         }

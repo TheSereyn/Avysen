@@ -40,6 +40,9 @@ internal sealed class TestEditor
     /// <summary>Makes reading the document back fail, as when its stream never arrives.</summary>
     public void Fails() => _handle.Setup<IJSStreamReference>("getContentBytes").SetException(new TimeoutException("The stream didn't arrive."));
 
+    /// <summary>The times the page put the cursor in the editor.</summary>
+    public int Focuses => _handle.Invocations.Count(invocation => invocation.Identifier == "focus");
+
     /// <summary>The times the page asked the editor for its document.</summary>
     public int Reads => _handle.Invocations["getContentBytes"].Count;
 

@@ -30,6 +30,18 @@ public sealed class PageExportTests : IDisposable
     }
 
     [Test]
+    public async Task A_page_with_no_title_exports_as_Untitled()
+    {
+        var services = await ServicesAsync();
+        var page = await services.Pages.CreateAsync("");
+
+        var path = await services.Export.ExportAsync(page, _chosen);
+
+        await Assert.That(path).IsEqualTo(Path.Combine(_chosen, "Untitled.md"));
+        await Assert.That(await File.ReadAllTextAsync(path)).StartsWith("# Untitled");
+    }
+
+    [Test]
     public async Task A_page_exports_with_its_files_beside_it_and_its_embeds_as_snapshots()
     {
         var services = await ServicesAsync();

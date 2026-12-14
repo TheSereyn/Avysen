@@ -144,6 +144,10 @@ public static partial class DocumentSchema
     /// <summary>An empty document: one empty paragraph, as the editor makes one.</summary>
     public static DocumentNode Empty() => new() { Type = "doc", Content = [new DocumentNode { Type = "paragraph" }] };
 
+    /// <summary>Whether a document holds nothing: no blocks, or only empty paragraphs.</summary>
+    public static bool IsEmpty(DocumentNode document) =>
+        document.Content is null || document.Content.All(block => block.Type == "paragraph" && (block.Content is null || block.Content.Count == 0));
+
     /// <summary>A paragraph of plain text, or of a web link to <paramref name="href"/> showing the text.</summary>
     public static DocumentNode Paragraph(string text, string? href = null) => new()
     {

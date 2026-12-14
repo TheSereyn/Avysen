@@ -108,7 +108,7 @@ public class PagesMarginTests
         screen.Find("button[aria-label='New page']").Click();
 
         var made = (await context.Pages.GetTreeAsync()).Single().Page;
-        await Assert.That(made.Title).IsEqualTo("Untitled");
+        await Assert.That((made.Title, made.DisplayTitle)).IsEqualTo(("", "Untitled"));
         await Assert.That(made.ParentId).IsNull();
         await Assert.That(context.CurrentUri).EndsWith($"/pages/{made.Id}");
     }

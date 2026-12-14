@@ -2,7 +2,7 @@
 
 @* The ⋯ menu of a page in the tree. Archive and Delete happen at once, with a toast to undo them. Where the page is in an
    Area's margin, its Area actions come first, above a divider. *@
-<Menu Label="@($"Actions for {Page.Title}")" Tooltip="More" @attributes="Passed" @ref="_menu">
+<Menu Label="@($"Actions for {Page.DisplayTitle}")" Tooltip="More" @attributes="Passed" @ref="_menu">
     @if (Before is not null)
     {
         @Before

@@ -10,7 +10,7 @@ Avysen is a personal, local-first desktop app for Linux and Windows. Today it ca
 - **Inbox.** Turn captures into tasks or pages, or discard them.
 - **Tasks.** Status, priority, due date and time, notes and subtasks, in Today, Upcoming, Overdue, Waiting and All tasks views.
 - **Areas.** Group tasks into nested areas, each with a colour.
-- **Pages.** Write pages in one nested tree; they save as you type. Format with Markdown shortcuts or the slash menu, and add tables, images and files. Each page has a width and a document type with a starter template.
+- **Pages.** Write pages in one nested tree; they save as you type. Format with Markdown shortcuts or the slash menu, and add tables, images and files. Each page has a width, and a new page can start from a template.
 - **Live tasks in pages.** Show a filtered task list or a single task inside a page, and tick tasks there.
 - **Links and backlinks.** Type `[[` to link to a page or an area; each page lists the pages that link to it.
 - **Markdown export.** Save a page as a Markdown file.

@@ -23,7 +23,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         return pages
             .Select(page => (Page: page, Edited: contentEdited.TryGetValue(page.Id, out var edited) && edited > page.UpdatedAt ? edited : page.UpdatedAt))
             .OrderByDescending(entry => entry.Edited)
-            .ThenBy(entry => entry.Page.Title, AreaService.NameOrder)
+            .ThenBy(entry => entry.Page.DisplayTitle, AreaService.NameOrder)
             .ThenBy(entry => entry.Page.CreatedAt).ThenBy(entry => entry.Page.Id)
             .Take(count)
             .Select(entry => entry.Page)
@@ -35,14 +35,15 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         store.FindAsync(id, cancellationToken);
 
     /// <summary>
-    /// Creates a page, at the top level or under another page, with its type's starter template as its content.
-    /// A page made under another is in the Areas that page is in, as any page inside it is.
+    /// Creates a page, at the top level or under another page, with the template it starts from as its content.
+    /// A page made under another is in the Areas that page is in, as any page inside it is. A page can start with
+    /// no title, which is shown as Untitled until it is named.
     /// </summary>
     public async Task<LibraryPage> CreateAsync(string title, Guid? parentId = null, DocumentType type = DocumentType.Note, CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(type))
         {
-            throw new RuleException("That isn't a document type.");
+            throw new RuleException("That isn't a template.");
         }
 
         if (parentId is { } id && (await store.ListAsync(cancellationToken)).All(page => page.Id != id))
@@ -50,7 +51,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
             throw new RuleException("The page to put it in no longer exists.");
         }
 
-        var created = new LibraryPage { Title = ValidTitle(title), ParentId = parentId, DocumentType = type };
+        var created = new LibraryPage { Title = CheckedTitle(title), ParentId = parentId, DocumentType = type };
         var content = DocumentTemplates.For(type) is { } template
             ? new PageContent { SchemaVersion = DocumentSchema.Version, Json = DocumentSchema.Write(template) }
             : null;
@@ -67,7 +68,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
     public async Task<(LibraryPage Page, PageContent Content, IReadOnlyList<AreaPageEntry> Areas)> PrepareAsync(
         string title, Guid? areaId, DocumentNode document, CancellationToken cancellationToken = default)
     {
-        var page = new LibraryPage { Title = ValidTitle(title), DocumentType = DocumentType.Note };
+        var page = new LibraryPage { Title = CheckedTitle(title, required: true), DocumentType = DocumentType.Note };
         if (areaId is { } id && (await areas.ListAsync(cancellationToken)).All(area => area.Id != id))
         {
             throw new RuleException("That area no longer exists.");
@@ -80,30 +81,49 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         return (page, new PageContent { SchemaVersion = DocumentSchema.Version, Json = json }, entries);
     }
 
+    /// <summary>Renames a page. An empty title makes it untitled again.</summary>
     public async Task RenameAsync(LibraryPage page, string title, CancellationToken cancellationToken = default)
     {
-        var validTitle = ValidTitle(title);
+        var validTitle = CheckedTitle(title);
         var previous = page.Title;
         page.Title = validTitle;
         await SaveOrRevertAsync([page], () => page.Title = previous, cancellationToken);
     }
 
-    /// <summary>Sets the page's document type. The type is a label: the page's content stays as it is.</summary>
-    public async Task SetTypeAsync(LibraryPage page, DocumentType type, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Fills a page that has no content with a template's, and records the template the page started from, in one
+    /// transaction. A page can only start from a template while it is empty, so what is written is never replaced.
+    /// </summary>
+    /// <exception cref="RuleException">The page already has content, or there is no such template.</exception>
+    /// <exception cref="RecordConflictException">The page or its content was changed since it was read; nothing was saved.</exception>
+    public async Task StartFromTemplateAsync(LibraryPage page, DocumentType template, CancellationToken cancellationToken = default)
     {
-        if (!Enum.IsDefined(type))
+        if (!Enum.IsDefined(template))
         {
-            throw new RuleException("That isn't a document type.");
+            throw new RuleException("That isn't a template.");
         }
 
-        if (type == page.DocumentType)
+        var content = await store.FindContentAsync(page.Id, cancellationToken);
+        if (content is not null && !DocumentSchema.IsEmpty(ReadContent(content)))
         {
-            return;
+            throw new RuleException("This page already has content, so it can't start from a template.");
         }
 
-        var previous = page.DocumentType;
-        page.DocumentType = type;
-        await SaveOrRevertAsync([page], () => page.DocumentType = previous, cancellationToken);
+        var starting = DocumentTemplates.For(template);
+        content ??= new PageContent { Id = page.Id, Json = "" };
+        var (previousJson, previousVersion, previousType) = (content.Json, content.SchemaVersion, page.DocumentType);
+        content.Json = DocumentSchema.Write(starting ?? DocumentSchema.Empty());
+        content.SchemaVersion = DocumentSchema.Version;
+        page.DocumentType = template;
+        try
+        {
+            await store.StartFromTemplateAsync(page, content, cancellationToken);
+        }
+        catch
+        {
+            (content.Json, content.SchemaVersion, page.DocumentType) = (previousJson, previousVersion, previousType);
+            throw;
+        }
     }
 
     /// <summary>Sets how wide the page's content is drawn.</summary>
@@ -244,7 +264,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         var typed = query.Trim();
         var pages = (await store.ListAsync(cancellationToken))
             .Where(page => page.Id != fromPageId)
-            .Select(page => new LinkTarget(RecordKind.Page, page.Id, page.Title, LinkTargetState.Live));
+            .Select(page => new LinkTarget(RecordKind.Page, page.Id, page.DisplayTitle, LinkTargetState.Live));
         var areaTargets = (await areas.ListAsync(cancellationToken))
             .Select(area => new LinkTarget(RecordKind.Area, area.Id, area.Name, LinkTargetState.Live));
         return pages.Concat(areaTargets)
@@ -277,7 +297,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
                 : liveAreas.GetValueOrDefault(id) ?? await areas.FindAsync(id, cancellationToken);
             var title = record switch
             {
-                LibraryPage page => page.Title,
+                LibraryPage page => page.DisplayTitle,
                 Area area => area.Name,
                 _ => "",
             };
@@ -308,7 +328,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
 
         return (await store.ListAsync(cancellationToken))
             .Where(source => sources.Contains(source.Id))
-            .OrderBy(source => source.Title, AreaService.NameOrder)
+            .OrderBy(source => source.DisplayTitle, AreaService.NameOrder)
             .ThenBy(source => source.CreatedAt).ThenBy(source => source.Id)
             .ToList();
     }
@@ -394,7 +414,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
 
         IReadOnlyList<PageNode> Level(Guid? parentId, int depth) =>
             children[parentId]
-                .OrderBy(page => page.Title, AreaService.NameOrder)
+                .OrderBy(page => page.DisplayTitle, AreaService.NameOrder)
                 .ThenBy(page => page.CreatedAt).ThenBy(page => page.Id)
                 .Where(page => onPath.Add(page.Id))
                 .Select(page =>
@@ -408,10 +428,10 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         return Level(null, 0);
     }
 
-    private static string ValidTitle(string title)
+    private static string CheckedTitle(string title, bool required = false)
     {
         var trimmed = title.Trim();
-        if (trimmed.Length == 0)
+        if (required && trimmed.Length == 0)
         {
             throw new RuleException("A page needs a title.");
         }

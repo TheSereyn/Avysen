@@ -132,7 +132,7 @@ public class PagesMarginTests
         // Both pages are titled "Untitled", so the new one inside Garden is found by its ID.
         var tree = await pages.GetTreeAsync();
         var inside = tree.Single(node => node.Page.Id == garden.Id).Children.Single().Page;
-        await Assert.That(inside.Title).IsEqualTo("Untitled");
+        await Assert.That(inside.Title).IsEqualTo("");
         await Assertions.Expect(host.Page.Locator($"[role=treeitem][data-id='{inside.Id}']")).ToHaveAttributeAsync("aria-selected", "true");
         await Assertions.Expect(host.Page.Locator("[role=treeitem][aria-selected=true]")).ToHaveCountAsync(1);
     }

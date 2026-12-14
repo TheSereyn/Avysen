@@ -45,7 +45,7 @@
     }
     else if (AreaId is not null && _areaNode is not null && _node is not null && !_areaPages.ContainsKey(_node.Page.Id))
     {
-        <PageHeader Title="@_node.Page.Title" />
+        <PageHeader Title="@_node.Page.DisplayTitle" />
         <p>This page isn't in @_areaNode.Area.Name. <a href="@($"pages/{_node.Page.Id}")">Open it from Pages</a> or <a href="@($"areas/{AreaId}")">go back to @_areaNode.Area.Name</a>.</p>
     }
     else if (Id is null)
@@ -63,7 +63,7 @@
                     @foreach (var recent in _recent)
                     {
                         <li>
-                            <a href="@($"pages/{recent.Id}")">@recent.Title</a>
+                            <a href="@($"pages/{recent.Id}")">@recent.DisplayTitle</a>
                             @if (PathTo(recent) is { Length: > 0 } path)
                             {
                                 <span class="path">in @path</span>
@@ -82,7 +82,7 @@
     else if (_node is not null)
     {
         var shownPage = _node.Page;
-        <PageHeader Title="@shownPage.Title" Summary="@SummaryLine(shownPage)">
+        <PageHeader Title="@shownPage.DisplayTitle" Summary="@SummaryLine(shownPage)">
             <Breadcrumbs>
                 @if (_areaNode is { } openedFrom)
                 {
@@ -95,12 +95,12 @@
                 @foreach (var ancestor in PageService.AncestorsOf(shownPage.Id, _tree).Where(ancestor => _areaNode is null || _areaPages.ContainsKey(ancestor.Id)))
                 {
                     <span aria-hidden="true">/</span>
-                    <a href="@PageHref(ancestor.Id)">@ancestor.Title</a>
+                    <a href="@PageHref(ancestor.Id)">@ancestor.DisplayTitle</a>
                 }
             </Breadcrumbs>
             <TitleField>
-                <TextInput id="page-title" aria-label="Title" maxlength="@LibraryPage.TitleMaxLength"
-                           @bind-Value="_title" @bind-Value:after="RenameAsync" />
+                <TextInput id="page-title" aria-label="Title" placeholder="@LibraryPage.UntitledTitle" maxlength="@LibraryPage.TitleMaxLength"
+                           @bind-Value="_title" @bind-Value:after="RenameAsync" @ref="_titleInput" />
             </TitleField>
         </PageHeader>
 
@@ -120,8 +120,14 @@
             <DocumentEditor @key="_content" @ref="_editor" Content="@document" Label="Content" Width="shownPage.Width" Save="_save" OnTooLarge="ShowTooLarge"
                             LinkTargets="_linkTargets" FindLinkTargets="FindLinkTargetsAsync" DescribeLinkTarget="DescribeLinkTargetAsync"
                             Embeds="_embeds" PageAreaIds="_contextAreaIds" CreateTask="CreateTaskHereAsync"
-                            AttachFile="AttachFileAsync" FileTooLarge="ShowFileTooLarge"
+                            AttachFile="AttachFileAsync" FileTooLarge="ShowFileTooLarge" OnReady="EditorReadyAsync" OnChanged="EditorChanged"
                             StatusChanged="status => _saveStatus = status" />
+
+            @* Typing ends the offer, and it doesn't come back for what was typed and deleted. *@
+            @if (_offerTemplates)
+            {
+                <TemplateChoices OnChoose="ChooseTemplateAsync" />
+            }
         }
 
         @if (_creatingTask is not null)
@@ -135,7 +141,7 @@
                 <ul class="backlinks" aria-labelledby="backlinks-heading">
                     @foreach (var source in _backlinks)
                     {
-                        <li><a href="@($"pages/{source.Id}")">@source.Title</a></li>
+                        <li><a href="@($"pages/{source.Id}")">@source.DisplayTitle</a></li>
                     }
                 </ul>
             </Section>
@@ -218,6 +224,11 @@
     private Capture? _origin;
     private Func<ReadOnlyMemory<byte>, Task<DocumentSaveResult>>? _save;
     private DocumentEditor? _editor;
+    private TextInput? _titleInput;
+
+    // While the page has no content, the templates it can start from are offered under its title. Typing ends it.
+    private bool _offerTemplates;
+    private bool _focusEditorWhenReady;
     private DocumentSaveStatus _saveStatus;
     private string? _contentError;
     private ContentAction _contentAction;
@@ -263,7 +274,7 @@
     private string TitleText =>
         AreaId is not null && _loaded && _areaNode is null ? "Area not found"
         : ShowsArea ? _areaNode?.Area.Name ?? "Area"
-        : _node is { } node ? node.Page.Title
+        : _node is { } node ? node.Page.DisplayTitle
         : Id is not null && _loaded ? "Page not found"
         : "Pages";
 
@@ -291,6 +302,21 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A page just made from a row opens with the cursor in its title. It's asked for once the page's own details are shown.
+        if (_titleInput is not null && _node is { } shown && shown.Page.Id == Id && Actions.TakeNewPage(shown.Page.Id))
+        {
+            try
+            {
+                await _titleInput.FocusAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
     // Exporting the open page waits for what has been typed in it to be saved.
     private async Task<bool> SaveOpenPageAsync() => _editor is null || await _editor.SaveAllAsync();
 
@@ -300,7 +326,7 @@
         var titles = new List<string>();
         for (var parent = page.ParentId; parent is { } id && _pagesById.TryGetValue(id, out var above) && titles.Count < _pagesById.Count; parent = above.ParentId)
         {
-            titles.Insert(0, above.Title);
+            titles.Insert(0, above.DisplayTitle);
         }
 
         return string.Join(" / ", titles);
@@ -325,12 +351,14 @@
                 .Where(link => link.Link == LinkKind.Mention)
                 .Select(link => (link.Kind, link.Id)));
             _document = content.Json;
+            _offerTemplates = DocumentSchema.IsEmpty(read);
         }
         catch (InvalidDocumentException exception)
         {
             // Nothing is shown that could be saved over it.
             Logger.LogWarning("A page's stored content couldn't be opened: {Reason}", exception.Message);
             _document = null;
+            _offerTemplates = false;
             _contentError = "This page's content can't be opened, because it isn't in a form this version of Avysen can read. Nothing has been changed.";
         }
 
@@ -425,6 +453,48 @@
         _contextAreaIds = [.. _contextAreas.Select(area => area.Id)];
         _backlinks = await Pages.GetBacklinksAsync(page);
         _origin = await Captures.FindOriginAsync(page);
+    }
+
+    private void EditorChanged()
+    {
+        _offerTemplates = false;
+    }
+
+    private async Task EditorReadyAsync()
+    {
+        if (_focusEditorWhenReady && _editor is { IsReady: true })
+        {
+            _focusEditorWhenReady = false;
+            await _editor.FocusAsync();
+        }
+    }
+
+    /// <summary>
+    /// Fills the empty page with the template and shows it. Note is a blank page, which it already is, so choosing it only
+    /// puts the cursor in the page.
+    /// </summary>
+    private async Task ChooseTemplateAsync(DocumentTemplate template)
+    {
+        _focusEditorWhenReady = true;
+        if (template.Type != DocumentType.Note)
+        {
+            await RunAsync(page => Pages.StartFromTemplateAsync(page, template.Type));
+            if (_error is not null)
+            {
+                _focusEditorWhenReady = false;
+                return;
+            }
+
+            await ReloadContentAsync();
+        }
+
+        _offerTemplates = false;
+
+        // An editor that is still being mounted takes the cursor when it is ready.
+        if (template.Type == DocumentType.Note)
+        {
+            await EditorReadyAsync();
+        }
     }
 
     private Task RenameAsync() =>
