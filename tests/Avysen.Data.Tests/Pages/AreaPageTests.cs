@@ -392,11 +392,53 @@ public class AreaPageTests
         await pages.AddToAreaAsync(house, home.Id);
 
         await Assert.That(() => store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = house.Id, Kind = AreaPageKind.Hidden }], [], []))
-            .Throws<DbUpdateException>();
+            .Throws<RecordConflictException>();
         await Assert.That(() => store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = Guid.CreateVersion7(), PageId = house.Id }], [], []))
             .Throws<DbUpdateException>();
         await Assert.That(() => store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = Guid.CreateVersion7() }], [], []))
             .Throws<DbUpdateException>();
+    }
+
+    [Test]
+    public async Task Two_adds_of_the_same_page_overlapping_leave_one_entry_and_the_second_is_a_conflict()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, areas) = Services(database);
+        var store = new PageStore(database);
+        var home = await areas.CreateAsync("Home");
+        var house = await pages.CreateAsync("House");
+        // Both adds have read the Area as not holding the page, so both go on to insert it.
+        var first = new AreaPageEntry { AreaId = home.Id, PageId = house.Id, Kind = AreaPageKind.Added };
+        var second = new AreaPageEntry { AreaId = home.Id, PageId = house.Id, Kind = AreaPageKind.Added };
+
+        await store.SaveAreaEntriesAsync([first], [], []);
+        var conflict = await Assert.That(() => store.SaveAreaEntriesAsync([second], [], [])).Throws<RecordConflictException>();
+
+        await Assert.That(conflict!.RecordId).IsEqualTo(first.Id);
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT COUNT(*) FROM AreaPages")).IsEquivalentTo(["1"]);
+        // What the service does with that: the page is in the Area as wanted, so adding again is quiet.
+        await pages.AddToAreaAsync(house, home.Id);
+        await Assert.That(Describe(await pages.GetAreaTreeAsync(home.Id))).IsEquivalentTo(["House (Added)"]);
+    }
+
+    [Test]
+    public async Task Two_hides_of_the_same_page_overlapping_leave_one_entry_and_the_second_is_a_conflict()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, areas) = Services(database);
+        var store = new PageStore(database);
+        var home = await areas.CreateAsync("Home");
+        var house = await pages.CreateAsync("House");
+        var boiler = await pages.CreateAsync("Boiler", house.Id);
+        await pages.AddToAreaAsync(house, home.Id);
+
+        await store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = boiler.Id, Kind = AreaPageKind.Hidden }], [], []);
+        await Assert.That(() => store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = home.Id, PageId = boiler.Id, Kind = AreaPageKind.Hidden }], [], []))
+            .Throws<RecordConflictException>();
+
+        await Assert.That(TemporaryDatabase.Query(database.Location.DatabasePath, "SELECT COUNT(*) FROM AreaPages WHERE Kind = 1")).IsEquivalentTo(["1"]);
+        await pages.HideInAreaAsync(boiler, home.Id);
+        await Assert.That(Describe(await pages.GetAreaTreeAsync(home.Id, includeHidden: true))).IsEquivalentTo(["House (Added)", "  Boiler (Hidden)"], CollectionOrdering.Matching);
     }
 
     /// <summary>Each node of a tree as its title and state, indented by depth.</summary>

@@ -77,7 +77,7 @@ public sealed partial class PageService
 
     /// <summary>
     /// Adds a page to an Area, bringing the pages inside it. A page hidden in the Area is added instead. Adding a
-    /// page already added does nothing.
+    /// page already added does nothing, including when another add of it lands first.
     /// </summary>
     /// <exception cref="RuleException">The page or the Area isn't live.</exception>
     /// <exception cref="RecordConflictException">The page's entry in the Area was changed since; nothing was saved.</exception>
@@ -85,17 +85,29 @@ public sealed partial class PageService
     {
         await CheckLiveAsync(page, areaId, cancellationToken);
         var entry = (await store.ListAreaEntriesAsync(areaId, cancellationToken)).FirstOrDefault(entry => entry.PageId == page.Id);
-        switch (entry?.Kind)
+        try
         {
-            case AreaPageKind.Added:
-                return;
-            case AreaPageKind.Hidden:
-                entry.Kind = AreaPageKind.Added;
-                await store.SaveAreaEntriesAsync([], [entry], [], cancellationToken);
-                return;
-            default:
-                await store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = areaId, PageId = page.Id, Kind = AreaPageKind.Added }], [], [], cancellationToken);
-                return;
+            switch (entry?.Kind)
+            {
+                case AreaPageKind.Added:
+                    return;
+                case AreaPageKind.Hidden:
+                    entry.Kind = AreaPageKind.Added;
+                    await store.SaveAreaEntriesAsync([], [entry], [], cancellationToken);
+                    return;
+                default:
+                    await store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = areaId, PageId = page.Id, Kind = AreaPageKind.Added }], [], [], cancellationToken);
+                    return;
+            }
+        }
+        catch (RecordConflictException)
+        {
+            // Another add got there first, so the page is in the Area as wanted. Any other change is a real conflict.
+            var now = (await store.ListAreaEntriesAsync(areaId, cancellationToken)).FirstOrDefault(stored => stored.PageId == page.Id);
+            if (now?.Kind != AreaPageKind.Added)
+            {
+                throw;
+            }
         }
     }
 
@@ -123,15 +135,14 @@ public sealed partial class PageService
 
     /// <summary>
     /// Hides a page in an Area that a page above it brings it into, with the pages inside it, unless they are added
-    /// themselves. Hiding a hidden page does nothing.
+    /// themselves. Hiding a hidden page does nothing, including when another hide of it lands first.
     /// </summary>
     /// <exception cref="RuleException">The page isn't brought into the Area by a page above it, or isn't live, or the Area isn't.</exception>
     /// <exception cref="RecordConflictException">The page's entry in the Area was changed since; nothing was saved.</exception>
     public async Task HideInAreaAsync(LibraryPage page, Guid areaId, CancellationToken cancellationToken = default)
     {
         await CheckLiveAsync(page, areaId, cancellationToken);
-        var entries = await store.ListAreaEntriesAsync(areaId, cancellationToken);
-        var state = AreaMembership.StatesIn(await store.ListAllAsync(cancellationToken), entries).GetValueOrDefault(page.Id);
+        var state = await StateInAreaAsync(page, areaId, cancellationToken);
         switch (state)
         {
             case AreaPageState.Hidden:
@@ -141,7 +152,19 @@ public sealed partial class PageService
             case AreaPageState.None:
                 throw new RuleException("This page isn't in that area.");
             default:
-                await store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = areaId, PageId = page.Id, Kind = AreaPageKind.Hidden }], [], [], cancellationToken);
+                try
+                {
+                    await store.SaveAreaEntriesAsync([new AreaPageEntry { AreaId = areaId, PageId = page.Id, Kind = AreaPageKind.Hidden }], [], [], cancellationToken);
+                }
+                catch (RecordConflictException)
+                {
+                    // Another hide got there first, so the page is hidden as wanted. Any other change is a real conflict.
+                    if (await StateInAreaAsync(page, areaId, cancellationToken) != AreaPageState.Hidden)
+                    {
+                        throw;
+                    }
+                }
+
                 return;
         }
     }
@@ -156,6 +179,9 @@ public sealed partial class PageService
             await store.SaveAreaEntriesAsync([], [], [hidden], cancellationToken);
         }
     }
+
+    private async Task<AreaPageState> StateInAreaAsync(LibraryPage page, Guid areaId, CancellationToken cancellationToken) =>
+        AreaMembership.StatesIn(await store.ListAllAsync(cancellationToken), await store.ListAreaEntriesAsync(areaId, cancellationToken)).GetValueOrDefault(page.Id);
 
     private async Task CheckLiveAsync(LibraryPage page, Guid areaId, CancellationToken cancellationToken)
     {

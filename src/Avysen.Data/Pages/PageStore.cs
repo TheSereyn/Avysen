@@ -145,6 +145,25 @@ public sealed class PageStore(IDbContextFactory<AvysenDbContext> contextFactory)
         context.AreaPages.UpdateRange(changed);
         // Removing checks the revision too, so an entry changed since it was read conflicts rather than going.
         context.AreaPages.RemoveRange(removed);
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (added.Count > 0 && exception is not DbUpdateConcurrencyException)
+        {
+            // Someone else gave a page an entry in the Area since it was read as having none.
+            await using var check = await contextFactory.CreateDbContextAsync(cancellationToken);
+            var pageIds = added.Select(entry => entry.PageId).ToList();
+            var taken = await check.AreaPages.IgnoreQueryFilters().AsNoTracking()
+                .Where(stored => pageIds.Contains(stored.PageId))
+                .Select(stored => new { stored.Id, stored.AreaId, stored.PageId })
+                .ToListAsync(cancellationToken);
+            if (taken.FirstOrDefault(stored => added.Any(entry => entry.AreaId == stored.AreaId && entry.PageId == stored.PageId)) is { } duplicate)
+            {
+                throw new RecordConflictException(nameof(AreaPageEntry), duplicate.Id, exception);
+            }
+
+            throw;
+        }
     }
 }

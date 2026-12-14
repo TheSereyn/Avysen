@@ -52,7 +52,9 @@ public interface IPageStore
     Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesForPagesAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default);
 
     /// <summary>Adds, changes and removes Area entries in one transaction.</summary>
-    /// <exception cref="Records.RecordConflictException">An entry changed or removed was changed since it was read; nothing was saved.</exception>
+    /// <exception cref="Records.RecordConflictException">
+    /// An entry changed or removed was changed since it was read, or a page added already has an entry in the Area; nothing was saved.
+    /// </exception>
     Task SaveAreaEntriesAsync(
         IReadOnlyCollection<AreaPageEntry> added,
         IReadOnlyCollection<AreaPageEntry> changed,

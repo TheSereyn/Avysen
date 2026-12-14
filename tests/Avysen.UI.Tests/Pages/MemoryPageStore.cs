@@ -17,6 +17,12 @@ internal sealed class MemoryPageStore : IPageStore
     /// <summary>Makes the next content save fail as a database error would.</summary>
     public Exception? FailNextContentSave { get; set; }
 
+    /// <summary>When set, an Area entries save waits for it first, as a slow database would.</summary>
+    public Task? HoldAreaEntrySaves { get; set; }
+
+    /// <summary>How many Area entries saves have been asked for.</summary>
+    public int AreaEntrySaves { get; private set; }
+
     public IEnumerable<LibraryPage> All => _pages.Values.Select(Copy);
 
     public IEnumerable<AreaPageEntry> AreaEntries => _entries.Values.Select(Copy);
@@ -126,12 +132,18 @@ internal sealed class MemoryPageStore : IPageStore
     public Task<IReadOnlyList<AreaPageEntry>> ListAreaEntriesForPagesAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<AreaPageEntry>>(_entries.Values.Where(entry => pageIds.Contains(entry.PageId)).Select(Copy).ToList());
 
-    public Task SaveAreaEntriesAsync(
+    public async Task SaveAreaEntriesAsync(
         IReadOnlyCollection<AreaPageEntry> added,
         IReadOnlyCollection<AreaPageEntry> changed,
         IReadOnlyCollection<AreaPageEntry> removed,
         CancellationToken cancellationToken = default)
     {
+        AreaEntrySaves++;
+        if (HoldAreaEntrySaves is { } hold)
+        {
+            await hold;
+        }
+
         if (changed.Concat(removed).FirstOrDefault(entry => !_entries.TryGetValue(entry.Id, out var stored) || stored.Revision != entry.Revision) is { } stale)
         {
             throw new RecordConflictException(nameof(AreaPageEntry), stale.Id);
@@ -139,7 +151,7 @@ internal sealed class MemoryPageStore : IPageStore
 
         if (added.FirstOrDefault(entry => _entries.Values.Any(stored => stored.AreaId == entry.AreaId && stored.PageId == entry.PageId)) is { } duplicate)
         {
-            throw new InvalidOperationException($"Page {duplicate.PageId} already has an entry in area {duplicate.AreaId}.");
+            throw new RecordConflictException(nameof(AreaPageEntry), duplicate.Id);
         }
 
         foreach (var entry in removed)
@@ -159,8 +171,6 @@ internal sealed class MemoryPageStore : IPageStore
             entry.Revision = 1;
             _entries[entry.Id] = Copy(entry);
         }
-
-        return Task.CompletedTask;
     }
 
     /// <summary>Saves a page's content behind the caller's back, as another window would.</summary>
