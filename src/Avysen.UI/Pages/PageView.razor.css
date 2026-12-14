@@ -3,7 +3,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-4) var(--space-12);
   color: var(--muted);
   font-size: var(--size-small);
@@ -20,13 +19,15 @@
   overflow-wrap: anywhere;
 }
 
-.fact + .fact::before {
+/* The dot follows its item, so a line that wraps never starts with one. */
+.fact:not(:last-child)::after {
   content: "·" / "";
   margin-inline: var(--space-8);
 }
 
 .summary-line ::deep .width-button {
   flex: none;
+  margin-inline-start: auto;
   color: var(--muted);
 }
 
