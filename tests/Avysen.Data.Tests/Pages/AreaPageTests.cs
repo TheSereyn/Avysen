@@ -338,23 +338,25 @@ public class AreaPageTests
         var deleted = await areas.DeleteAsync(work);
 
         await Assert.That((await pages.ListAreasAsync(house)).Select(pageArea => pageArea.Area.Name)).IsEquivalentTo(["Allotment"]);
-        await Assert.That((await pages.FindContextAreaAsync(house))?.Id).IsEqualTo(allotment.Id);
+        await Assert.That((await pages.FindContextAreasAsync(house)).Select(area => area.Name)).IsEquivalentTo(["Allotment"]);
         await areas.UndoAsync(archived);
         await areas.UndoAsync(deleted);
         await Assert.That((await pages.ListAreasAsync(house)).Select(pageArea => pageArea.Area.Name))
             .IsEquivalentTo(["Allotment", "Home", "Work"], CollectionOrdering.Matching);
-        await Assert.That((await pages.FindContextAreaAsync(house))?.Id).IsEqualTo(allotment.Id);
+        await Assert.That((await pages.FindContextAreasAsync(house)).Select(area => area.Name))
+            .IsEquivalentTo(["Allotment", "Home", "Work"], CollectionOrdering.Matching);
+        await Assert.That((await pages.FindContextAreasAsync(house, work.Id)).Select(area => area.Name)).IsEquivalentTo(["Work"]);
     }
 
     [Test]
-    public async Task A_page_in_no_area_has_no_context_area()
+    public async Task A_page_in_no_area_has_no_context_areas()
     {
         using var database = await MigratedDatabaseAsync();
         var (pages, _) = Services(database);
         var house = await pages.CreateAsync("House");
 
         await Assert.That(await pages.ListAreasAsync(house)).IsEmpty();
-        await Assert.That(await pages.FindContextAreaAsync(house)).IsNull();
+        await Assert.That(await pages.FindContextAreasAsync(house)).IsEmpty();
     }
 
     [Test]

@@ -12,9 +12,9 @@ export interface EmbedComponents {
   taskQuery?: string;
 }
 
-/** What the page tells embeds about itself, such as the Area a task list's "this area" means. */
+/** What the page tells embeds about itself, such as the Areas a task list's "this area" means. */
 export interface EmbedContext {
-  pageAreaId?: string | null;
+  pageAreaIds?: string[];
 }
 
 // Each editor's mounted embeds, to tell them when what they know of the page changes.
@@ -291,7 +291,7 @@ export const TaskQuery = Node.create<TaskQueryOptions>({
       status: node.attrs['status'],
       due: node.attrs['due'],
       priority: node.attrs['priority'],
-      pageAreaId: context().pageAreaId ?? null,
+      pageAreaIds: context().pageAreaIds ?? [],
       embedKey: key,
     }));
   },

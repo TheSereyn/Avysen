@@ -65,15 +65,14 @@ public sealed partial class PageService
     }
 
     /// <summary>
-    /// The Area that "this area" means on a page, for its task list embeds, the tasks made in it and its export:
-    /// the first of its Areas by name, or null if it is in none.
+    /// The Areas that "this area" means on a page, for its task list embeds, the tasks made in it and its export:
+    /// see <see cref="AreaContext"/>.
     /// </summary>
-    public async Task<Area?> FindContextAreaAsync(LibraryPage page, CancellationToken cancellationToken = default) =>
-        ContextAreaOf(await ListAreasAsync(page, cancellationToken));
-
-    /// <inheritdoc cref="FindContextAreaAsync"/>
-    /// <param name="areas">The page's Areas, as <see cref="ListAreasAsync"/> gives them.</param>
-    public static Area? ContextAreaOf(IReadOnlyList<PageArea> areas) => areas.FirstOrDefault()?.Area;
+    /// <param name="page">The page.</param>
+    /// <param name="openedFromAreaId">The Area the page is opened from, or null when opened from Pages or exported.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public async Task<IReadOnlyList<Area>> FindContextAreasAsync(LibraryPage page, Guid? openedFromAreaId = null, CancellationToken cancellationToken = default) =>
+        AreaContext.Of(await ListAreasAsync(page, cancellationToken), openedFromAreaId);
 
     /// <summary>
     /// Adds a page to an Area, bringing the pages inside it. A page hidden in the Area is added instead. Adding a

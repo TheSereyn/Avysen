@@ -8,7 +8,7 @@ namespace Avysen.Core.Pages;
 /// </summary>
 public sealed record TaskListEmbed
 {
-    /// <summary>The page's own Area, whichever it is when the page is shown.</summary>
+    /// <summary>The page's Area, which is the one it is opened from, or all of its Areas from Pages (see <see cref="AreaContext"/>).</summary>
     public const string ThisArea = "this";
 
     public const string AnyArea = "any";
@@ -62,21 +62,27 @@ public sealed record TaskListEmbed
         _ => "any",
     };
 
-    /// <summary>The Area these settings list, given the page's own; null for any Area.</summary>
-    public Guid? AreaFor(Guid? pageAreaId) => Area switch
+    /// <summary>
+    /// The Areas these settings list, given the page's (see <see cref="AreaContext"/>): the page's for "this area",
+    /// the one chosen for an Area's ID, and none, which is any Area, for "any".
+    /// </summary>
+    public IReadOnlyList<Guid> AreasFor(IReadOnlyList<Guid> pageAreaIds) => Area switch
     {
-        AnyArea => null,
-        ThisArea => pageAreaId,
-        _ => Guid.Parse(Area),
+        AnyArea => [],
+        ThisArea => pageAreaIds,
+        _ => [Guid.Parse(Area)],
     };
 
     /// <summary>Whether these settings ask for the page's Area when the page has none, so there's nothing to list.</summary>
-    public bool NeedsPageArea(Guid? pageAreaId) => Area == ThisArea && pageAreaId is null;
+    public bool NeedsPageArea(IReadOnlyList<Guid> pageAreaIds) => Area == ThisArea && pageAreaIds.Count == 0;
 
-    /// <summary>What the list shows, in words: "Open tasks in Home and its sub-areas, due today, high priority".</summary>
-    /// <param name="pageAreaId">The Area of the page the list is on.</param>
+    /// <summary>
+    /// What the list shows, in words: "Open tasks in Home and its sub-areas, due today, high priority", or "in Home and
+    /// Work and their sub-areas" when the page's context is two Areas.
+    /// </summary>
+    /// <param name="pageAreaIds">The Areas of the page the list is on.</param>
     /// <param name="areaName">An Area's name by its ID, or null if it's gone.</param>
-    public string Describe(Guid? pageAreaId, Func<Guid, string?> areaName)
+    public string Describe(IReadOnlyList<Guid> pageAreaIds, Func<Guid, string?> areaName)
     {
         var what = Status switch
         {
@@ -85,10 +91,11 @@ public sealed record TaskListEmbed
             TaskListStatus.All => "Tasks",
             _ => "Open tasks",
         };
-        if (AreaFor(pageAreaId) is { } areaId)
+        if (AreasFor(pageAreaIds) is { Count: > 0 } listed)
         {
-            var name = areaName(areaId) ?? "an area that's gone";
-            what += SubAreas ? $" in {name} and its sub-areas" : $" in {name}";
+            var names = listed.Select(id => areaName(id) ?? "an area that's gone").ToList();
+            var name = names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+            what += SubAreas ? $" in {name} and {(names.Count == 1 ? "its" : "their")} sub-areas" : $" in {name}";
         }
         else if (Area == AnyArea)
         {
@@ -112,10 +119,10 @@ public sealed record TaskListEmbed
         return string.Join(", ", new[] { what, due, priority }.Where(part => part != ""));
     }
 
-    /// <summary>The task filter these settings mean on a page about <paramref name="pageAreaId"/>.</summary>
-    public TaskFilter ToFilter(Guid? pageAreaId) => new()
+    /// <summary>The task filter these settings mean on a page whose context is <paramref name="pageAreaIds"/>.</summary>
+    public TaskFilter ToFilter(IReadOnlyList<Guid> pageAreaIds) => new()
     {
-        AreaIds = AreaFor(pageAreaId) is { } areaId ? [areaId] : [],
+        AreaIds = [.. AreasFor(pageAreaIds)],
         IncludeSubAreas = SubAreas,
         Statuses = Status switch
         {
