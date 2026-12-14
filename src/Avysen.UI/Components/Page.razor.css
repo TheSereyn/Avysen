@@ -46,6 +46,16 @@
   outline: none;
 }
 
+/* The panel is a stacking context, so a menu in it is only as high as the panel, and its backdrop, which catches the
+   click that closes it, is under the separator, the sidebar and the window's strip. While one is open the panel is
+   above them all, under dialogs and toasts, so the menu takes every click and the click that closes it does nothing
+   else. In the drawer, below 900 px, the panel is already over them. */
+@media (min-width: 56.25em) {
+  .margin-panel:has([role="menu"]) {
+    z-index: 20;
+  }
+}
+
 /* Below the window's strip, which moves the window and so has nothing to click beneath it. The tree starts where the
    page's content does, whether or not there is a strip. */
 .margin-scroll {
