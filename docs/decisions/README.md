@@ -34,3 +34,4 @@ Short records of decisions that shape Avysen's design. Add one when a change aff
 | [0024](0024-backups-without-attachments.md) | Backups without attachments | Accepted |
 | [0025](0025-frameless-main-window.md) | A frameless main window with app-drawn controls | Accepted |
 | [0026](0026-areas-hold-pages.md) | Areas hold pages | Accepted |
+| [0027](0027-virtual-list-draws-its-own-rows.md) | VirtualList decides its own rows | Accepted |

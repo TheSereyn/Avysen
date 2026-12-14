@@ -143,7 +143,7 @@ public class TaskEmbedTests
         await WaitForAsync(async () => (await pages.GetContentAsync(page)).Json.Contains("\"status\":\"done\"", StringComparison.Ordinal));
         await Assert.That((await pages.GetContentAsync(page)).Json).Contains("\"type\":\"taskQuery\"");
         await Assert.That((await pages.GetContentAsync(page)).Json).DoesNotContain("Paint the shed");
-        await Assert.That(OtherThanVirtualListSpacers(await host.Violations.ListAsync())).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -202,7 +202,7 @@ public class TaskEmbedTests
         await host.OpenAsync($"/pages/{page.Id}");
         await Assertions.Expect(embed.Locator(".summary")).ToHaveTextAsync("Open tasks in Home and Work and their sub-areas");
         await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Fix the gate", "Send the report"]);
-        await Assert.That(OtherThanVirtualListSpacers(await host.Violations.ListAsync())).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -243,13 +243,6 @@ public class TaskEmbedTests
         var made = await tasks.FindAsync(new TaskFilter());
         await Assert.That(made.Select(task => (task.Title, task.AreaId))).IsEquivalentTo([("Send the invoice", (Guid?)work.Id), ("Book the service", (Guid?)home.Id)]);
     }
-
-    /// <summary>
-    /// Every task list, here as in the task views, is a VirtualList. Blazor gives its spacers a style attribute, which the
-    /// policy blocks and reports; VirtualList then sets the same height by script. Anything else is a real violation.
-    /// </summary>
-    private static IEnumerable<string> OtherThanVirtualListSpacers(IEnumerable<string> violations) =>
-        violations.Where(violation => !(violation.StartsWith("style-src-attr inline ", StringComparison.Ordinal) && violation.Contains("/_framework/blazor.web.", StringComparison.Ordinal)));
 
     private static (PageService Pages, TaskService Tasks) Services(BrowserHost host) =>
         (host.Services.GetRequiredService<PageService>(), host.Services.GetRequiredService<TaskService>());
