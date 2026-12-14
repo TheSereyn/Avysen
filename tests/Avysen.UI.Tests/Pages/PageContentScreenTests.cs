@@ -164,4 +164,68 @@ public class PageContentScreenTests
         await Assert.That((await context.Pages.GetContentAsync(first)).Json).Contains("Sow the beans");
         await Assert.That((await context.Pages.GetContentAsync(second)).Revision).IsEqualTo(0);
     }
+
+    private const string Alpha = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Alpha text"}]}]}""";
+    private const string Beta = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Beta text"}]}]}""";
+
+    private static string? ShownContent(AppTestContext context)
+    {
+        var options = context.Editor.Mounts.Invocations["mount"].Last().Arguments[1]!;
+        return (string?)options.GetType().GetProperty("content")!.GetValue(options);
+    }
+
+    [Test]
+    public async Task A_page_whose_content_arrives_after_the_next_page_was_opened_is_not_shown_under_it()
+    {
+        using var context = new AppTestContext();
+        var first = await context.Pages.CreateAsync("First");
+        var second = await context.Pages.CreateAsync("Second");
+        await context.Pages.SaveContentAsync(await context.Pages.GetContentAsync(first), System.Text.Encoding.UTF8.GetBytes(Alpha));
+        await context.Pages.SaveContentAsync(await context.Pages.GetContentAsync(second), System.Text.Encoding.UTF8.GetBytes(Beta));
+        var release = context.PageStore.HoldContentReads(first.Id);
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, first.Id));
+
+        screen.Render(parameters => parameters.Add(p => p.Id, second.Id));
+        screen.WaitForState(() => screen.FindAll(".save-status").Count == 1);
+        release();
+        await screen.InvokeAsync(() => { });
+
+        var editor = screen.FindComponent<DocumentEditor>();
+        await Assert.That(ShownContent(context)).Contains("Beta text");
+        await Assert.That(screen.Find("#page-title").GetAttribute("value")).IsEqualTo("Second");
+
+        context.Editor.Contains(Typed);
+        await editor.InvokeAsync(editor.Instance.Changed);
+        await editor.InvokeAsync(editor.Instance.Blurred);
+
+        await Assert.That((await context.Pages.GetContentAsync(second)).Json).Contains("Sow the beans");
+        await Assert.That((await context.Pages.GetContentAsync(first)).Json).Contains("Alpha text");
+    }
+
+    [Test]
+    public async Task What_was_typed_in_a_page_is_saved_into_it_when_the_next_page_is_opened_before_that_one_loads()
+    {
+        using var context = new AppTestContext();
+        var first = await context.Pages.CreateAsync("First");
+        var second = await context.Pages.CreateAsync("Second");
+        await context.Pages.SaveContentAsync(await context.Pages.GetContentAsync(second), System.Text.Encoding.UTF8.GetBytes(Beta));
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, first.Id));
+        var editor = screen.FindComponent<DocumentEditor>();
+        context.Editor.Contains(Typed);
+        await editor.InvokeAsync(editor.Instance.Changed);
+        var release = context.PageStore.HoldContentReads(second.Id);
+
+        screen.Render(parameters => parameters.Add(p => p.Id, second.Id));
+
+        // The page left has its text stored while the next one is still loading, and the next is not drawn with it.
+        screen.WaitForState(() => context.PageStore.FindContentAsync(first.Id).Result is not null);
+        await Assert.That((await context.Pages.GetContentAsync(first)).Json).Contains("Sow the beans");
+        await Assert.That(screen.FindComponents<DocumentEditor>()).IsEmpty();
+
+        release();
+        screen.WaitForState(() => screen.FindComponents<DocumentEditor>().Count == 1);
+
+        await Assert.That(ShownContent(context)).Contains("Beta text");
+        await Assert.That((await context.Pages.GetContentAsync(second)).Revision).IsEqualTo(1);
+    }
 }

@@ -195,7 +195,7 @@
 
     private RenderFragment? ContentErrorActions => _contentAction switch
     {
-        ContentAction.Reload => @<Button Small @onclick="ReloadContentAsync">Reload</Button>,
+        ContentAction.Reload => @<Button Small @onclick="() => ReloadContentAsync(_node!.Page)">Reload</Button>,
         ContentAction.TryAgain => @<Button Small @onclick="() => _editor?.SaveNowAsync() ?? Task.CompletedTask">Try again</Button>,
         _ => null,
     };
@@ -233,6 +233,12 @@
     private string? _contentError;
     private ContentAction _contentAction;
     private bool _disposed;
+
+    // Counted as pages are opened and read, so that a read that finishes after a newer one began is known by its number.
+    private int _openings;
+    private int _shows;
+    private int _contentReads;
+    private bool _resetTitle;
 
     private IReadOnlyList<PageNode> _tree = [];
     private PageNode? _node;
@@ -287,8 +293,33 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        // Opening a page can be followed by opening another before the first has been read, and the reads finish in any order.
+        // Only the newest opening goes on to show what it read.
+        var opening = ++_openings;
+        _contentReads++;
+        if (_content is { } shown && shown.Id != Id)
+        {
+            // What the editor holds is another page's. It goes now, saving what was typed in it as it does, instead of
+            // sitting under the next page's title until that page's content has been read.
+            _content = null;
+            _document = null;
+            _save = null;
+        }
+
         await AreaTree.EnsureLoadedAsync();
-        await ReloadAsync();
+        if (opening != _openings)
+        {
+            return;
+        }
+
+        _error = null;
+        _conflict = false;
+        var read = await ShowAsync(resetFields: true);
+        if (opening != _openings)
+        {
+            return;
+        }
+
         Actions.SetOpenPage(_node?.Page.Id, SaveOpenPageAsync);
         if (Id is null)
         {
@@ -296,9 +327,9 @@
             _content = null;
             _document = null;
         }
-        else if (_node is not null && _content?.Id != Id)
+        else if (read is not null && _content?.Id != Id)
         {
-            await ReloadContentAsync();
+            await ReloadContentAsync(read);
         }
     }
 
@@ -332,36 +363,45 @@
         return string.Join(" / ", titles);
     }
 
-    /// <summary>Opens the page's content as stored, replacing what the editor has.</summary>
-    private async Task ReloadContentAsync()
+    /// <summary>
+    /// Opens the page's content as stored, replacing what the editor has. Reads can overlap and finish in any order, and
+    /// the page can change while one is under way, so a read that isn't the newest is dropped, whatever it found.
+    /// </summary>
+    private async Task ReloadContentAsync(LibraryPage page)
     {
-        if (_node is null)
-        {
-            return;
-        }
-
-        var content = await Pages.GetContentAsync(_node.Page);
-        _contentError = null;
-        _contentAction = ContentAction.None;
-        _saveStatus = DocumentSaveStatus.Saved;
+        var read = ++_contentReads;
+        var content = await Pages.GetContentAsync(page);
+        string? document = null;
+        IReadOnlyList<LinkTarget> linkTargets = _linkTargets;
+        bool offerTemplates = false;
+        string? contentError = null;
         try
         {
-            var read = PageService.ReadContent(content);
-            _linkTargets = await Pages.DescribeLinkTargetsAsync(DocumentSchema.LinksOf(read)
+            var found = PageService.ReadContent(content);
+            linkTargets = await Pages.DescribeLinkTargetsAsync(DocumentSchema.LinksOf(found)
                 .Where(link => link.Link == LinkKind.Mention)
                 .Select(link => (link.Kind, link.Id)));
-            _document = content.Json;
-            _offerTemplates = DocumentSchema.IsEmpty(read);
+            document = content.Json;
+            offerTemplates = DocumentSchema.IsEmpty(found);
         }
         catch (InvalidDocumentException exception)
         {
             // Nothing is shown that could be saved over it.
             Logger.LogWarning("A page's stored content couldn't be opened: {Reason}", exception.Message);
-            _document = null;
-            _offerTemplates = false;
-            _contentError = "This page's content can't be opened, because it isn't in a form this version of Avysen can read. Nothing has been changed.";
+            contentError = "This page's content can't be opened, because it isn't in a form this version of Avysen can read. Nothing has been changed.";
         }
 
+        if (_disposed || read != _contentReads)
+        {
+            return;
+        }
+
+        _contentError = contentError;
+        _contentAction = ContentAction.None;
+        _saveStatus = DocumentSaveStatus.Saved;
+        _linkTargets = linkTargets;
+        _document = document;
+        _offerTemplates = offerTemplates;
         _content = content;
         _save = json => SaveContentAsync(content, json);
     }
@@ -416,43 +456,71 @@
         await ShowAsync(resetFields: true);
     }
 
-    /// <summary>Reads the page and the tree again. What's being typed or chosen stays, unless <paramref name="resetFields"/>.</summary>
-    private async Task ShowAsync(bool resetFields)
+    /// <summary>
+    /// Reads the page and the tree again. What's being typed or chosen stays, unless <paramref name="resetFields"/>.
+    /// Everything is read before any of it is shown, and only the newest read is shown, so the page never has the parts of
+    /// two. It gives the page that was read, which is null when there is none, even when a newer read has taken over.
+    /// </summary>
+    private async Task<LibraryPage?> ShowAsync(bool resetFields)
     {
-        var shownTitle = _node?.Page.Id == Id ? _shownTitle : null;
-        var wasOpen = shownTitle is not null;
-        _tree = await Pages.GetTreeAsync();
-        var every = PageService.Flatten(_tree).ToList();
-        _pagesById = every.ToDictionary(node => node.Page.Id, node => node.Page);
-        _node = Id is { } open ? every.FirstOrDefault(node => node.Page.Id == open) : null;
-        _recent = Id is null && AreaId is null ? await Pages.GetRecentAsync(RecentCount) : [];
-        _areaNode = AreaId is { } areaId ? AreaTree.Find(areaId) : null;
-        _areaPages = _areaNode is null ? [] : PageService.Flatten(await Pages.GetAreaTreeAsync(_areaNode.Area.Id, includeHidden: true)).ToDictionary(node => node.Page.Id, node => node.Page);
+        var show = ++_shows;
+        _resetTitle |= resetFields;
+        var open = Id;
+        var areaId = AreaId;
+        var tree = await Pages.GetTreeAsync();
+        var every = PageService.Flatten(tree).ToList();
+        var node = open is { } openId ? every.FirstOrDefault(found => found.Page.Id == openId) : null;
+        var recent = open is null && areaId is null ? await Pages.GetRecentAsync(RecentCount) : [];
+        var areaNode = areaId is { } id ? AreaTree.Find(id) : null;
+        var areaPages = areaNode is null
+            ? []
+            : PageService.Flatten(await Pages.GetAreaTreeAsync(areaNode.Area.Id, includeHidden: true)).ToDictionary(found => found.Page.Id, found => found.Page);
+        IReadOnlyList<PageArea> areas = [];
+        IReadOnlyList<LibraryPage> backlinks = [];
+        Capture? origin = null;
+        if (node is not null)
+        {
+            areas = await Pages.ListAreasAsync(node.Page);
+            backlinks = await Pages.GetBacklinksAsync(node.Page);
+            origin = await Captures.FindOriginAsync(node.Page);
+        }
+
+        if (show != _shows || _disposed)
+        {
+            return node?.Page;
+        }
+
+        var wasOpen = _node?.Page.Id == open && _shownTitle is not null;
+        var shownTitle = wasOpen ? _shownTitle : null;
+        var reset = _resetTitle;
+        _resetTitle = false;
+        (_tree, _pagesById, _node, _recent, _areaNode, _areaPages) = (tree, every.ToDictionary(found => found.Page.Id, found => found.Page), node, recent, areaNode, areaPages);
         _loaded = true;
 
         // A page opened from an area that has gone, archived or deleted, goes back to the area, as the Pages screen does for Pages.
-        if (wasOpen && _node is null && AreaId is { } openedFrom)
+        if (wasOpen && node is null && areaId is { } openedFrom)
         {
             Navigation.NavigateTo($"areas/{openedFrom}");
-            return;
+            return null;
         }
 
-        if (_node is not { Page: var page })
+        if (node is not { Page: var page })
         {
-            return;
+            return null;
         }
 
-        if (resetFields || page.Title != shownTitle)
+        if (reset || page.Title != shownTitle)
         {
             _title = page.Title;
         }
 
         _shownTitle = page.Title;
-        _areas = await Pages.ListAreasAsync(page);
-        _contextAreas = AreaContext.Of(_areas, AreaId);
+        _areas = areas;
+        _contextAreas = AreaContext.Of(areas, areaId);
         _contextAreaIds = [.. _contextAreas.Select(area => area.Id)];
-        _backlinks = await Pages.GetBacklinksAsync(page);
-        _origin = await Captures.FindOriginAsync(page);
+        _backlinks = backlinks;
+        _origin = origin;
+        return page;
     }
 
     private void EditorChanged()
@@ -478,6 +546,7 @@
         _focusEditorWhenReady = true;
         if (template.Type != DocumentType.Note)
         {
+            var started = _node?.Page.Id;
             await RunAsync(page => Pages.StartFromTemplateAsync(page, template.Type));
             if (_error is not null)
             {
@@ -485,7 +554,11 @@
                 return;
             }
 
-            await ReloadContentAsync();
+            // Another page opened meanwhile has its own content, which this must not replace.
+            if (_node is { } still && still.Page.Id == started)
+            {
+                await ReloadContentAsync(still.Page);
+            }
         }
 
         _offerTemplates = false;
@@ -598,7 +671,10 @@
     private void OnTreeChanged() => InvokeAsync(async () =>
     {
         await ShowAsync(resetFields: false);
-        StateHasChanged();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
     });
 
     public void Dispose()
