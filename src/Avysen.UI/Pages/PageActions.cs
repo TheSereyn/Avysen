@@ -47,8 +47,8 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
         Changed?.Invoke();
     }
 
-    /// <summary>Makes an untitled page, inside <paramref name="parentId"/> if given, and opens it.</summary>
-    public async Task NewPageAsync(Guid? parentId)
+    /// <summary>Makes an untitled page, inside <paramref name="parentId"/> if given, and opens it, from <paramref name="areaId"/> if the page it's inside is open there.</summary>
+    public async Task NewPageAsync(Guid? parentId, Guid? areaId = null)
     {
         LibraryPage page;
         try
@@ -63,7 +63,7 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
         }
 
         PagesChanged?.Invoke();
-        navigation.NavigateTo($"pages/{page.Id}");
+        navigation.NavigateTo(areaId is { } area ? $"areas/{area}/pages/{page.Id}" : $"pages/{page.Id}");
     }
 
     /// <summary>

@@ -1,35 +1,20 @@
+@* The ⋯ menu of a page in an area's margin: what can be done to it in this area, then the page's own actions, which are the
+   page tree's. A page added to the area can be removed from it. A page inside one that was added can be hidden in it, and
+   shown again. *@
 @inject AreaActions Actions
-@inject PageActions PageActions
 
-@* The ⋯ menu of a page in an area's margin: what can be done to it in this area, then the page's own actions. A page
-   added to the area can be removed from it. A page inside one that was added can be hidden in it, and shown again. *@
-<Menu Label="@($"Actions for {Page.Title}")" Tooltip="More" @attributes="Passed" @ref="_menu">
-    @switch (State)
-    {
-        case AreaPageState.Added:
-            <MenuItem Icon="IconName.Close" OnSelect="() => Actions.RemovePageAsync(Page, Area.Id)">Remove from @Area.Name</MenuItem>
-            break;
-        case AreaPageState.Included:
-            <MenuItem Icon="IconName.EyeOff" OnSelect="() => Actions.HidePageAsync(Page, Area.Id)">Hide in @Area.Name</MenuItem>
-            break;
-        case AreaPageState.Hidden:
-            <MenuItem Icon="IconName.Eye" OnSelect="() => Actions.ShowPageAsync(Page, Area.Id)">Show in @Area.Name</MenuItem>
-            break;
-    }
-    @if (State is AreaPageState.Added or AreaPageState.Included or AreaPageState.Hidden)
-    {
-        <MenuDivider />
-    }
-    <MenuItem Icon="IconName.Plus" OnSelect="() => Actions.NewPageInsideAsync(Page, Area.Id)">New page inside</MenuItem>
-    <MenuItem Icon="IconName.FolderInput" OnSelect="() => PageActions.MoveTo(Page, ReturnFocus ?? FocusAsync)">Move to…</MenuItem>
-    <MenuItem Icon="IconName.FileText" OnSelect="() => PageActions.ExportAsync(Page)">Export to Markdown…</MenuItem>
-    <MenuDivider />
-    <MenuItem Icon="IconName.Archive" OnSelect="() => PageActions.ArchiveAsync(Page)">Archive</MenuItem>
-    <MenuItem Icon="IconName.Trash" Danger OnSelect="() => PageActions.DeleteAsync(Page)">Delete</MenuItem>
-</Menu>
+<PageMenu Page="Page" AreaId="Area.Id" ReturnFocus="ReturnFocus" Before="AreaItems" @attributes="Passed" @ref="_menu" />
 
 @code {
-    private Menu? _menu;
+    private PageMenu? _menu;
+
+    private RenderFragment? AreaItems => State switch
+    {
+        AreaPageState.Added => @<MenuItem Icon="IconName.Close" OnSelect="() => Actions.RemovePageAsync(Page, Area.Id)">Remove from @Area.Name</MenuItem>,
+        AreaPageState.Included => @<MenuItem Icon="IconName.EyeOff" OnSelect="() => Actions.HidePageAsync(Page, Area.Id)">Hide in @Area.Name</MenuItem>,
+        AreaPageState.Hidden => @<MenuItem Icon="IconName.Eye" OnSelect="() => Actions.ShowPageAsync(Page, Area.Id)">Show in @Area.Name</MenuItem>,
+        _ => null,
+    };
 
     [Parameter, EditorRequired]
     public LibraryPage Page { get; set; } = default!;

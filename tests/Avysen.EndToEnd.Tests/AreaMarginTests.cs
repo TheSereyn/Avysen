@@ -60,6 +60,30 @@ public class AreaMarginTests
     }
 
     [Test]
+    public async Task Typing_quickly_in_the_Add_pages_field_loses_no_key_and_keeps_the_order()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        const string Typed = "planting plan for the vegetable patch behind the shed";
+        await pages.CreateAsync(Typed);
+        await pages.CreateAsync("Alarm codes");
+        await host.OpenAsync($"/areas/{home.Id}");
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Add pages to Home" }).ClickAsync();
+        var dialog = host.Page.GetByRole(AriaRole.Dialog, new() { Name = "Add pages to Home" });
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem)).ToHaveCountAsync(2);
+        var find = dialog.GetByRole(AriaRole.Searchbox, new() { Name = "Find a page" });
+
+        // Every key as fast as the browser sends them, each answered by the page after the next has been typed.
+        await find.PressSequentiallyAsync(Typed, new() { Delay = 0 });
+
+        await Assertions.Expect(find).ToHaveValueAsync(Typed);
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync([Typed]);
+        await Task.Delay(300);
+        await Assertions.Expect(find).ToHaveValueAsync(Typed);
+    }
+
+    [Test]
     public async Task Hiding_a_page_leaves_it_out_until_the_eye_shows_it_and_Show_brings_it_back()
     {
         await using var host = await BrowserHost.StartAsync();
