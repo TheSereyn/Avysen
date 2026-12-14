@@ -105,7 +105,8 @@
   font-size: var(--size-small);
 }
 
-/* Hidden, not just faint, so that the buttons of rows out of reach are not stops on the way through the page. */
+/* Hidden, not just faint, so that the buttons of rows out of reach are not stops on the way through the page. They stay
+   while a menu among them is open, so that focus can go back to the button even when it has left the row. */
 .actions {
   display: none;
   flex: none;
@@ -113,7 +114,8 @@
 }
 
 .row:hover .actions,
-.row:focus-within .actions {
+.row:focus-within .actions,
+.actions:has([aria-expanded="true"]) {
   display: flex;
 }
 

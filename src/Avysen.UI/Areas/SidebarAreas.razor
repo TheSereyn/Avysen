@@ -7,18 +7,20 @@
    level. While one is dragged, the rows ignore the pointer except as a whole, so crossing what's inside them doesn't
    look like leaving. *@
 <li class="sidebar-section @(_dragged is not null ? "dragging" : null)">
-    <div class="area-row heading @(_over == TopLevelId ? "over" : null)"
-         @ondragenter="EnterTopLevel" @ondragleave="() => Leave(TopLevelId)"
-         @ondragover:preventDefault @ondrop="() => DropAsync(null)" @ondrop:preventDefault>
-        <SidebarLink Href="areas" Icon="IconName.Folder" Label="Areas" />
-        <span class="row-actions">
-            <IconButton Icon="IconName.Plus" Label="New area" @onclick="() => Actions.NewArea(null, _newArea!.FocusAsync)" @ref="_newArea" />
-        </span>
-    </div>
-    @if (AreaTree.Tree.Count > 0)
-    {
-        @Branch(AreaTree.Tree)
-    }
+    <FocusKeeper Rows=".area-row" Target="a" Fallback=".heading a">
+        <div class="area-row heading @(_over == TopLevelId ? "over" : null)"
+             @ondragenter="EnterTopLevel" @ondragleave="() => Leave(TopLevelId)"
+             @ondragover:preventDefault @ondrop="() => DropAsync(null)" @ondrop:preventDefault>
+            <SidebarLink Href="areas" Icon="IconName.Folder" Label="Areas" />
+            <span class="row-actions">
+                <IconButton Icon="IconName.Plus" Label="New area" @onclick="() => Actions.NewArea(null, _newArea!.FocusAsync)" @ref="_newArea" />
+            </span>
+        </div>
+        @if (AreaTree.Tree.Count > 0)
+        {
+            @Branch(AreaTree.Tree)
+        }
+    </FocusKeeper>
 </li>
 
 @code {

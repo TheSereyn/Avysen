@@ -1,7 +1,9 @@
+@implements IDisposable
 @inject AreaActions Actions
+@inject IJSRuntime JS
 
 @* The ⋯ menu of an area: the same actions in the sidebar and on the Areas page. Archive and Delete happen at once, with a toast to undo them. *@
-<Menu Label="@($"Actions for {Area.Name}")" Tooltip="More" @attributes="Passed" @ref="_menu">
+<Menu Label="@($"Actions for {Area.Name}")" Tooltip="More" data-area-menu="@Area.Id" @attributes="Passed" @ref="_menu">
     <MenuItem Icon="IconName.Settings" OnSelect="() => Actions.Settings(Area, FocusAsync)">Settings…</MenuItem>
     <MenuItem Icon="IconName.Plus" OnSelect="() => Actions.NewArea(Area.Id, FocusAsync)">New area inside</MenuItem>
     <MenuItem Icon="IconName.FolderInput" OnSelect="() => Actions.MoveTo(Area, FocusAsync)">Move to…</MenuItem>
@@ -12,6 +14,7 @@
 
 @code {
     private Menu? _menu;
+    private bool _disposed;
 
     [Parameter, EditorRequired]
     public Area Area { get; set; } = default!;
@@ -20,5 +23,28 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Passed { get; set; }
 
-    public ValueTask FocusAsync() => _menu?.FocusAsync() ?? ValueTask.CompletedTask;
+    /// <summary>
+    /// Puts focus on the menu's button. If the area's row has been drawn anew since, such as when the area was moved
+    /// inside another, this menu has gone with the old row, so the button for the area that is on show is found instead.
+    /// </summary>
+    public async ValueTask FocusAsync()
+    {
+        if (!_disposed && _menu is not null)
+        {
+            await _menu.FocusAsync();
+            return;
+        }
+
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/Menu.razor.js"]}");
+            await module.InvokeVoidAsync("focusVisible", $"[data-area-menu=\"{Area.Id}\"]");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The window has gone.
+        }
+    }
+
+    public void Dispose() => _disposed = true;
 }

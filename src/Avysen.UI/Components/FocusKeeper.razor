@@ -1,0 +1,61 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Keeps keyboard focus in a list of rows that are taken away while the user is in one. When the row that has focus goes,
+   focus moves to the next row, or else the previous one, or else a fallback, such as the list's heading. Without it focus
+   falls to the document, and the next Tab starts again from the top of the window. It wraps its content in an element
+   that takes no part in the layout, and works from where the rows are in the page, so it suits a list drawn in full.
+   A list that draws only the rows in view, such as MarginTree, does this itself. *@
+<div class="focus-keeper" @ref="_container">@ChildContent</div>
+
+@code {
+    private ElementReference _container;
+    private IJSObjectReference? _module;
+
+    /// <summary>A CSS selector for the rows.</summary>
+    [Parameter, EditorRequired]
+    public string Rows { get; set; } = "";
+
+    /// <summary>A CSS selector for what to focus inside a row, such as its link.</summary>
+    [Parameter, EditorRequired]
+    public string Target { get; set; } = "";
+
+    /// <summary>A CSS selector for what to focus when no row is left, such as the list's heading link.</summary>
+    [Parameter]
+    public string? Fallback { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/Components/FocusKeeper.razor.js"]}");
+                await _module.InvokeVoidAsync("watch", _container, Rows, Target, Fallback);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The window has gone.
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("unwatch", _container);
+                await _module.DisposeAsync();
+            }
+            catch (Exception exception) when (exception is JSDisconnectedException or JSException)
+            {
+                // The window has gone, or so has the element.
+            }
+        }
+    }
+}

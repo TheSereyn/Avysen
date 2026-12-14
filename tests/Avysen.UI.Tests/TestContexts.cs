@@ -68,7 +68,15 @@ internal sealed class AppTestContext : BunitContext
         Services.AddScoped<TaskChanges>();
         Services.AddScoped<DayChanges>();
         Services.AddScoped<ToastService>();
-        JSInterop.SetupModule("./_content/Avysen.UI/Components/Menu.razor.js").SetupVoid("place", _ => true).SetVoidResult();
+        var menuModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/Menu.razor.js");
+        menuModule.SetupVoid("place", _ => true).SetVoidResult();
+        menuModule.SetupVoid("focusVisible", _ => true).SetVoidResult();
+        FocusKeeperModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/FocusKeeper.razor.js");
+        FocusKeeperModule.SetupVoid("watch", _ => true).SetVoidResult();
+        FocusKeeperModule.SetupVoid("unwatch", _ => true).SetVoidResult();
+        ToasterModule = JSInterop.SetupModule("./_content/Avysen.UI/Toasts/Toaster.razor.js");
+        ToasterModule.SetupVoid("watch", _ => true).SetVoidResult();
+        ToasterModule.SetupVoid("restoreFocus", _ => true).SetVoidResult();
         JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
         // A plain browser has no window to control, which the helper answers with nothing.
         var windowControls = JSInterop.SetupModule("./_content/Avysen.UI/Layout/WindowControls.razor.js");
@@ -78,6 +86,7 @@ internal sealed class AppTestContext : BunitContext
         TreeModule.SetupVoid("watchKeys", _ => true).SetVoidResult();
         TreeModule.SetupVoid("focusRow", _ => true).SetVoidResult();
         TreeModule.SetupVoid("revealRow", _ => true).SetVoidResult();
+        TreeModule.Setup<string?>("focusedRow", _ => FocusedRowId is null).SetResult(null);
         SeparatorModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/MarginSeparator.razor.js");
         SeparatorModule.SetupVoid("attach", _ => true).SetVoidResult();
         SeparatorModule.SetupVoid("show", _ => true).SetVoidResult();
@@ -105,8 +114,24 @@ internal sealed class AppTestContext : BunitContext
 
     public TestEditor Editor { get; }
 
+    /// <summary>The row of the margin tree that has focus, if one does, which the script reports.</summary>
+    public Guid? FocusedRowId { get; private set; }
+
+    /// <summary>Has focus in a row of the margin tree, as the script would find it.</summary>
+    public void FocusRow(Guid id)
+    {
+        FocusedRowId = id;
+        TreeModule.Setup<string?>("focusedRow", _ => FocusedRowId == id).SetResult(id.ToString());
+    }
+
     /// <summary>The script beside the margin tree, which focuses a row that may not be drawn.</summary>
     public BunitJSModuleInterop TreeModule { get; }
+
+    /// <summary>The script that keeps focus in a list of rows.</summary>
+    public BunitJSModuleInterop FocusKeeperModule { get; }
+
+    /// <summary>The script that puts focus back where it was when a toast goes.</summary>
+    public BunitJSModuleInterop ToasterModule { get; }
 
     /// <summary>The script beside the margin's separator, which sets the margin's width.</summary>
     public BunitJSModuleInterop SeparatorModule { get; }

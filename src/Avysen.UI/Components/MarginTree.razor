@@ -167,7 +167,13 @@
         // Drawn again only when what it shows has changed, since the rows are many and the page around them is busy.
         if (!ReferenceEquals(Items, _flattenedItems) || OpenId != _flattenedOpen || ForceExpanded != _flattenedForced)
         {
+            var focused = await FocusedRowAsync();
+            var before = _rows;
             Flatten();
+            if (focused is { } id)
+            {
+                KeepFocus(id, before);
+            }
         }
 
         // Where the user is should be in view, however far down the tree it is.
@@ -206,6 +212,42 @@
         catch (JSDisconnectedException)
         {
             // The window has gone.
+        }
+    }
+
+    // The row that has focus, or has a button in it that does, before the tree is drawn again: a row that goes away takes it too.
+    private async Task<Guid?> FocusedRowAsync()
+    {
+        if (_module is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Guid.TryParse(await _module.InvokeAsync<string?>("focusedRow", _tree), out var id) ? id : null;
+        }
+        catch (JSDisconnectedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>If the row that had focus has gone, focus goes to the row that took its place: the next one, or else the previous one.</summary>
+    private void KeepFocus(Guid focused, List<MarginTreeRow> before)
+    {
+        if (_index.ContainsKey(focused))
+        {
+            return;
+        }
+
+        var position = before.FindIndex(row => row.Id == focused);
+        var next = before.Skip(position + 1).FirstOrDefault(row => _index.ContainsKey(row.Id));
+        var previous = before.Take(Math.Max(position, 0)).LastOrDefault(row => _index.ContainsKey(row.Id));
+        if ((next ?? previous) is { } row)
+        {
+            _tabStop = row.Id;
+            _focusNext = row.Id;
         }
     }
 

@@ -44,3 +44,14 @@ function position(list, anchor) {
   list.style.top = `${useBelow ? button.bottom + gap : button.top - gap - shown}px`;
   list.style.left = `${Math.max(margin, Math.min(button.left, view.clientWidth - margin - width))}px`;
 }
+
+// Focuses the first of the buttons that match the selector that is on show. A menu whose row has been drawn anew, such
+// as an area that was moved, is a different element from the one that opened a dialog, found by what it is for.
+export function focusVisible(selector) {
+  for (const button of document.querySelectorAll(selector)) {
+    if (button.getClientRects().length > 0) {
+      button.focus();
+      return;
+    }
+  }
+}

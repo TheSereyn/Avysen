@@ -224,6 +224,48 @@ public class MarginTreeTests
     }
 
     [Test]
+    [Arguments(4, new[] { 1, 2, 3, 5 }, 5)]
+    [Arguments(5, new[] { 1, 2, 3, 4 }, 4)]
+    [Arguments(2, new[] { 1, 4, 5 }, 4)]
+    [Arguments(1, new[] { 5 }, 5)]
+    public async Task When_the_row_with_focus_goes_focus_moves_to_the_next_row_or_else_the_previous_one(int focused, int[] kept, int expected)
+    {
+        using var context = new AppTestContext();
+        var tree = RenderTree(context);
+        context.FocusRow(Id(focused));
+        var remaining = _items.Where(item => kept.Select(Id).Contains(item.Id)).ToList();
+
+        tree.Render(parameters => parameters.Add(p => p.Items, remaining));
+
+        var focus = context.TreeModule.Invocations["focusRow"].Last();
+        await Assert.That(focus.Arguments[2]).IsEqualTo(Id(expected).ToString());
+        await Assert.That(TabStops(tree)).IsEquivalentTo([Id(expected)], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task When_a_row_without_focus_goes_nothing_is_focused()
+    {
+        using var context = new AppTestContext();
+        var tree = RenderTree(context);
+
+        tree.Render(parameters => parameters.Add(p => p.Items, _items.Where(item => item.Id != _kitchen).ToList()));
+
+        await Assert.That(Calls(context.TreeModule, "focusRow")).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task When_the_only_row_goes_there_is_nowhere_to_put_focus()
+    {
+        using var context = new AppTestContext();
+        var tree = RenderTree(context, [new MarginTreeItem(_home, null, "Home")]);
+        context.FocusRow(_home);
+
+        tree.Render(parameters => parameters.Add(p => p.Items, new List<MarginTreeItem>()));
+
+        await Assert.That(Calls(context.TreeModule, "focusRow")).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Right_expands_a_collapsed_item_then_moves_to_its_first_child()
     {
         using var context = new AppTestContext();
@@ -622,4 +664,7 @@ public class MarginTreeTests
 
     private static Task Press(IRenderedComponent<MarginTree> tree, Guid id, string key) =>
         tree.InvokeAsync(() => Row(tree, id).KeyDown(new KeyboardEventArgs { Key = key }));
+
+    private static int Calls(BunitJSModuleInterop module, string identifier) =>
+        module.Invocations.ToArray().Count(call => call.Identifier == identifier);
 }

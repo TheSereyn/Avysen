@@ -18,7 +18,7 @@ public class AreaPagesTests
 
         var layout = context.Render<MainLayout>();
 
-        var topLevel = layout.FindAll("nav .sidebar-section > .area-tree > li > .area-row > a").Select(link => link.TextContent).ToList();
+        var topLevel = layout.FindAll("nav .sidebar-section > .focus-keeper > .area-tree > li > .area-row > a").Select(link => link.TextContent).ToList();
         await Assert.That(topLevel).IsEquivalentTo(["Home", "Work"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(layout.Find("nav .area-tree .area-tree .area-row a").TextContent).IsEqualTo("Garden");
         await Assert.That(layout.Find("nav .area-tree .area-tree .area-row a").GetAttribute("href")).IsEqualTo($"areas/{(await context.Areas.GetTreeAsync())[0].Children[0].Area.Id}");

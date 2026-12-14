@@ -1,0 +1,4 @@
+/* Only there to hold what is inside it: its children are laid out as if it weren't. */
+.focus-keeper {
+  display: contents;
+}
