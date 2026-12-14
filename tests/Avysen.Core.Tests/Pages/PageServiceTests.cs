@@ -108,6 +108,41 @@ public class PageServiceTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Pages_with_the_same_title_are_in_creation_order_whatever_order_the_store_lists_them_in(bool newestFirst)
+    {
+        _store.ListNewestFirst = newestFirst;
+        var parent = await _pages.CreateAsync("Garden");
+        var topFirst = await _pages.CreateAsync("Untitled");
+        var topSecond = await _pages.CreateAsync("Untitled");
+        var insideFirst = await _pages.CreateAsync("Untitled", parent.Id);
+        var insideSecond = await _pages.CreateAsync("Untitled", parent.Id);
+
+        var tree = await _pages.GetTreeAsync();
+
+        await Assert.That(tree.Select(node => node.Page.Id)).IsEquivalentTo([parent.Id, topFirst.Id, topSecond.Id], CollectionOrdering.Matching);
+        await Assert.That(tree[0].Children.Select(node => node.Page.Id)).IsEquivalentTo([insideFirst.Id, insideSecond.Id], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task An_Areas_pages_with_the_same_title_are_in_creation_order_whatever_order_the_store_lists_them_in(bool newestFirst)
+    {
+        _store.ListNewestFirst = newestFirst;
+        var home = await _areas.CreateAsync("Home");
+        var house = await _pages.CreateAsync("House");
+        var first = await _pages.CreateAsync("Untitled", house.Id);
+        var second = await _pages.CreateAsync("Untitled", house.Id);
+        await _pages.AddToAreaAsync(house, home.Id);
+
+        var tree = await _pages.GetAreaTreeAsync(home.Id);
+
+        await Assert.That(tree.Single().Children.Select(node => node.Page.Id)).IsEquivalentTo([first.Id, second.Id], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Ancestors_run_from_the_top_level_down()
     {
         var garden = await _pages.CreateAsync("Garden");

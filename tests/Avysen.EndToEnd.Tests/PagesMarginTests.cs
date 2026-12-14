@@ -128,10 +128,13 @@ public class PagesMarginTests
         await Row(host, "Garden").HoverAsync();
         await host.Page.GetByRole(AriaRole.Button, new() { Name = "New page inside Garden" }).ClickAsync();
 
-        await Assertions.Expect(Row(host, "Untitled").Last).ToHaveAttributeAsync("aria-selected", "true");
         await Assertions.Expect(Row(host, "Untitled")).ToHaveCountAsync(2);
+        // Both pages are titled "Untitled", so the new one inside Garden is found by its ID.
         var tree = await pages.GetTreeAsync();
-        await Assert.That(tree.Single(node => node.Page.Id == garden.Id).Children.Single().Page.Title).IsEqualTo("Untitled");
+        var inside = tree.Single(node => node.Page.Id == garden.Id).Children.Single().Page;
+        await Assert.That(inside.Title).IsEqualTo("Untitled");
+        await Assertions.Expect(host.Page.Locator($"[role=treeitem][data-id='{inside.Id}']")).ToHaveAttributeAsync("aria-selected", "true");
+        await Assertions.Expect(host.Page.Locator("[role=treeitem][aria-selected=true]")).ToHaveCountAsync(1);
     }
 
     [Test]

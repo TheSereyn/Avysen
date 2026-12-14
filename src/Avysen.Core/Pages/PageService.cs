@@ -14,7 +14,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
 
     /// <summary>
     /// The live pages most recently edited, newest first: a page is edited when it is made, renamed or moved, and when
-    /// its content is saved. Pages edited at the same moment are in title order.
+    /// its content is saved. Pages edited at the same moment are in title order, then creation order.
     /// </summary>
     public async Task<IReadOnlyList<LibraryPage>> GetRecentAsync(int count, CancellationToken cancellationToken = default)
     {
@@ -24,6 +24,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
             .Select(page => (Page: page, Edited: contentEdited.TryGetValue(page.Id, out var edited) && edited > page.UpdatedAt ? edited : page.UpdatedAt))
             .OrderByDescending(entry => entry.Edited)
             .ThenBy(entry => entry.Page.Title, AreaService.NameOrder)
+            .ThenBy(entry => entry.Page.Id)
             .Take(count)
             .Select(entry => entry.Page)
             .ToList();
@@ -251,6 +252,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
             .OrderBy(target => target.Title.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(target => target.Title, AreaService.NameOrder)
             .ThenBy(target => target.Kind)
+            .ThenBy(target => target.Id)
             .Take(LinkTargetLimit)
             .ToList();
     }
@@ -307,6 +309,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         return (await store.ListAsync(cancellationToken))
             .Where(source => sources.Contains(source.Id))
             .OrderBy(source => source.Title, AreaService.NameOrder)
+            .ThenBy(source => source.Id)
             .ToList();
     }
 
@@ -392,6 +395,7 @@ public sealed partial class PageService(IPageStore store, IAreaStore areas, Time
         IReadOnlyList<PageNode> Level(Guid? parentId, int depth) =>
             children[parentId]
                 .OrderBy(page => page.Title, AreaService.NameOrder)
+                .ThenBy(page => page.Id)
                 .Where(page => onPath.Add(page.Id))
                 .Select(page =>
                 {
