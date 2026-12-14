@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Avysen.Core.Areas;
 using Avysen.Core.Pages;
 using Avysen.Core.Tasks;
+using Avysen.Data.Export;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -196,6 +197,77 @@ public class AreaMarginTests
 
         await Assertions.Expect(host.Page).ToHaveTitleAsync("Garden plan · Avysen");
         await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    // A page made from the margin and then changed in the page (#221): the margin must show and act on what is saved now.
+    private static async Task<BrowserHost> StartWithNewPageAsync()
+    {
+        var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var pages = host.Services.GetRequiredService<PageService>();
+        var renovation = await pages.CreateAsync("Home renovation");
+        await pages.AddToAreaAsync(renovation, home.Id);
+        await host.OpenAsync($"/areas/{home.Id}");
+        var margin = host.Page.Locator(".area-margin");
+        await OpenMenuAsync(margin, "Home renovation");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "New page inside" }).ClickAsync();
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem, new() { Name = "Untitled", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Title", Exact = true })).ToBeFocusedAsync();
+        return host;
+    }
+
+    [Test]
+    public async Task A_page_renamed_in_its_page_shows_the_new_title_in_the_margin_and_can_be_deleted_from_its_row()
+    {
+        await using var host = await StartWithNewPageAsync();
+        var margin = host.Page.Locator(".area-margin");
+        await host.Page.Keyboard.TypeAsync("Weekly sync");
+        await host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Content" }).ClickAsync();
+
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync(["Home renovation", "Weekly sync"]);
+        await OpenMenuAsync(margin, "Weekly sync");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Delete" }).ClickAsync();
+
+        await Assertions.Expect(host.Page.Locator(".toast")).ToContainTextAsync("“Weekly sync” moved to the trash");
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync(["Home renovation"]);
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_page_renamed_in_its_page_is_exported_from_its_row_with_the_new_title()
+    {
+        await using var host = await StartWithNewPageAsync();
+        var margin = host.Page.Locator(".area-margin");
+        await host.Page.Keyboard.TypeAsync("Weekly sync");
+        await host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Content" }).ClickAsync();
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem, new() { Name = "Weekly sync", Exact = true })).ToBeVisibleAsync();
+
+        await OpenMenuAsync(margin, "Weekly sync");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Export to Markdown…" }).ClickAsync();
+
+        var path = Path.Combine(host.DataDirectory, ExportStore.FolderName, "Weekly sync.md");
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Status).Filter(new() { HasText = $"Exported to {path}" })).ToBeVisibleAsync();
+        await Assert.That(await File.ReadAllTextAsync(path)).StartsWith("# Weekly sync");
+    }
+
+    [Test]
+    public async Task A_page_whose_width_was_changed_or_that_started_from_a_template_can_be_archived_from_its_row()
+    {
+        await using var host = await StartWithNewPageAsync();
+        var margin = host.Page.Locator(".area-margin");
+        await host.Page.Keyboard.TypeAsync("Weekly sync");
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Page width: Readable. Change it" }).ClickAsync();
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Button, new() { Name = "Page width: Wide. Change it" })).ToBeVisibleAsync();
+        await host.Page.Locator(".template-choices").GetByRole(AriaRole.Button, new() { Name = "Meeting" }).ClickAsync();
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Content" }).Locator("h3").First).ToHaveTextAsync("Who's there");
+
+        await OpenMenuAsync(margin, "Weekly sync");
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Archive" }).ClickAsync();
+
+        await Assertions.Expect(host.Page.Locator(".toast")).ToContainTextAsync("“Weekly sync” archived");
+        await Assertions.Expect(host.Page.Locator(".toast")).Not.ToContainTextAsync("changed somewhere else");
+        await Assertions.Expect(margin.GetByRole(AriaRole.Treeitem)).ToHaveTextAsync(["Home renovation"]);
         await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 

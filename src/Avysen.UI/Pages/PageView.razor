@@ -566,11 +566,13 @@
             return;
         }
 
+        var saved = false;
         try
         {
             await action(_node.Page);
             _error = null;
             _conflict = false;
+            saved = true;
         }
         catch (RuleException exception)
         {
@@ -584,6 +586,13 @@
         }
 
         await ShowAsync(resetFields: false);
+
+        // The page's own copy is current. The Area's margin, which read its own, is told so its rows aren't acting on an old
+        // title or revision. This isn't PagesChanged, which this page answers by reading everything again.
+        if (saved)
+        {
+            Actions.OpenPageWasSaved();
+        }
     }
 
     private void OnTreeChanged() => InvokeAsync(async () =>

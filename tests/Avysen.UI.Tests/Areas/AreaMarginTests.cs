@@ -448,6 +448,45 @@ public class AreaMarginTests
         view.WaitForState(() => Titles(view).Count() == 0);
     }
 
+    [Test]
+    public async Task Renaming_the_open_page_shows_the_new_title_in_the_margin_and_its_row_acts_on_the_saved_page()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var plan = await context.Pages.CreateAsync("");
+        await context.Pages.AddToAreaAsync(plan, home.Id);
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id).Add(p => p.Id, plan.Id));
+        await Assert.That(Titles(view)).IsEquivalentTo(["Untitled"]);
+
+        view.Find("#page-title").Change("Garden plan");
+
+        view.WaitForState(() => Titles(view).SequenceEqual(["Garden plan"]));
+        Row(view, "Garden plan").QuerySelector("button[aria-haspopup=menu]")!.Click();
+        view.FindAll("[role=menuitem]").Single(item => item.TextContent.Trim() == "Archive").Click();
+
+        // The row had the revision the rename saved, so the archive was not refused as a conflict.
+        await Assert.That(context.CurrentUri).EndsWith($"/areas/{home.Id}");
+        view.WaitForState(() => Titles(view).Count() == 0);
+        await Assert.That((await context.Pages.FindAsync(plan.Id))!.IsArchived).IsTrue();
+    }
+
+    [Test]
+    public async Task Changing_the_width_of_the_open_page_leaves_its_margin_row_acting_on_the_saved_revision()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var plan = await context.Pages.CreateAsync("Garden plan");
+        await context.Pages.AddToAreaAsync(plan, home.Id);
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id).Add(p => p.Id, plan.Id));
+
+        view.Find(".summary-line button").Click();
+        Row(view, "Garden plan").QuerySelector("button[aria-haspopup=menu]")!.Click();
+        view.FindAll("[role=menuitem]").Single(item => item.TextContent.Trim() == "Archive").Click();
+
+        view.WaitForState(() => Titles(view).Count() == 0);
+        await Assert.That((await context.Pages.FindAsync(plan.Id))!.IsArchived).IsTrue();
+    }
+
     private static IRenderedComponent<MainLayout> Render(AppTestContext context, Guid areaId, Guid? pageId = null)
     {
         var parameters = new Dictionary<string, object?> { ["AreaId"] = areaId };
