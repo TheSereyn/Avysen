@@ -64,6 +64,72 @@ public class PagesMarginTests
     }
 
     [Test]
+    public async Task Opening_one_page_from_another_does_not_read_the_tree_or_build_its_items_again()
+    {
+        using var context = new AppTestContext();
+        var garden = await context.Pages.CreateAsync("Garden");
+        var shed = await context.Pages.CreateAsync("Shed");
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.Id, garden.Id));
+        var tree = view.FindComponent<PagesMargin>().Instance.Tree;
+        var items = view.FindComponent<MarginTree>().Instance.Items;
+        var lists = context.PageStore.Lists;
+
+        view.Render(parameters => parameters.Add(p => p.Id, shed.Id));
+
+        await Assert.That(view.Find("h1").TextContent.Trim()).IsEqualTo("Shed");
+        await Assert.That(context.PageStore.Lists).IsEqualTo(lists);
+        await Assert.That(ReferenceEquals(view.FindComponent<PagesMargin>().Instance.Tree, tree)).IsTrue();
+        await Assert.That(ReferenceEquals(view.FindComponent<MarginTree>().Instance.Items, items)).IsTrue();
+        await Assert.That(Row(view, "Shed").GetAttribute("aria-selected")).IsEqualTo("true");
+    }
+
+    [Test]
+    public async Task Renaming_the_open_page_changes_its_row_in_the_tree()
+    {
+        using var context = new AppTestContext();
+        var garden = await context.Pages.CreateAsync("Garden");
+        await context.Pages.CreateAsync("Shed");
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.Id, garden.Id));
+
+        view.Find("#page-title").Change("Allotment");
+
+        view.WaitForState(() => Titles(view).Contains("Allotment"));
+        await Assert.That(Titles(view)).IsEquivalentTo(["Allotment", "Shed"], CollectionOrdering.Matching);
+        await Assert.That(Row(view, "Allotment").GetAttribute("aria-selected")).IsEqualTo("true");
+    }
+
+    [Test]
+    public async Task A_page_made_elsewhere_is_in_the_tree_and_opens_without_a_page_that_was_not_found()
+    {
+        using var context = new AppTestContext();
+        var garden = await context.Pages.CreateAsync("Garden");
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.Id, garden.Id));
+        var shed = await context.Pages.CreateAsync("Shed");
+
+        // Made and opened without the page being told of the change first, as when it is told while it is still reading.
+        view.Render(parameters => parameters.Add(p => p.Id, shed.Id));
+
+        await Assert.That(view.FindAll("h1").Select(heading => heading.TextContent.Trim())).IsEquivalentTo(["Shed"]);
+        await Assert.That(Titles(view)).IsEquivalentTo(["Garden", "Shed"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_change_to_the_pages_reads_the_tree_again_while_a_page_is_open()
+    {
+        using var context = new AppTestContext();
+        var garden = await context.Pages.CreateAsync("Garden");
+        var shed = await context.Pages.CreateAsync("Shed");
+        var view = context.Render<PageView>(parameters => parameters.Add(p => p.Id, garden.Id));
+        var lists = context.PageStore.Lists;
+
+        await view.InvokeAsync(() => context.Services.GetRequiredService<PageActions>().ArchiveAsync(shed));
+
+        view.WaitForState(() => Titles(view).Count() == 1);
+        await Assert.That(Titles(view)).IsEquivalentTo(["Garden"]);
+        await Assert.That(context.PageStore.Lists).IsGreaterThan(lists);
+    }
+
+    [Test]
     public async Task With_no_page_open_Pages_lists_the_pages_edited_lately_newest_first_with_where_they_are()
     {
         using var context = new AppTestContext();

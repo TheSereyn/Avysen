@@ -28,8 +28,14 @@ internal sealed class MemoryPageStore : IPageStore
 
     public IEnumerable<AreaPageEntry> AreaEntries => _entries.Values.Select(Copy);
 
-    public Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
+    /// <summary>The times the live pages were listed, which is how the tree is read.</summary>
+    public int Lists { get; private set; }
+
+    public Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        Lists++;
+        return Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
+    }
 
     public Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Select(Copy).ToList());

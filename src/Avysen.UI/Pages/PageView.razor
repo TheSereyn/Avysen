@@ -240,7 +240,13 @@
     private int _contentReads;
     private bool _resetTitle;
 
+    // The tree is read again only when pages have changed, not each time another page is opened. A change adds to the number
+    // of reads wanted, and a read that is shown says which it answers, so a change is never lost with a read that was dropped.
+    private int _treesWanted;
+    private int _treesRead = -1;
+
     private IReadOnlyList<PageNode> _tree = [];
+    private Dictionary<Guid, PageNode> _nodesById = [];
     private PageNode? _node;
     private IReadOnlyList<PageArea> _areas = [];
 
@@ -453,11 +459,13 @@
     {
         _error = null;
         _conflict = false;
+        _treesWanted++;
         await ShowAsync(resetFields: true);
     }
 
     /// <summary>
-    /// Reads the page and the tree again. What's being typed or chosen stays, unless <paramref name="resetFields"/>.
+    /// Reads the page, and the tree if pages have changed since it was read or the page isn't in it. What's being typed or
+    /// chosen stays, unless <paramref name="resetFields"/>.
     /// Everything is read before any of it is shown, and only the newest read is shown, so the page never has the parts of
     /// two. It gives the page that was read, which is null when there is none, even when a newer read has taken over.
     /// </summary>
@@ -467,9 +475,18 @@
         _resetTitle |= resetFields;
         var open = Id;
         var areaId = AreaId;
-        var tree = await Pages.GetTreeAsync();
-        var every = PageService.Flatten(tree).ToList();
-        var node = open is { } openId ? every.FirstOrDefault(found => found.Page.Id == openId) : null;
+        var wanted = _treesWanted;
+        var tree = _tree;
+        var nodes = _nodesById;
+
+        // A page that isn't in the tree is one made since it was read, so the tree is read again to find it.
+        if (_treesRead != wanted || (open is { } missing && !nodes.ContainsKey(missing)))
+        {
+            tree = await Pages.GetTreeAsync();
+            nodes = PageService.Flatten(tree).ToDictionary(found => found.Page.Id);
+        }
+
+        var node = open is { } openId ? nodes.GetValueOrDefault(openId) : null;
         var recent = open is null && areaId is null ? await Pages.GetRecentAsync(RecentCount) : [];
         var areaNode = areaId is { } id ? AreaTree.Find(id) : null;
         var areaPages = areaNode is null
@@ -494,7 +511,13 @@
         var shownTitle = wasOpen ? _shownTitle : null;
         var reset = _resetTitle;
         _resetTitle = false;
-        (_tree, _pagesById, _node, _recent, _areaNode, _areaPages) = (tree, every.ToDictionary(found => found.Page.Id, found => found.Page), node, recent, areaNode, areaPages);
+        if (!ReferenceEquals(tree, _tree))
+        {
+            (_tree, _nodesById, _pagesById) = (tree, nodes, nodes.ToDictionary(found => found.Key, found => found.Value.Page));
+        }
+
+        _treesRead = wanted;
+        (_node, _recent, _areaNode, _areaPages) = (node, recent, areaNode, areaPages);
         _loaded = true;
 
         // A page opened from an area that has gone, archived or deleted, goes back to the area, as the Pages screen does for Pages.
@@ -658,6 +681,7 @@
             return;
         }
 
+        _treesWanted++;
         await ShowAsync(resetFields: false);
 
         // The page's own copy is current. The Area's margin, which read its own, is told so its rows aren't acting on an old
@@ -668,14 +692,20 @@
         }
     }
 
-    private void OnTreeChanged() => InvokeAsync(async () =>
+    private void OnTreeChanged()
+    {
+        _treesWanted++;
+        InvokeAsync(ChangedAsync);
+    }
+
+    private async Task ChangedAsync()
     {
         await ShowAsync(resetFields: false);
         if (!_disposed)
         {
             StateHasChanged();
         }
-    });
+    }
 
     public void Dispose()
     {
