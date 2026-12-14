@@ -3,15 +3,22 @@
   z-index: 100;
   inset: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   place-items: start center;
   padding: 12vh var(--space-16) var(--space-16);
   overflow: auto;
   background: var(--scrim);
 }
 
+/* No taller than the window. A list inside, such as the pages Move to… offers, gives up height first and scrolls on its
+   own, so the buttons beneath it stay in view; whatever else doesn't fit scrolls in the dialog. */
 .dialog {
+  display: flex;
+  flex-direction: column;
   width: min(33rem, 100%);
+  max-height: 100%;
   padding: var(--space-24);
+  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-large);
   background: var(--raised);
@@ -24,11 +31,21 @@
 }
 
 h2 {
+  flex: none;
   margin: 0 0 var(--space-16);
 }
 
+/* A short window, or large text, which counts as one: less around everything, to leave the room to what's inside. */
 @media (max-height: 30em) {
   .backdrop {
     padding-top: var(--space-16);
+  }
+
+  .dialog {
+    padding: var(--space-16);
+  }
+
+  h2 {
+    margin-bottom: var(--space-8);
   }
 }
