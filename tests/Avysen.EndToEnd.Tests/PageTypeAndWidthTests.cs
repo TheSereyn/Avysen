@@ -4,11 +4,11 @@ using Microsoft.Playwright;
 
 namespace Avysen.EndToEnd.Tests;
 
-/// <summary>Document types and page width (#144) in a real browser.</summary>
+/// <summary>Document templates and page width (#144, #194) in a real browser.</summary>
 public class PageTypeAndWidthTests
 {
     [Test]
-    public async Task A_meeting_opens_with_its_template_and_a_type_change_keeps_it()
+    public async Task A_meeting_opens_with_its_template()
     {
         await using var host = await BrowserHost.StartAsync();
         var pages = host.Services.GetRequiredService<PageService>();
@@ -16,13 +16,6 @@ public class PageTypeAndWidthTests
         await host.OpenAsync($"/pages/{meeting.Id}");
 
         var editor = host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Content" });
-        await Assertions.Expect(editor.Locator("h3")).ToHaveTextAsync(["Who's there", "Agenda", "Notes", "Actions"]);
-        await Assertions.Expect(host.Page.Locator(".document-type")).ToHaveTextAsync("Meeting");
-
-        await host.Page.Locator("#page-type").SelectOptionAsync("Journal");
-        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Set type" }).ClickAsync();
-
-        await Assertions.Expect(host.Page.Locator(".document-type")).ToHaveTextAsync("Journal");
         await Assertions.Expect(editor.Locator("h3")).ToHaveTextAsync(["Who's there", "Agenda", "Notes", "Actions"]);
         await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
@@ -41,10 +34,13 @@ public class PageTypeAndWidthTests
         var editor = host.Page.GetByRole(AriaRole.Textbox, new() { Name = "Content" });
         var readable = (await editor.BoundingBoxAsync())!.Width;
 
-        await host.Page.GetByLabel("Width").SelectOptionAsync("Full width");
-        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Set width" }).ClickAsync();
+        var width = host.Page.GetByRole(AriaRole.Button, new() { Name = "Page width: Readable. Change it" });
+        await width.ClickAsync();
+        await Assertions.Expect(host.Page.Locator(".document-editor.wide")).ToBeVisibleAsync();
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Page width: Wide. Change it" }).ClickAsync();
 
         await Assertions.Expect(host.Page.Locator(".document-editor.full")).ToBeVisibleAsync();
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Button, new() { Name = "Page width: Full width. Change it" })).ToHaveTextAsync("Full width");
         var full = (await editor.BoundingBoxAsync())!.Width;
         await Assert.That(full).IsGreaterThan(readable + 300);
         await Assert.That((await pages.FindAsync(page.Id))!.Width).IsEqualTo(PageWidth.Full);

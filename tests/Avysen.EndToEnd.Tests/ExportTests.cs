@@ -6,7 +6,7 @@ using Microsoft.Playwright;
 
 namespace Avysen.EndToEnd.Tests;
 
-/// <summary>Exporting a page to Markdown (#152) in a real browser, without the desktop app.</summary>
+/// <summary>Exporting a page to Markdown (#152) from its row in the tree, in a real browser, without the desktop app.</summary>
 public class ExportTests
 {
     [Test]
@@ -21,7 +21,9 @@ public class ExportTests
         await host.Page.Keyboard.TypeAsync("Leeks in *April*");
 
         // Straight away, before the editor's own save: the export saves first.
-        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Export to Markdown…" }).ClickAsync();
+        await host.Page.GetByRole(AriaRole.Treeitem, new() { Name = "Sowing plan", Exact = true }).HoverAsync();
+        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Actions for Sowing plan" }).ClickAsync();
+        await host.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Export to Markdown…" }).ClickAsync();
 
         var path = Path.Combine(host.DataDirectory, ExportStore.FolderName, "Sowing plan.md");
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Status).Filter(new() { HasText = $"Exported to {path}, in Avysen's data folder." })).ToBeVisibleAsync();

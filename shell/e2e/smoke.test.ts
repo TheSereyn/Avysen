@@ -539,13 +539,18 @@ test('fits every page in the window, in both themes', { timeout: 300_000 }, asyn
     await page.keyboard.press('Enter');
     await page.getByRole('treeitem', { name: longWord, exact: true }).waitFor();
     const pagePath = new URL(page.url()).pathname;
-    await page.getByLabel('Add to area', { exact: true }).selectOption({ label: longWord });
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    // A page is added to an area from the area, with Add pages.
+    await page.goto(origin + areaPath);
+    await untilInteractive(page);
+    await page.getByRole('button', { name: `Add pages to ${longWord}` }).click();
+    const addPages = page.getByRole('dialog', { name: `Add pages to ${longWord}` });
+    await addPages.getByRole('treeitem', { name: longWord, exact: true }).click();
+    await addPages.getByRole('button', { name: 'Done' }).click();
     // The area's margin lists the page once it is added, and the long title is one more thing that must fit.
-    await until(async () => {
-      await page.goto(origin + areaPath);
-      return page.locator('.area-margin').getByRole('treeitem', { name: longWord, exact: true }).waitFor({ timeout: 2_000 }).then(() => true, () => false);
-    }, 'the page to be listed on its area');
+    await page.locator('.area-margin').getByRole('treeitem', { name: longWord, exact: true }).waitFor();
+    // The page's header links back to the area, with the long name in it.
+    await page.goto(origin + pagePath);
+    await page.locator('.page-header .summary').getByRole('link', { name: longWord }).waitFor();
 
     const paths = pageRoutes().map((route) => {
       const path = route

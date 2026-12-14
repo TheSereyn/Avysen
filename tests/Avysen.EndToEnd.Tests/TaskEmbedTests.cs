@@ -162,8 +162,10 @@ public class TaskEmbedTests
         var embed = Editor(host).Locator(".embedded-task-list");
         await Assertions.Expect(embed.Locator(".note")).ToContainTextAsync("This page has no area");
 
-        await host.Page.GetByLabel("Add to area", new() { Exact = true }).SelectOptionAsync("Work");
-        await host.Page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        // The page is added to its Area from the Area's own screens; here it's done in the data and the page opened again.
+        await pages.AddToAreaAsync(page, work.Id);
+        await OpenAsync(host, page);
+        await Assertions.Expect(host.Page.Locator(".page-header .summary").GetByRole(AriaRole.Link, new() { Name = "Work" })).ToBeVisibleAsync();
 
         await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Send the report"]);
     }
