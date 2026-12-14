@@ -84,6 +84,7 @@
     {
         Actions.PagesChanged += OnChanged;
         PageActions.PagesChanged += OnChanged;
+        PageActions.OpenPageSaved += OnChanged;
         Changes.Changed += OnTasksChangedAsync;
     }
 
@@ -142,6 +143,7 @@
     {
         Actions.PagesChanged -= OnChanged;
         PageActions.PagesChanged -= OnChanged;
+        PageActions.OpenPageSaved -= OnChanged;
         Changes.Changed -= OnTasksChangedAsync;
     }
 }

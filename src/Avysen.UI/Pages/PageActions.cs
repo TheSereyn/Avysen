@@ -30,6 +30,15 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
     /// <summary>Raised when a page was made, moved, archived, deleted or brought back, so what shows pages can read them again.</summary>
     public event Action? PagesChanged;
 
+    /// <summary>
+    /// Raised when the open page's own details were saved: its title, width or template. What shows other pages, such as an
+    /// Area's margin, reads them again so its rows act on the page as it is now. The page itself already has the change.
+    /// </summary>
+    public event Action? OpenPageSaved;
+
+    /// <summary>Says that the open page's details were saved.</summary>
+    public void OpenPageWasSaved() => OpenPageSaved?.Invoke();
+
     /// <summary>Tells the actions which page is open, and how to save what's been typed in it, which exporting it waits for.</summary>
     public void SetOpenPage(Guid? id, Func<Task<bool>>? save) => (_openPageId, _saveOpenPage) = (id, save);
 
