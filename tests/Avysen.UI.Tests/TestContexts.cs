@@ -77,7 +77,9 @@ internal sealed class AppTestContext : BunitContext
         ToasterModule = JSInterop.SetupModule("./_content/Avysen.UI/Toasts/Toaster.razor.js");
         ToasterModule.SetupVoid("watch", _ => true).SetVoidResult();
         ToasterModule.SetupVoid("restoreFocus", _ => true).SetVoidResult();
-        JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js").SetupVoid("sizeSpacers", _ => true).SetVoidResult();
+        ListModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/VirtualList.razor.js");
+        ListModule.SetupVoid("watch", _ => true).SetVoidResult();
+        ListModule.SetupVoid("unwatch", _ => true).SetVoidResult();
         // A plain browser has no window to control, which the helper answers with nothing.
         var windowControls = JSInterop.SetupModule("./_content/Avysen.UI/Layout/WindowControls.razor.js");
         windowControls.Setup<WindowControls.WindowState?>("start", _ => true).SetResult(null);
@@ -134,6 +136,8 @@ internal sealed class AppTestContext : BunitContext
 
     /// <summary>The script that puts focus back where it was when a toast goes.</summary>
     public BunitJSModuleInterop ToasterModule { get; }
+
+    public BunitJSModuleInterop ListModule { get; }
 
     /// <summary>The script beside the margin's separator, which sets the margin's width.</summary>
     public BunitJSModuleInterop SeparatorModule { get; }

@@ -39,7 +39,7 @@ public class ResizableMarginTests
         await OpenAsync(host);
         await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "290");
         await Assert.That(await PanelWidthAsync(host)).IsEqualTo(290 + 2 + 12);
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -74,7 +74,7 @@ public class ResizableMarginTests
         await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "270");
         await Assert.That(await PanelWidthAsync(host)).IsEqualTo(270 + 2 + 12);
         await WaitForSettingAsync(host, 270);
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -132,7 +132,7 @@ public class ResizableMarginTests
         await Assert.That(await host.Page.EvaluateAsync<double>("() => scrollY")).IsEqualTo(0);
         await Assert.That(await host.Page.Locator(".margin-scroll").EvaluateAsync<double>("scroller => scroller.scrollTop")).IsGreaterThan(2000);
         await Assert.That(await host.Page.Locator(".margin-scroll").EvaluateAsync<string>("scroller => getComputedStyle(scroller).overflowY")).IsEqualTo("auto");
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -158,7 +158,7 @@ public class ResizableMarginTests
 
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Treeitem, new() { Name = "Page 1", Exact = true })).ToBeFocusedAsync();
         await Assert.That(await host.Page.EvaluateAsync<double>("() => scrollY")).IsEqualTo(0);
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -190,7 +190,7 @@ public class ResizableMarginTests
 
         await Assertions.Expect(host.Page.Locator("#open-title")).ToHaveTextAsync("Page 1.1");
         await Assertions.Expect(host.Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex($"open={MarginTreePage.IdOf("Page 1.1")}"));
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -242,7 +242,7 @@ public class ResizableMarginTests
         var leafLeft = (await host.Page.GetByRole(AriaRole.Treeitem, new() { Name = "Page 2.1.1", Exact = true }).Locator(".title").BoundingBoxAsync())!.X;
         await Assert.That(childLeft - topLeft).IsEqualTo(16f).Within(0.5f);
         await Assert.That(leafLeft - childLeft).IsEqualTo(16f).Within(0.5f);
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -281,7 +281,7 @@ public class ResizableMarginTests
         await Assert.That(Centre(large)).IsEqualTo(line).Within(0.6);
         await Assert.That(large.Y + large.Height / 2).IsGreaterThan(small.Y + small.Height / 2);
         await Assert.That(await host.Page.Locator(".dot.open").CountAsync()).IsEqualTo(1);
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -323,7 +323,7 @@ public class ResizableMarginTests
         await host.Page.GetByRole(AriaRole.Treeitem, new() { Name = "Page 1.1", Exact = true }).ClickAsync();
         await Assertions.Expect(host.Page.Locator("#open-title")).ToHaveTextAsync("Page 1.1");
         await Assertions.Expect(tree).ToBeHiddenAsync();
-        await Assert.That(await ViolationsAsync(host)).IsEmpty();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
     }
 
     [Test]
@@ -405,11 +405,6 @@ public class ResizableMarginTests
         var line = await host.Page.Locator(".page").EvaluateAsync<string>("page => getComputedStyle(page, '::before').left");
         await Assert.That(line).IsEqualTo("148px");
     }
-
-    // The list of rows draws style attributes for its spacers, which the policy blocks and a script sets again (0019).
-    // Those are reported each time and aren't what these tests are about, but nothing else may be.
-    private static async Task<IEnumerable<string>> ViolationsAsync(BrowserHost host) =>
-        (await host.Violations.ListAsync()).Where(violation => !violation.StartsWith("style-src-attr inline", StringComparison.Ordinal));
 
     private static async Task OpenAsync(BrowserHost host, bool wait = true)
     {
