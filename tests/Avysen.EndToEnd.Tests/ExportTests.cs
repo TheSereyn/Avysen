@@ -30,5 +30,8 @@ public class ExportTests
         await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("# Sowing plan\n\nLeeks in *April*\n");
         await Assert.That(host.Services.GetRequiredService<PageExportService>().DefaultFolder).IsEqualTo(Path.GetDirectoryName(path));
         await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+
+        // Nothing went wrong in the pages on the way, such as an export refused for changes that weren't saved.
+        await Assert.That(host.Logs.Entries.Where(entry => entry.StartsWith("Warning Avysen.UI.", StringComparison.Ordinal) || entry.StartsWith("Error ", StringComparison.Ordinal) || entry.StartsWith("Critical ", StringComparison.Ordinal))).IsEmpty();
     }
 }

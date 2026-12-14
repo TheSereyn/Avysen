@@ -102,6 +102,7 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
     {
         if (_openPageId == page.Id && _saveOpenPage is not null && !await _saveOpenPage())
         {
+            logger.LogWarning("A page wasn't exported, because the changes made in it weren't saved.");
             toasts.Show($"“{page.Title}” has changes that aren't saved, so it wasn't exported.");
             return;
         }
@@ -125,9 +126,9 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
             var path = await export.ExportAsync(page, folder);
             toasts.Show(folder is null ? $"Exported to {path}, in Avysen's data folder." : $"Exported to {path}.");
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDocumentException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The folder's path isn't logged: it can be personal.
+            // The folder's path isn't logged: it can be personal. Whatever went wrong, the user is told.
             logger.LogWarning("A page couldn't be exported: {Failure}", exception.GetType().Name);
             toasts.Show($"“{page.Title}” couldn't be exported. Choose another folder, or try again.");
         }
