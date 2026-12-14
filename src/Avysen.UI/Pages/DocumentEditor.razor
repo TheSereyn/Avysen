@@ -16,7 +16,7 @@
     private IJSObjectReference? _editor;
     private DotNetObjectReference<DocumentEditor>? _listener;
     private ITimer? _timer;
-    private Guid? _shownAreaId;
+    private IReadOnlyList<Guid> _shownAreaIds = [];
 
     // Changed since the document was last read to save. Saving stops after a result that says so, until the content is replaced.
     private bool _dirty;
@@ -70,9 +70,9 @@
     [Parameter]
     public Func<string, Task<IReadOnlyList<LinkTarget>>>? FindLinkTargets { get; set; }
 
-    /// <summary>The Area of the page the editor is on, which a task list embed set to "this area" lists.</summary>
+    /// <summary>The Areas of the page the editor is on, which a task list embed set to "this area" lists: see <see cref="AreaContext"/>.</summary>
     [Parameter]
-    public Guid? PageAreaId { get; set; }
+    public IReadOnlyList<Guid> PageAreaIds { get; set; } = [];
 
     /// <summary>
     /// Asks for a new task's title and makes it in the page's Area, for "Create task here", giving its ID, or null if
@@ -290,13 +290,13 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // Embeds already shown follow the page to its new Area; the document itself doesn't change.
-        if (_editor is not null && PageAreaId != _shownAreaId)
+        // Embeds already shown follow the page to its new Areas; the document itself doesn't change.
+        if (_editor is not null && !PageAreaIds.SequenceEqual(_shownAreaIds))
         {
-            _shownAreaId = PageAreaId;
+            _shownAreaIds = PageAreaIds;
             try
             {
-                await _editor.InvokeVoidAsync("setEmbedContext", new { pageAreaId = PageAreaId?.ToString("D") });
+                await _editor.InvokeVoidAsync("setEmbedContext", new { pageAreaIds = PageAreaIds.Select(id => id.ToString("D")) });
             }
             catch (JSDisconnectedException)
             {
@@ -314,7 +314,7 @@
         try
         {
             _listener = Save is null && FindLinkTargets is null && CreateTask is null && AttachFile is null ? null : DotNetObjectReference.Create(this);
-            _shownAreaId = PageAreaId;
+            _shownAreaIds = PageAreaIds;
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
             _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new
             {
@@ -324,7 +324,7 @@
                 listener = _listener,
                 linkTargets = LinkTargets.Select(EditorLinkTarget.From),
                 links = FindLinkTargets is not null,
-                embedContext = new { pageAreaId = PageAreaId?.ToString("D") },
+                embedContext = new { pageAreaIds = PageAreaIds.Select(id => id.ToString("D")) },
                 tasks = CreateTask is not null,
                 maxFileSize = AttachFile is null ? (long?)null : AttachmentService.MaxSize,
             });

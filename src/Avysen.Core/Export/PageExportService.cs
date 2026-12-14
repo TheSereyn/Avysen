@@ -45,7 +45,7 @@ public sealed class PageExportService(
             Files = await ExportFilesAsync(nodes, folder, FilesFolder(name), cancellationToken),
             LinkTexts = await LinkTextsAsync(nodes, cancellationToken),
             Tasks = await TasksAsync(nodes, cancellationToken),
-            TaskLists = await TaskListsAsync(nodes, (await pages.FindContextAreaAsync(page, cancellationToken))?.Id, cancellationToken),
+            TaskLists = await TaskListsAsync(nodes, [.. (await pages.FindContextAreasAsync(page, cancellationToken: cancellationToken)).Select(area => area.Id)], cancellationToken),
         };
 
         var path = Path.Combine(folder, name + ".md");
@@ -120,7 +120,7 @@ public sealed class PageExportService(
         return snapshots;
     }
 
-    private async Task<Dictionary<TaskListEmbed, TaskListSnapshot>> TaskListsAsync(List<DocumentNode> nodes, Guid? pageAreaId, CancellationToken cancellationToken)
+    private async Task<Dictionary<TaskListEmbed, TaskListSnapshot>> TaskListsAsync(List<DocumentNode> nodes, IReadOnlyList<Guid> pageAreaIds, CancellationToken cancellationToken)
     {
         var lists = new Dictionary<TaskListEmbed, TaskListSnapshot>();
         var areaNames = new Dictionary<Guid, string?>();
@@ -133,15 +133,15 @@ public sealed class PageExportService(
                 continue;
             }
 
-            if (settings.AreaFor(pageAreaId) is { } areaId && !areaNames.ContainsKey(areaId))
+            foreach (var areaId in settings.AreasFor(pageAreaIds).Where(areaId => !areaNames.ContainsKey(areaId)))
             {
                 areaNames[areaId] = (await areas.FindAsync(areaId, cancellationToken)) is { IsDeleted: false } area ? area.Name : null;
             }
 
-            var shown = settings.NeedsPageArea(pageAreaId)
+            var shown = settings.NeedsPageArea(pageAreaIds)
                 ? null
-                : (await tasks.FindAsync(settings.ToFilter(pageAreaId), cancellationToken)).Select(Snapshot).ToList();
-            lists[settings] = new TaskListSnapshot(settings.Describe(pageAreaId, id => areaNames.GetValueOrDefault(id)), shown);
+                : (await tasks.FindAsync(settings.ToFilter(pageAreaIds), cancellationToken)).Select(Snapshot).ToList();
+            lists[settings] = new TaskListSnapshot(settings.Describe(pageAreaIds, id => areaNames.GetValueOrDefault(id)), shown);
         }
 
         return lists;

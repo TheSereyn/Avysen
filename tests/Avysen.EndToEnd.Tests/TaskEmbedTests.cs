@@ -167,6 +167,80 @@ public class TaskEmbedTests
         await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Send the report"]);
     }
 
+    [Test]
+    public async Task The_same_page_lists_each_area_s_own_tasks_from_that_area_and_all_of_them_from_pages_and_reloading_keeps_it()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var (pages, tasks) = Services(host);
+        var areas = host.Services.GetRequiredService<AreaService>();
+        var home = await areas.CreateAsync("Home");
+        var work = await areas.CreateAsync("Work");
+        await tasks.CreateAsync("Fix the gate", home.Id);
+        await tasks.CreateAsync("Send the report", work.Id);
+        await tasks.CreateAsync("Elsewhere");
+        var page = await pages.CreateAsync("Jobs");
+        await pages.AddToAreaAsync(page, home.Id);
+        await pages.AddToAreaAsync(page, work.Id);
+        await SaveAsync(pages, page, """{"type":"taskQuery","attrs":{"area":"this","subAreas":true,"status":"open","due":"any","priority":"any"}}""");
+        var embed = Editor(host).Locator(".embedded-task-list");
+
+        await host.OpenAsync($"/areas/{home.Id}/pages/{page.Id}");
+        await Assertions.Expect(embed.Locator(".summary")).ToHaveTextAsync("Open tasks in Home and its sub-areas");
+        await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Fix the gate"]);
+
+        await host.Page.ReloadAsync();
+        await Assertions.Expect(embed.Locator(".summary")).ToHaveTextAsync("Open tasks in Home and its sub-areas");
+        await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Fix the gate"]);
+
+        await host.OpenAsync($"/areas/{work.Id}/pages/{page.Id}");
+        await Assertions.Expect(embed.Locator(".summary")).ToHaveTextAsync("Open tasks in Work and its sub-areas");
+        await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Send the report"]);
+
+        await host.OpenAsync($"/pages/{page.Id}");
+        await Assertions.Expect(embed.Locator(".summary")).ToHaveTextAsync("Open tasks in Home and Work and their sub-areas");
+        await Assertions.Expect(embed.Locator(".task .title")).ToHaveTextAsync(["Fix the gate", "Send the report"]);
+        await Assert.That(OtherThanVirtualListSpacers(await host.Violations.ListAsync())).IsEmpty();
+    }
+
+    [Test]
+    public async Task Create_task_here_uses_the_area_the_page_is_opened_from_and_offers_the_page_s_areas_from_pages()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var (pages, tasks) = Services(host);
+        var areas = host.Services.GetRequiredService<AreaService>();
+        var home = await areas.CreateAsync("Home");
+        var work = await areas.CreateAsync("Work");
+        var page = await pages.CreateAsync("Jobs");
+        await pages.AddToAreaAsync(page, home.Id);
+        await pages.AddToAreaAsync(page, work.Id);
+        var keyboard = host.Page.Keyboard;
+        var dialog = host.Page.GetByRole(AriaRole.Dialog, new() { Name = "New task" });
+
+        await host.OpenAsync($"/areas/{work.Id}/pages/{page.Id}");
+        await host.Page.Locator(".ProseMirror").WaitForAsync();
+        await Editor(host).ClickAsync();
+        await keyboard.TypeAsync("/create");
+        await keyboard.PressAsync("Enter");
+        await Assertions.Expect(dialog.GetByLabel("Title")).ToBeFocusedAsync();
+        await Assertions.Expect(dialog.GetByLabel("Area")).ToHaveCountAsync(0);
+        await keyboard.TypeAsync("Send the invoice");
+        await keyboard.PressAsync("Enter");
+        await Assertions.Expect(dialog).ToBeHiddenAsync();
+
+        await OpenAsync(host, page);
+        await Editor(host).ClickAsync();
+        await keyboard.TypeAsync("/create");
+        await keyboard.PressAsync("Enter");
+        await Assertions.Expect(dialog.GetByLabel("Title")).ToBeFocusedAsync();
+        await Assertions.Expect(dialog.GetByLabel("Area")).ToHaveValueAsync(home.Id.ToString("D"));
+        await keyboard.TypeAsync("Book the service");
+        await keyboard.PressAsync("Enter");
+        await Assertions.Expect(dialog).ToBeHiddenAsync();
+
+        var made = await tasks.FindAsync(new TaskFilter());
+        await Assert.That(made.Select(task => (task.Title, task.AreaId))).IsEquivalentTo([("Send the invoice", (Guid?)work.Id), ("Book the service", (Guid?)home.Id)]);
+    }
+
     /// <summary>
     /// Every task list, here as in the task views, is a VirtualList. Blazor gives its spacers a style attribute, which the
     /// policy blocks and reports; VirtualList then sets the same height by script. Anything else is a real violation.

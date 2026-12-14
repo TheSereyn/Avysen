@@ -119,7 +119,7 @@
             @* Made anew for other content, so that what is typed always saves to the content it was typed in. *@
             <DocumentEditor @key="_content" @ref="_editor" Content="@document" Label="Content" Width="shownPage.Width" Save="_save" OnTooLarge="ShowTooLarge"
                             LinkTargets="_linkTargets" FindLinkTargets="FindLinkTargetsAsync" DescribeLinkTarget="DescribeLinkTargetAsync"
-                            Embeds="_embeds" PageAreaId="_contextAreaId" CreateTask="CreateTaskHereAsync"
+                            Embeds="_embeds" PageAreaIds="_contextAreaIds" CreateTask="CreateTaskHereAsync"
                             AttachFile="AttachFileAsync" FileTooLarge="ShowFileTooLarge"
                             StatusChanged="status => _saveStatus = status" />
         }
@@ -136,7 +136,7 @@
 
         @if (_creatingTask is not null)
         {
-            <NewTaskDialog AreaId="_contextAreaId" OnCreated="TaskCreated" OnClose="CancelCreateTask" />
+            <NewTaskDialog Areas="_contextAreas" OnCreated="TaskCreated" OnClose="CancelCreateTask" />
         }
 
         @if (_backlinks.Count > 0)
@@ -315,8 +315,9 @@
     private IReadOnlyList<PageNode> _moveTargets = [];
     private IReadOnlyList<PageArea> _areas = [];
 
-    /// <summary>What "this area" means on the page, for its task list embeds and the tasks made in it.</summary>
-    private Guid? _contextAreaId;
+    /// <summary>What "this area" means on the page, for its task list embeds and the tasks made in it: the area it is opened from, or all of its areas.</summary>
+    private IReadOnlyList<Area> _contextAreas = [];
+    private IReadOnlyList<Guid> _contextAreaIds = [];
     private bool _loaded;
 
     // The page as its fields last showed it, so a change saved since resets them and other edits stay.
@@ -551,7 +552,8 @@
 
         _shown = (page.Title, page.ParentId, page.DocumentType, page.Width);
         _areas = await Pages.ListAreasAsync(page);
-        _contextAreaId = PageService.ContextAreaOf(_areas)?.Id;
+        _contextAreas = AreaContext.Of(_areas, AreaId);
+        _contextAreaIds = [.. _contextAreas.Select(area => area.Id)];
         _moveTargets = await Pages.GetMoveTargetsAsync(page);
         _backlinks = await Pages.GetBacklinksAsync(page);
         _origin = await Captures.FindOriginAsync(page);

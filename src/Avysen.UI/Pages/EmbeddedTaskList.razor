@@ -7,7 +7,7 @@
 
 @* A live task list embedded in a page (taskQuery): the task views' own list, by the settings of the task filter.
    The page stores only the settings. Changing them here edits the document through the editor, so they save
-   with the page, and "this area" is the page's Area, whichever it is when shown. *@
+   with the page, and "this area" is the Area the page is opened from, or all its Areas from Pages. *@
 <div class="embedded-task-list">
     <div class="header">
         <p class="summary">@Summary</p>
@@ -68,7 +68,7 @@
         {
             <p class="note">Loading…</p>
         }
-        else if (_settings.NeedsPageArea(PageArea))
+        else if (_settings.NeedsPageArea(PageAreas))
         {
             <p class="note">This page has no area, so there's no area to list tasks from. Set the page's area, or choose one in Settings.</p>
         }
@@ -119,15 +119,15 @@
     [Parameter]
     public string? Priority { get; set; }
 
-    /// <summary>The Area of the page the list is on, which "this area" means.</summary>
+    /// <summary>The Areas of the page the list is on, which "this area" means: the one it is opened from, or all of its own.</summary>
     [Parameter]
-    public string? PageAreaId { get; set; }
+    public string[]? PageAreaIds { get; set; }
 
     /// <summary>The editor's name for this embed, by which it changes the settings in the document.</summary>
     [Parameter]
     public string EmbedKey { get; set; } = "";
 
-    private Guid? PageArea => Guid.TryParseExact(PageAreaId, "D", out var id) ? id : null;
+    private IReadOnlyList<Guid> PageAreas => [.. (PageAreaIds ?? []).Where(id => Guid.TryParseExact(id, "D", out _)).Select(id => Guid.ParseExact(id, "D"))];
 
     protected override void OnInitialized()
     {
@@ -147,7 +147,7 @@
     private async Task LoadAsync()
     {
         var read = ++_reads;
-        var tasks = _settings.NeedsPageArea(PageArea) ? [] : await Tasks.FindAsync(_settings.ToFilter(PageArea));
+        var tasks = _settings.NeedsPageArea(PageAreas) ? [] : await Tasks.FindAsync(_settings.ToFilter(PageAreas));
         if (read == _reads)
         {
             (_tasks, _loaded) = (tasks, true);
@@ -155,7 +155,7 @@
     }
 
     /// <summary>"Open tasks in Home and its sub-areas, due today, high priority".</summary>
-    private string Summary => _settings.Describe(PageArea, areaId => AreaTree.Find(areaId)?.Area.Name);
+    private string Summary => _settings.Describe(PageAreas, areaId => AreaTree.Find(areaId)?.Area.Name);
 
     /// <summary>Writes the settings into the document, through the editor; it then shows the list anew.</summary>
     private async Task ApplyAsync()

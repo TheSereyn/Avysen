@@ -2,6 +2,7 @@ using Avysen.Core.Tasks;
 using Avysen.UI.Pages;
 using Avysen.UI.Tasks;
 using Bunit;
+using TUnit.Assertions.Enums;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -91,7 +92,7 @@ public class TaskEmbedScreenTests
         updates.SetResult(true);
 
         var embed = context.Render<EmbeddedTaskList>(parameters => parameters
-            .Add(p => p.PageAreaId, home.Id.ToString())
+            .Add(p => p.PageAreaIds, [home.Id.ToString()])
             .Add(p => p.EmbedKey, "embed-1"));
 
         await Assert.That(embed.Find(".summary").TextContent).IsEqualTo("Open tasks in Home and its sub-areas");
@@ -146,7 +147,7 @@ public class TaskEmbedScreenTests
         var home = await context.Areas.CreateAsync("Home");
         WorkTask? created = null;
         var dialog = context.Render<NewTaskDialog>(parameters => parameters
-            .Add(p => p.AreaId, home.Id)
+            .Add(p => p.Areas, [home])
             .Add(p => p.OnCreated, (WorkTask task) => created = task)
             .Add(p => p.OnClose, () => { }));
         var start = context.CurrentUri;
@@ -192,5 +193,129 @@ public class TaskEmbedScreenTests
 
         await Assert.That(await asked).IsNull();
         await Assert.That(await context.Tasks.FindAsync(new TaskFilter())).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_same_page_gives_its_embeds_the_area_it_is_opened_from_or_all_its_areas_from_pages()
+    {
+        using var context = new AppTestContext();
+        var (home, work, page) = await PageInTwoAreasAsync(context);
+
+        var fromHome = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id).Add(p => p.Id, page.Id));
+        var fromWork = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, work.Id).Add(p => p.Id, page.Id));
+        var fromPages = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+
+        await Assert.That(fromHome.FindComponent<DocumentEditor>().Instance.PageAreaIds).IsEquivalentTo([home.Id]);
+        await Assert.That(fromWork.FindComponent<DocumentEditor>().Instance.PageAreaIds).IsEquivalentTo([work.Id]);
+        await Assert.That(fromPages.FindComponent<DocumentEditor>().Instance.PageAreaIds).IsEquivalentTo([home.Id, work.Id], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Embeds_follow_a_page_opened_from_one_area_to_another()
+    {
+        using var context = new AppTestContext();
+        var (home, work, page) = await PageInTwoAreasAsync(context);
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, home.Id).Add(p => p.Id, page.Id));
+
+        screen.Render(parameters => parameters.Add(p => p.AreaId, work.Id).Add(p => p.Id, page.Id));
+
+        await Assert.That(screen.FindComponent<DocumentEditor>().Instance.PageAreaIds).IsEquivalentTo([work.Id]);
+        var change = context.Editor.Mounts.Invocations["setEmbedContext"].Single();
+        await Assert.That(change.Arguments[0]).IsNotNull();
+    }
+
+    [Test]
+    public async Task A_task_list_embed_set_to_this_area_lists_each_area_s_tasks_and_says_which()
+    {
+        using var context = new AppTestContext();
+        var (home, work, _) = await PageInTwoAreasAsync(context);
+        await context.Tasks.CreateAsync("Fix the gate", home.Id);
+        await context.Tasks.CreateAsync("File the report", work.Id);
+        await context.Tasks.CreateAsync("Elsewhere");
+
+        var inHome = context.Render<EmbeddedTaskList>(parameters => parameters.Add(p => p.PageAreaIds, [home.Id.ToString()]).Add(p => p.EmbedKey, "a"));
+        var inBoth = context.Render<EmbeddedTaskList>(parameters => parameters.Add(p => p.PageAreaIds, [home.Id.ToString(), work.Id.ToString()]).Add(p => p.EmbedKey, "b"));
+
+        await Assert.That(inHome.Find(".summary").TextContent).IsEqualTo("Open tasks in Home and its sub-areas");
+        await Assert.That(inHome.FindAll(".task .title").Select(title => title.TextContent)).IsEquivalentTo(["Fix the gate"]);
+        await Assert.That(inBoth.Find(".summary").TextContent).IsEqualTo("Open tasks in Home and Work and their sub-areas");
+        await Assert.That(inBoth.FindAll(".task .title").Select(title => title.TextContent)).IsEquivalentTo(["Fix the gate", "File the report"]);
+    }
+
+    [Test]
+    public async Task A_task_list_embed_set_to_a_named_area_ignores_the_page_s_areas()
+    {
+        using var context = new AppTestContext();
+        var (home, work, _) = await PageInTwoAreasAsync(context);
+        await context.Tasks.CreateAsync("Fix the gate", home.Id);
+        await context.Tasks.CreateAsync("File the report", work.Id);
+
+        var embed = context.Render<EmbeddedTaskList>(parameters => parameters
+            .Add(p => p.Area, work.Id.ToString("D")).Add(p => p.PageAreaIds, [home.Id.ToString()]).Add(p => p.EmbedKey, "a"));
+
+        await Assert.That(embed.Find(".summary").TextContent).IsEqualTo("Open tasks in Work and its sub-areas");
+        await Assert.That(embed.FindAll(".task .title").Select(title => title.TextContent)).IsEquivalentTo(["File the report"]);
+    }
+
+    [Test]
+    public async Task A_task_list_embed_on_a_page_in_no_area_says_so()
+    {
+        using var context = new AppTestContext();
+
+        var embed = context.Render<EmbeddedTaskList>(parameters => parameters.Add(p => p.PageAreaIds, []).Add(p => p.EmbedKey, "a"));
+
+        await Assert.That(embed.Find(".note").TextContent).Contains("This page has no area");
+    }
+
+    [Test]
+    public async Task Create_task_here_makes_the_task_in_the_area_the_page_is_opened_from()
+    {
+        using var context = new AppTestContext();
+        var (_, work, page) = await PageInTwoAreasAsync(context);
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.AreaId, work.Id).Add(p => p.Id, page.Id));
+        var editor = screen.FindComponent<DocumentEditor>();
+
+        var asked = editor.InvokeAsync(editor.Instance.CreateTaskHere);
+        await Assert.That(screen.FindAll("#new-task-area")).IsEmpty();
+        screen.Find("#new-task-name").Change("Book the service");
+        screen.Find("#new-task-name").Closest("form")!.Submit();
+
+        var task = (await context.Tasks.FindAsync(Guid.Parse((await asked)!)))!;
+        await Assert.That(task.AreaId).IsEqualTo(work.Id);
+    }
+
+    [Test]
+    public async Task Create_task_here_from_pages_offers_the_page_s_areas_with_the_first_chosen()
+    {
+        using var context = new AppTestContext();
+        var (home, work, page) = await PageInTwoAreasAsync(context);
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+        var editor = screen.FindComponent<DocumentEditor>();
+
+        var first = editor.InvokeAsync(editor.Instance.CreateTaskHere);
+        await Assert.That(screen.FindAll("#new-task-area option").Select(option => option.TextContent)).IsEquivalentTo(["Home", "Work"], CollectionOrdering.Matching);
+        await Assert.That(screen.Find("#new-task-area").GetAttribute("value")).IsEqualTo(home.Id.ToString("D"));
+        screen.Find("#new-task-name").Change("Book the service");
+        screen.Find("#new-task-name").Closest("form")!.Submit();
+        var inHome = (await context.Tasks.FindAsync(Guid.Parse((await first)!)))!;
+
+        var second = editor.InvokeAsync(editor.Instance.CreateTaskHere);
+        screen.Find("#new-task-area").Change(work.Id.ToString("D"));
+        screen.Find("#new-task-name").Change("Send the invoice");
+        screen.Find("#new-task-name").Closest("form")!.Submit();
+        var inWork = (await context.Tasks.FindAsync(Guid.Parse((await second)!)))!;
+
+        await Assert.That(inHome.AreaId).IsEqualTo(home.Id);
+        await Assert.That(inWork.AreaId).IsEqualTo(work.Id);
+    }
+
+    private static async Task<(Core.Areas.Area Home, Core.Areas.Area Work, Core.Pages.LibraryPage Page)> PageInTwoAreasAsync(AppTestContext context)
+    {
+        var home = await context.Areas.CreateAsync("Home");
+        var work = await context.Areas.CreateAsync("Work");
+        var page = await context.Pages.CreateAsync("Boiler");
+        await context.Pages.AddToAreaAsync(page, home.Id);
+        await context.Pages.AddToAreaAsync(page, work.Id);
+        return (home, work, page);
     }
 }
