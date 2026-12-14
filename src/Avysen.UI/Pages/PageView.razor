@@ -462,7 +462,7 @@
 
     private async Task EditorReadyAsync()
     {
-        if (_focusEditorWhenReady && _editor is not null)
+        if (_focusEditorWhenReady && _editor is { IsReady: true })
         {
             _focusEditorWhenReady = false;
             await _editor.FocusAsync();
@@ -489,10 +489,11 @@
         }
 
         _offerTemplates = false;
-        if (_editor is not null && template.Type == DocumentType.Note)
+
+        // An editor that is still being mounted takes the cursor when it is ready.
+        if (template.Type == DocumentType.Note)
         {
-            _focusEditorWhenReady = false;
-            await _editor.FocusAsync();
+            await EditorReadyAsync();
         }
     }
 

@@ -69,6 +69,7 @@ public class NewPageTests
         await Assertions.Expect(Title(host)).ToBeFocusedAsync();
 
         // Title, then the page's width, then the text, then each template in turn.
+        await Assertions.Expect(Editor(host)).ToBeVisibleAsync();
         await host.Page.Keyboard.PressAsync("Tab");
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Button, new() { Name = "Page width: Readable. Change it" })).ToBeFocusedAsync();
         await host.Page.Keyboard.PressAsync("Tab");

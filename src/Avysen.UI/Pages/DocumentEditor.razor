@@ -111,6 +111,9 @@
     public async Task<JsonElement> GetContentAsync() =>
         _editor is null ? throw new InvalidOperationException("The editor isn't ready.") : await _editor.InvokeAsync<JsonElement>("getContent");
 
+    /// <summary>Whether the editor is mounted in the browser, which it isn't for a moment after the page opens.</summary>
+    public bool IsReady => _editor is not null;
+
     /// <summary>Puts the cursor in the document.</summary>
     public async Task FocusAsync()
     {
