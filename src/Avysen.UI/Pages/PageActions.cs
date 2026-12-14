@@ -17,10 +17,8 @@ public sealed record PageDialogRequest(LibraryPage Page, Func<ValueTask>? Return
 /// </summary>
 public sealed class PageActions(PageService pages, PageExportService export, ToastService toasts, NavigationManager navigation, IJSRuntime js, ILogger<PageActions> logger)
 {
-    /// <summary>What a page made from its row is called until the user names it.</summary>
-    public const string UntitledTitle = "Untitled";
-
     private Guid? _openPageId;
+    private Guid? _newPageId;
     private Func<Task<bool>>? _saveOpenPage;
 
     /// <summary>The Move to… dialog to show, if one is open.</summary>
@@ -47,13 +45,16 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
         Changed?.Invoke();
     }
 
-    /// <summary>Makes an untitled page, inside <paramref name="parentId"/> if given, and opens it, from <paramref name="areaId"/> if the page it's inside is open there.</summary>
+    /// <summary>
+    /// Makes a page with no title yet, inside <paramref name="parentId"/> if given, and opens it, from <paramref name="areaId"/>
+    /// if the page it's inside is open there. The page asks to be named with <see cref="TakeNewPage"/>.
+    /// </summary>
     public async Task NewPageAsync(Guid? parentId, Guid? areaId = null)
     {
         LibraryPage page;
         try
         {
-            page = await pages.CreateAsync(UntitledTitle, parentId);
+            page = await pages.CreateAsync("", parentId);
         }
         catch (RuleException exception)
         {
@@ -62,8 +63,21 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
             return;
         }
 
+        _newPageId = page.Id;
         PagesChanged?.Invoke();
         navigation.NavigateTo(areaId is { } area ? $"areas/{area}/pages/{page.Id}" : $"pages/{page.Id}");
+    }
+
+    /// <summary>Whether this is the page just made from a row, which the screen showing it puts the cursor in the title of. It says so once.</summary>
+    public bool TakeNewPage(Guid id)
+    {
+        if (_newPageId != id)
+        {
+            return false;
+        }
+
+        _newPageId = null;
+        return true;
     }
 
     /// <summary>
@@ -82,7 +96,7 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
         }
         catch (RecordConflictException)
         {
-            toasts.Show($"“{page.Title}” was changed somewhere else, so it wasn't moved.");
+            toasts.Show($"“{page.DisplayTitle}” was changed somewhere else, so it wasn't moved.");
         }
 
         PagesChanged?.Invoke();
@@ -103,7 +117,7 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
         if (_openPageId == page.Id && _saveOpenPage is not null && !await _saveOpenPage())
         {
             logger.LogWarning("A page wasn't exported, because the changes made in it weren't saved.");
-            toasts.Show($"“{page.Title}” has changes that aren't saved, so it wasn't exported.");
+            toasts.Show($"“{page.DisplayTitle}” has changes that aren't saved, so it wasn't exported.");
             return;
         }
 
@@ -130,13 +144,13 @@ public sealed class PageActions(PageService pages, PageExportService export, Toa
         {
             // The folder's path isn't logged: it can be personal. Whatever went wrong, the user is told.
             logger.LogWarning("A page couldn't be exported: {Failure}", exception.GetType().Name);
-            toasts.Show($"“{page.Title}” couldn't be exported. Choose another folder, or try again.");
+            toasts.Show($"“{page.DisplayTitle}” couldn't be exported. Choose another folder, or try again.");
         }
     }
 
     private async Task OfferUndoAsync(LibraryPage page, Func<LibraryPage, CancellationToken, Task<PageUndo>> action, string done, string undone, string notDone)
     {
-        var title = page.Title;
+        var title = page.DisplayTitle;
         PageUndo undo;
         try
         {

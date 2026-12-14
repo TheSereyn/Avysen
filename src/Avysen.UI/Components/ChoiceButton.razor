@@ -1,0 +1,16 @@
+@* One of a few things to choose between, each named and with a line saying what it is for. *@
+<button @attributes="Passed" type="button" class="@Attributes.Classes(Passed, "choice")">
+    <span class="name">@Name</span>
+    <span class="description">@Description</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = "";
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Passed { get; set; }
+}

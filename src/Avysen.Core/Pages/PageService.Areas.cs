@@ -31,7 +31,7 @@ public sealed partial class PageService
 
         IReadOnlyList<AreaPageNode> Level(Guid? parentId, int depth) =>
             children[parentId]
-                .OrderBy(page => page.Title, AreaService.NameOrder)
+                .OrderBy(page => page.DisplayTitle, AreaService.NameOrder)
                 .ThenBy(page => page.CreatedAt).ThenBy(page => page.Id)
                 .Select(page => new AreaPageNode(page, states[page.Id], Level(page.Id, depth + 1), depth))
                 .ToList();

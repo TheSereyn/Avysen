@@ -109,7 +109,7 @@ public sealed class AreaActions(AreaService areas, PageService pages, AreaTreeSt
         }
         catch (RecordConflictException)
         {
-            toasts.Show($"“{page.Title}” was changed somewhere else, so it {notDone}.");
+            toasts.Show($"“{page.DisplayTitle}” was changed somewhere else, so it {notDone}.");
         }
 
         PagesChanged?.Invoke();

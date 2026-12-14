@@ -165,6 +165,35 @@ public class PageContentStoreTests
     }
 
     [Test]
+    public async Task An_empty_page_started_from_a_template_is_stored_with_its_content_and_template_together()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("");
+
+        await pages.StartFromTemplateAsync(page, DocumentType.Meeting);
+
+        var stored = (await store.FindAsync(page.Id))!;
+        await Assert.That((stored.DocumentType, stored.Revision)).IsEqualTo((DocumentType.Meeting, 2));
+        var content = (await store.FindContentAsync(page.Id))!;
+        await Assert.That((content.Revision, content.Json)).IsEqualTo((1, DocumentSchema.Write(DocumentTemplates.For(DocumentType.Meeting)!)));
+    }
+
+    [Test]
+    public async Task Starting_from_a_template_saves_neither_the_page_nor_the_content_when_the_page_was_changed_since()
+    {
+        using var database = await MigratedDatabaseAsync();
+        var (pages, store) = Services(database);
+        var page = await pages.CreateAsync("");
+        await pages.RenameAsync((await store.FindAsync(page.Id))!, "Renamed elsewhere");
+
+        await Assert.That(() => pages.StartFromTemplateAsync(page, DocumentType.Journal)).Throws<RecordConflictException>();
+
+        await Assert.That((await store.FindAsync(page.Id))!.DocumentType).IsEqualTo(DocumentType.Note);
+        await Assert.That(await store.FindContentAsync(page.Id)).IsNull();
+    }
+
+    [Test]
     public async Task A_page_is_not_stored_if_its_content_cannot_be()
     {
         using var database = await MigratedDatabaseAsync();

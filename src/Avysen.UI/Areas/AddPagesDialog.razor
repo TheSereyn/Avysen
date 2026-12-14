@@ -72,7 +72,7 @@
 
     private MarginTreeItem Describe(PageNode node)
     {
-        var item = new MarginTreeItem(node.Page.Id, node.Page.ParentId, node.Page.Title);
+        var item = new MarginTreeItem(node.Page.Id, node.Page.ParentId, node.Page.DisplayTitle);
         return _states.GetValueOrDefault(node.Page.Id) switch
         {
             AreaPageState.Added => item with { Icon = IconName.Check, Selected = true, Note = "Added" },
@@ -92,7 +92,7 @@
         await Actions.AddPageAsync(node.Page, Area.Id);
         await ReadAsync();
         var inside = PageService.Flatten(node.Children).Count(child => _states.GetValueOrDefault(child.Page.Id) == AreaPageState.Included);
-        _said = inside == 0 ? $"Added {node.Page.Title}." : $"Added {node.Page.Title}, with {inside} page{(inside == 1 ? "" : "s")} inside it.";
+        _said = inside == 0 ? $"Added {node.Page.DisplayTitle}." : $"Added {node.Page.DisplayTitle}, with {inside} page{(inside == 1 ? "" : "s")} inside it.";
     }
 
     private void OnInput(ChangeEventArgs e) => SetQuery(e.Value?.ToString() ?? "");

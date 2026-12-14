@@ -49,6 +49,10 @@
     [Parameter]
     public IReadOnlyDictionary<string, string> Embeds { get; set; } = new Dictionary<string, string>();
 
+    /// <summary>Tells the page the document was changed by the user, before it is saved.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
     /// <summary>Tells the page the editor is ready, after it is mounted in the browser.</summary>
     [Parameter]
     public EventCallback OnReady { get; set; }
@@ -107,6 +111,15 @@
     public async Task<JsonElement> GetContentAsync() =>
         _editor is null ? throw new InvalidOperationException("The editor isn't ready.") : await _editor.InvokeAsync<JsonElement>("getContent");
 
+    /// <summary>Puts the cursor in the document.</summary>
+    public async Task FocusAsync()
+    {
+        if (_editor is not null)
+        {
+            await _editor.InvokeVoidAsync("focus");
+        }
+    }
+
     /// <summary>Replaces the document, without adding to the editor's undo history. It counts as saved.</summary>
     public async Task SetContentAsync(string content)
     {
@@ -124,6 +137,7 @@
     public async Task Changed()
     {
         _dirty = true;
+        await OnChanged.InvokeAsync();
         if (_stopped || Save is null)
         {
             return;

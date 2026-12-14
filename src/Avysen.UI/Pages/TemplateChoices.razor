@@ -1,0 +1,16 @@
+@* What a page that has no content can start from: each template is named and says what it is for. *@
+<section class="template-choices" aria-labelledby="template-choices-heading">
+    <h2 id="template-choices-heading">Start writing, or start from a template</h2>
+    <div class="choices">
+        @foreach (var template in DocumentTemplates.All)
+        {
+            <ChoiceButton Name="@template.Name" Description="@template.Purpose" @onclick="() => OnChoose.InvokeAsync(template)" />
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>A template was chosen.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<DocumentTemplate> OnChoose { get; set; }
+}

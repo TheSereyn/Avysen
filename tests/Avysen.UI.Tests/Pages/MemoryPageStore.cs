@@ -85,6 +85,26 @@ internal sealed class MemoryPageStore : IPageStore
         return Task.CompletedTask;
     }
 
+    public Task StartFromTemplateAsync(LibraryPage page, PageContent content, CancellationToken cancellationToken = default)
+    {
+        if (!_pages.TryGetValue(page.Id, out var storedPage) || storedPage.Revision != page.Revision)
+        {
+            throw new RecordConflictException(nameof(LibraryPage), page.Id);
+        }
+
+        if ((_contents.GetValueOrDefault(content.Id)?.Revision ?? 0) != content.Revision)
+        {
+            throw new RecordConflictException(nameof(PageContent), content.Id);
+        }
+
+        page.Revision++;
+        _pages[page.Id] = Copy(page);
+        content.Revision++;
+        _contents[content.Id] = Copy(content);
+        _links.RemoveAll(link => link.SourceKind == RecordKind.Page && link.SourceId == content.Id);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListContentEditedAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyDictionary<Guid, DateTimeOffset>>(new Dictionary<Guid, DateTimeOffset>(_contentEdited));
 

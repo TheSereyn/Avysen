@@ -36,11 +36,11 @@ public sealed class PageExportService(
         var document = PageService.ReadContent(await pages.GetContentAsync(page, cancellationToken));
         var nodes = Descendants(document).ToList();
 
-        var name = ExportNames.Free(ExportNames.ForFile(page.Title), candidate =>
+        var name = ExportNames.Free(ExportNames.ForFile(page.DisplayTitle), candidate =>
             store.Exists(Path.Combine(folder, candidate + ".md")) || store.Exists(Path.Combine(folder, FilesFolder(candidate))));
         var sources = new MarkdownSources
         {
-            Title = page.Title,
+            Title = page.DisplayTitle,
             Date = clock.Today,
             Files = await ExportFilesAsync(nodes, folder, FilesFolder(name), cancellationToken),
             LinkTexts = await LinkTextsAsync(nodes, cancellationToken),

@@ -3,7 +3,7 @@
 
 @* Finds the page a page goes inside, or the top level. The page and the pages inside it aren't offered, since that would
    make a loop, and neither is the page it is already in. Choosing one moves the page at once. *@
-<Dialog Title="@($"Move “{Page.Title}” to…")" OnClose="Actions.Close" TakeFocus="false">
+<Dialog Title="@($"Move “{Page.DisplayTitle}” to…")" OnClose="Actions.Close" TakeFocus="false">
     <form class="move-page" @onsubmit="ChooseFirstAsync">
         <Field Label="Find a page" For="move-page-find">
             @* The browser owns the field's text while it is typed, so it is never given back as a value (see PagesMargin). *@
@@ -69,10 +69,10 @@
             path.RemoveRange(Math.Min(node.Depth, path.Count), path.Count - Math.Min(node.Depth, path.Count));
             if (node.Page.Id != Page.ParentId)
             {
-                _targets.Add(new Target(node.Page.Id, node.Page.Title, path.Count == 0 ? "" : string.Join(" / ", path) + " / "));
+                _targets.Add(new Target(node.Page.Id, node.Page.DisplayTitle, path.Count == 0 ? "" : string.Join(" / ", path) + " / "));
             }
 
-            path.Add(node.Page.Title);
+            path.Add(node.Page.DisplayTitle);
         }
 
         Filter();

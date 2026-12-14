@@ -29,6 +29,13 @@ public interface IPageStore
     /// <exception cref="Records.RecordConflictException">The content was saved by someone else since it was read; nothing was saved.</exception>
     Task SaveContentAsync(PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Saves a page and its content together, adding the content if its revision is 0, in one transaction: a page starting
+    /// from a template. The links found in the content are cleared, as a template holds none.
+    /// </summary>
+    /// <exception cref="Records.RecordConflictException">The page or the content was changed since it was read; nothing was saved.</exception>
+    Task StartFromTemplateAsync(LibraryPage page, PageContent content, CancellationToken cancellationToken = default);
+
     /// <summary>When each page's content was last saved, by page ID. A page whose content has never been saved isn't in it.</summary>
     Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListContentEditedAsync(CancellationToken cancellationToken = default);
 
