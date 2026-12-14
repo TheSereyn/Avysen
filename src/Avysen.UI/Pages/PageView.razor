@@ -124,16 +124,6 @@
                             StatusChanged="status => _saveStatus = status" />
         }
 
-        <Section Heading="Pages inside" Id="sub-pages-heading">
-            <PageTree Nodes="_node.Children" OnMove="MoveInTreeAsync" />
-            <QuickAdd Id="sub-page-title" Label="New page inside" Placeholder="Add a page inside this one" ButtonText="Create"
-                      MaxLength="LibraryPage.TitleMaxLength" @bind-Value="_subPageTitle" OnAdd="CreateSubPageAsync">
-                <Extra>
-                    <PageTypeSelect id="sub-page-type" @bind-Value="_subPageType" />
-                </Extra>
-            </QuickAdd>
-        </Section>
-
         @if (_creatingTask is not null)
         {
             <NewTaskDialog Areas="_contextAreas" OnCreated="TaskCreated" OnClose="CancelCreateTask" />
@@ -166,94 +156,6 @@
                 </MarginList>
             </Section>
         }
-
-        <Section Heading="Manage">
-            <div class="manage">
-                <div class="areas">
-                    <form class="line" @onsubmit="AddToAreaAsync">
-                        <Field Label="Add to area" For="page-area" Hint="@AreasHint">
-                            <Select @bind-Value="_areaId">
-                                <option value="">Choose an area</option>
-                                @foreach (var node in AreaService.Flatten(AreaTree.Tree))
-                                {
-                                    <option value="@node.Area.Id">@(new string(' ', node.Depth * 2))@node.Area.Name</option>
-                                }
-                            </Select>
-                        </Field>
-                        <Button Type="submit">Add</Button>
-                    </form>
-
-                    @if (_areas.Any(pageArea => pageArea.State == AreaPageState.Added))
-                    {
-                        <div class="buttons">
-                            @foreach (var pageArea in _areas.Where(pageArea => pageArea.State == AreaPageState.Added))
-                            {
-                                <Button @key="pageArea.Area.Id" Small @onclick="() => RemoveFromAreaAsync(pageArea.Area)">Remove from @pageArea.Area.Name</Button>
-                            }
-                        </div>
-                    }
-                </div>
-
-                <form class="line" @onsubmit="SetTypeAsync">
-                    <Field Label="Type" For="page-type">
-                        <Select @bind-Value="_type">
-                            @foreach (var type in Enum.GetValues<DocumentType>())
-                            {
-                                <option value="@type">@PageLabels.Of(type)</option>
-                            }
-                        </Select>
-                    </Field>
-                    <Button Type="submit">Set type</Button>
-                </form>
-
-                <form class="line" @onsubmit="SetWidthAsync">
-                    <Field Label="Width" For="page-width">
-                        <Select @bind-Value="_width">
-                            @foreach (var width in Enum.GetValues<PageWidth>())
-                            {
-                                <option value="@width">@PageLabels.Of(width)</option>
-                            }
-                        </Select>
-                    </Field>
-                    <Button Type="submit">Set width</Button>
-                </form>
-
-                <form class="line" @onsubmit="MoveAsync">
-                    <Field Label="Move into" For="page-parent">
-                        <Select @bind-Value="_parent">
-                            <option value="">Top level</option>
-                            @foreach (var target in _moveTargets)
-                            {
-                                <option value="@target.Page.Id">@(new string(' ', target.Depth * 2))@target.Page.Title</option>
-                            }
-                        </Select>
-                    </Field>
-                    <Button Type="submit">Move</Button>
-                </form>
-
-                <div class="buttons">
-                    <Button @onclick="ExportAsync">Export to Markdown…</Button>
-                    <Button @onclick="ArchiveAsync">Archive</Button>
-                    <Button Variant="ButtonVariant.Danger" Icon="IconName.Trash" aria-expanded="@(_confirmingDelete ? "true" : "false")" @onclick="() => _confirmingDelete = true">Delete…</Button>
-                </div>
-            </div>
-
-            @if (_confirmingDelete)
-            {
-                var inside = PageService.Flatten(_node.Children).Count();
-                <Message role="group" aria-labelledby="confirm-delete-text">
-                    <ChildContent>
-                        <p id="confirm-delete-text">
-                            Move @shownPage.Title@(inside > 0 ? $" and the {inside} page{(inside == 1 ? "" : "s")} inside it" : "") to the trash?
-                        </p>
-                    </ChildContent>
-                    <Actions>
-                        <Button Variant="ButtonVariant.Danger" Small @onclick="DeleteAsync">Delete</Button>
-                        <Button Small @onclick="() => _confirmingDelete = false">Cancel</Button>
-                    </Actions>
-                </Message>
-            }
-        </Section>
     }
     </ChildContent>
 </Page>
@@ -261,18 +163,29 @@
 @code {
     private RenderFragment ReloadButton => @<Button Small @onclick="ReloadAsync">Reload</Button>;
 
-    private RenderFragment SummaryLine(LibraryPage page) => @<span class="summary-line">
-        <span class="document-type">@PageLabels.Of(page.DocumentType)</span>
-        @if (_document is not null)
-        {
-            <span role="status" class="save-status">@(_saveStatus switch
+    /// <summary>
+    /// Under the title: the Areas the page is in, each a link, then how its content is saved, with a middle dot between them,
+    /// and at the end the width the page is drawn at, which a click changes.
+    /// </summary>
+    private RenderFragment SummaryLine(LibraryPage page) => @<div class="summary-line">
+        <div class="facts">
+            @foreach (var pageArea in _areas)
             {
-                DocumentSaveStatus.Saved => "Saved",
-                DocumentSaveStatus.NotSaved => "Not saved",
-                _ => "Saving…",
-            })</span>
-        }
-    </span>;
+                <span class="fact" @key="pageArea.Area.Id"><a href="@($"areas/{pageArea.Area.Id}")">@pageArea.Area.Name</a></span>
+            }
+            @if (_document is not null)
+            {
+                <span class="fact save-status" role="status">@(_saveStatus switch
+                {
+                    DocumentSaveStatus.Saved => "Saved",
+                    DocumentSaveStatus.NotSaved => "Not saved",
+                    _ => "Saving…",
+                })</span>
+            }
+        </div>
+        <Button Variant="ButtonVariant.Quiet" Small Icon="IconName.MoveHorizontal" class="width-button"
+                aria-label="@($"Page width: {PageLabels.Of(page.Width)}. Change it")" title="Change the page's width" @onclick="CycleWidthAsync">@PageLabels.Of(page.Width)</Button>
+    </div>;
 
     private RenderFragment? ContentErrorActions => _contentAction switch
     {
@@ -312,7 +225,6 @@
 
     private IReadOnlyList<PageNode> _tree = [];
     private PageNode? _node;
-    private IReadOnlyList<PageNode> _moveTargets = [];
     private IReadOnlyList<PageArea> _areas = [];
 
     /// <summary>What "this area" means on the page, for its task list embeds and the tasks made in it: the area it is opened from, or all of its areas.</summary>
@@ -320,18 +232,11 @@
     private IReadOnlyList<Guid> _contextAreaIds = [];
     private bool _loaded;
 
-    // The page as its fields last showed it, so a change saved since resets them and other edits stay.
-    private (string Title, Guid? ParentId, DocumentType Type, PageWidth Width)? _shown;
+    // The title as its field last showed it, so a rename saved since resets it and an edit in progress stays.
+    private string? _shownTitle;
     private string _title = "";
-    private DocumentType _type;
-    private PageWidth _width;
-    private DocumentType _subPageType;
-    private string _areaId = "";
-    private string _parent = "";
-    private string _subPageTitle = "";
     private string? _error;
     private bool _conflict;
-    private bool _confirmingDelete;
 
     /// <summary>The open page, or null on Pages itself, which lists the pages edited lately.</summary>
     [Parameter]
@@ -476,39 +381,18 @@
         StateHasChanged();
     }
 
-    /// <summary>The Areas the page is in, such as "In Home, and in Garden through a page it's inside."</summary>
-    private string AreasHint
-    {
-        get
-        {
-            var added = _areas.Where(pageArea => pageArea.State == AreaPageState.Added).Select(pageArea => pageArea.Area.Name).ToList();
-            var included = _areas.Where(pageArea => pageArea.State != AreaPageState.Added).Select(pageArea => pageArea.Area.Name).ToList();
-            return (added.Count, included.Count) switch
-            {
-                (0, 0) => "This page isn't in any area.",
-                (_, 0) => $"In {Join(added)}.",
-                (0, _) => $"In {Join(included)} through a page it's inside.",
-                _ => $"In {Join(added)}, and in {Join(included)} through a page it's inside.",
-            };
-
-            static string Join(List<string> names) =>
-                names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
-        }
-    }
-
     private async Task ReloadAsync()
     {
         _error = null;
         _conflict = false;
-        _confirmingDelete = false;
         await ShowAsync(resetFields: true);
     }
 
     /// <summary>Reads the page and the tree again. What's being typed or chosen stays, unless <paramref name="resetFields"/>.</summary>
     private async Task ShowAsync(bool resetFields)
     {
-        var shown = _node?.Page.Id == Id ? _shown : null;
-        var wasOpen = shown is not null;
+        var shownTitle = _node?.Page.Id == Id ? _shownTitle : null;
+        var wasOpen = shownTitle is not null;
         _tree = await Pages.GetTreeAsync();
         var every = PageService.Flatten(_tree).ToList();
         _pagesById = every.ToDictionary(node => node.Page.Id, node => node.Page);
@@ -530,50 +414,21 @@
             return;
         }
 
-        if (resetFields || page.Title != shown?.Title)
+        if (resetFields || page.Title != shownTitle)
         {
             _title = page.Title;
         }
 
-        if (resetFields || page.ParentId != shown?.ParentId)
-        {
-            _parent = page.ParentId?.ToString() ?? "";
-        }
-
-        if (resetFields || page.DocumentType != shown?.Type)
-        {
-            _type = page.DocumentType;
-        }
-
-        if (resetFields || page.Width != shown?.Width)
-        {
-            _width = page.Width;
-        }
-
-        _shown = (page.Title, page.ParentId, page.DocumentType, page.Width);
+        _shownTitle = page.Title;
         _areas = await Pages.ListAreasAsync(page);
         _contextAreas = AreaContext.Of(_areas, AreaId);
         _contextAreaIds = [.. _contextAreas.Select(area => area.Id)];
-        _moveTargets = await Pages.GetMoveTargetsAsync(page);
         _backlinks = await Pages.GetBacklinksAsync(page);
         _origin = await Captures.FindOriginAsync(page);
     }
 
     private Task RenameAsync() =>
         _node is not null && _title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, _title));
-
-    private async Task AddToAreaAsync()
-    {
-        if (!Guid.TryParse(_areaId, out var areaId))
-        {
-            return;
-        }
-
-        await RunAsync(page => Pages.AddToAreaAsync(page, areaId));
-        _areaId = "";
-    }
-
-    private Task RemoveFromAreaAsync(Area area) => RunAsync(page => Pages.RemoveFromAreaAsync(page, area.Id));
 
     private Task<IReadOnlyList<LinkTarget>> FindLinkTargetsAsync(string query) => Pages.FindLinkTargetsAsync(query, Id);
 
@@ -622,82 +477,19 @@
         }
     }
 
-    private Task ExportAsync() => _node is null ? Task.CompletedTask : Actions.ExportAsync(_node.Page);
-
     private void ShowFileTooLarge(string name) =>
         Toasts.Show($"“{AttachmentService.CleanName(name)}” is larger than {AttachmentService.MaxSizeText}, so it can't be added.");
 
-    private Task SetTypeAsync() => RunAsync(page => Pages.SetTypeAsync(page, _type));
-
-    private Task SetWidthAsync() => RunAsync(page => Pages.SetWidthAsync(page, _width));
-
-    private Task MoveAsync() => RunAsync(page => Pages.MoveAsync(page, Guid.TryParse(_parent, out var parentId) ? parentId : null));
-
-    private async Task MoveInTreeAsync(PageMove move)
-    {
-        try
+    /// <summary>Changes the width to the next: Readable, then Wide, then Full width, and back to Readable.</summary>
+    private Task CycleWidthAsync() =>
+        RunAsync(page => Pages.SetWidthAsync(page, page.Width switch
         {
-            await Pages.MoveAsync(move.Page, move.ParentId);
-            _error = null;
-        }
-        catch (RuleException exception)
-        {
-            _error = exception.Message;
-        }
-        catch (RecordConflictException)
-        {
-            _error = $"“{move.Page.Title}” was changed somewhere else, so it wasn't moved. The pages below are the latest.";
-        }
+            PageWidth.Readable => PageWidth.Wide,
+            PageWidth.Wide => PageWidth.Full,
+            _ => PageWidth.Readable,
+        }));
 
-        await ShowAsync(resetFields: false);
-    }
-
-    private async Task CreateSubPageAsync()
-    {
-        if (_node is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await Pages.CreateAsync(_subPageTitle, _node.Page.Id, _subPageType);
-            _subPageTitle = "";
-            _error = null;
-        }
-        catch (RuleException exception)
-        {
-            _error = exception.Message;
-        }
-
-        await ShowAsync(resetFields: false);
-    }
-
-    private Task ArchiveAsync() => RunAsync(page => OfferUndoAsync(page, Pages.ArchiveAsync(page), "archived", "unarchived"), leavesPage: true);
-
-    private Task DeleteAsync() => RunAsync(page => OfferUndoAsync(page, Pages.DeleteAsync(page), "moved to the trash", "restored"), leavesPage: true);
-
-    /// <summary>
-    /// Waits for an archive or delete, then offers to undo it in a toast. The toast outlives this
-    /// page, so it reports its own outcome rather than this page's error area.
-    /// </summary>
-    private async Task OfferUndoAsync(LibraryPage page, Task<PageUndo> action, string done, string undone)
-    {
-        var undo = await action;
-        Toasts.Show($"“{page.Title}” {done}", "Undo", async () =>
-        {
-            try
-            {
-                await Pages.UndoAsync(undo);
-            }
-            catch (RecordConflictException)
-            {
-                Toasts.Show($"“{page.Title}” was changed somewhere else, so it wasn't {undone}.");
-            }
-        });
-    }
-
-    private async Task RunAsync(Func<LibraryPage, Task> action, bool leavesPage = false)
+    private async Task RunAsync(Func<LibraryPage, Task> action)
     {
         if (_node is null)
         {
@@ -709,11 +501,6 @@
             await action(_node.Page);
             _error = null;
             _conflict = false;
-            if (leavesPage)
-            {
-                Navigation.NavigateTo("pages");
-                return;
-            }
         }
         catch (RuleException exception)
         {

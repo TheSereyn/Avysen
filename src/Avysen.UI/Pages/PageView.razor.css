@@ -1,56 +1,37 @@
-.manage {
-  display: grid;
-  gap: var(--space-24);
-}
-
-/* Adding the page to an Area, then a button to remove it from each it was added to. */
-.areas {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-8);
-}
-
-/* An Area's name can be one long word, which wraps in the hint and its button rather than widening the page. */
-.areas ::deep .hint,
-.areas .buttons ::deep .button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-8);
-}
-
-.line ::deep .field {
-  flex: 0 1 18rem;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-}
-
-.save-status {
-  color: var(--muted);
-  font-size: var(--size-small);
-}
-
-/* The page's type, then how its content is saved. */
+/* The Areas the page is in, then how its content is saved, with the width button at the end. */
 .summary-line {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
   color: var(--muted);
   font-size: var(--size-small);
 }
 
-.document-type + .save-status::before {
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.fact {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fact + .fact::before {
   content: "·" / "";
-  margin-right: var(--space-8);
+  margin-inline: var(--space-8);
+}
+
+.summary-line ::deep .width-button {
+  flex: none;
+  color: var(--muted);
+}
+
+.summary-line ::deep .width-button:hover {
+  color: var(--text);
 }
 
 /* The pages that link here, as the Area page lists its pages. */

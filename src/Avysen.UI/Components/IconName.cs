@@ -30,4 +30,5 @@ public enum IconName
     Eye,
     EyeOff,
     Check,
+    MoveHorizontal,
 }
