@@ -160,7 +160,7 @@ public class TaskEmbedTests
         await SaveAsync(pages, page, """{"type":"taskQuery","attrs":{"area":"this","subAreas":true,"status":"open","due":"any","priority":"any"}}""");
         await OpenAsync(host, page);
         var embed = Editor(host).Locator(".embedded-task-list");
-        await Assertions.Expect(embed.Locator(".note")).ToContainTextAsync("This page has no area");
+        await Assertions.Expect(embed.Locator(".note")).ToContainTextAsync("Add the page to an Area from the Area's Add pages");
 
         // The page is added to its Area from the Area's own screens; here it's done in the data and the page opened again.
         await pages.AddToAreaAsync(page, work.Id);

@@ -59,7 +59,7 @@ Electron shell (TypeScript)                 .NET host (C#)
 4. Electron loads the app URL with the launch secret. The host exchanges it once for a session cookie and redirects.
 5. The splash closes once the first page has rendered.
 
-If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting closes the windows, sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds. The host waits at most 5 seconds for open connections as it stops, so a clean stop always fits inside that.
+If the host crashes, or stops or times out before it is ready, Electron shows an error window with Restart and Open logs, and keeps the tray icon. Quitting closes the windows, sends `quit` and waits for the host to exit, ending it forcibly after 10 seconds. As it stops, the host waits at most 5 seconds in all for saves that screens have put off for a moment, such as the margin width, and for open connections, so a clean stop always fits inside that.
 
 **Tray and windows.** The tray icon offers Open Avysen, Quick capture, Back up now and Quit; clicking it also opens Avysen. Closing a window hides it, and the first time a one-off notification (a tray balloon on Windows) explains that Avysen is still running in the tray. Launching Avysen again hands over to the running copy, which shows its window. Open Avysen and a second launch show whatever is current: the splash, the app window or the error window. Quit, from the tray, stops the host and then the shell.
 
@@ -284,6 +284,7 @@ All lists, boards, embeds and dashboard widgets use one typed task filter writte
 | Backup scheduler | Daily at a chosen time, and on start if overdue; looks again at least every 15 minutes | Creates a backup and applies retention; notifies if it fails |
 | Day rollover | At midnight and on resume | Refreshes Today, Overdue and repeating items |
 | Housekeeping | On start, then hourly | Removes orphaned attachments (`AttachmentCleanup`); will also empty old trash and optimise the search index. Logs counts only |
+| Pending saves | On stop | Waits for saves that screens have put off for a moment, such as the margin width, before the host stops (`PendingSavesService`, `PendingSaves`) |
 | AI runtime | On demand | Starts, supervises and idles out llama-server |
 
 All are `IHostedService` or `BackgroundService` implementations in the host, with time from `TimeProvider`.
