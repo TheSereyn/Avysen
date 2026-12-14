@@ -2,9 +2,9 @@ using Avysen.Core.Tasks;
 using Avysen.UI.Pages;
 using Avysen.UI.Tasks;
 using Bunit;
-using TUnit.Assertions.Enums;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using TUnit.Assertions.Enums;
 
 namespace Avysen.UI.Tests.Pages;
 
