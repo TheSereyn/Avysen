@@ -11,6 +11,7 @@ internal sealed class MemoryPageStore : IPageStore
     private readonly List<RecordLink> _links = [];
     private readonly Dictionary<Guid, AreaPageEntry> _entries = [];
     private readonly Dictionary<Guid, DateTimeOffset> _contentEdited = [];
+    private readonly Dictionary<Guid, TaskCompletionSource> _heldReads = [];
 
     public IReadOnlyList<RecordLink> Links => _links;
 
@@ -27,8 +28,14 @@ internal sealed class MemoryPageStore : IPageStore
 
     public IEnumerable<AreaPageEntry> AreaEntries => _entries.Values.Select(Copy);
 
-    public Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
+    /// <summary>The times the live pages were listed, which is how the tree is read.</summary>
+    public int Lists { get; private set; }
+
+    public Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        Lists++;
+        return Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
+    }
 
     public Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Select(Copy).ToList());
@@ -67,8 +74,30 @@ internal sealed class MemoryPageStore : IPageStore
         return Task.CompletedTask;
     }
 
-    public Task<PageContent?> FindContentAsync(Guid pageId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_contents.TryGetValue(pageId, out var content) ? Copy(content) : null);
+    public async Task<PageContent?> FindContentAsync(Guid pageId, CancellationToken cancellationToken = default)
+    {
+        if (_heldReads.GetValueOrDefault(pageId) is { } held)
+        {
+            await held.Task;
+        }
+
+        return _contents.TryGetValue(pageId, out var content) ? Copy(content) : null;
+    }
+
+    /// <summary>
+    /// Holds reads of a page's content until the returned action is called, as a slow database would. The content is read
+    /// when it is let go, so what is stored in the meantime is what the read returns.
+    /// </summary>
+    public Action HoldContentReads(Guid pageId)
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldReads[pageId] = held;
+        return () =>
+        {
+            _heldReads.Remove(pageId);
+            held.SetResult();
+        };
+    }
 
     public Task SaveContentAsync(PageContent content, IReadOnlyCollection<RecordLink> links, CancellationToken cancellationToken = default)
     {

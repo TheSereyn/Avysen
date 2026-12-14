@@ -117,7 +117,7 @@ public class TaskEmbedScreenTests
 
         var embed = context.Render<EmbeddedTaskList>(parameters => parameters.Add(p => p.EmbedKey, "embed-1"));
 
-        await Assert.That(embed.Find(".note").TextContent).Contains("This page has no area");
+        await Assert.That(embed.Find(".note").TextContent).Contains("Add the page to an Area from the Area's Add pages");
         await Assert.That(embed.FindAll(".task")).IsEmpty();
     }
 
@@ -264,7 +264,7 @@ public class TaskEmbedScreenTests
 
         var embed = context.Render<EmbeddedTaskList>(parameters => parameters.Add(p => p.PageAreaIds, []).Add(p => p.EmbedKey, "a"));
 
-        await Assert.That(embed.Find(".note").TextContent).Contains("This page has no area");
+        await Assert.That(embed.Find(".note").TextContent).Contains("Add the page to an Area from the Area's Add pages");
     }
 
     [Test]

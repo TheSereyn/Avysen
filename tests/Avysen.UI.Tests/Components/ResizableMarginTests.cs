@@ -202,6 +202,54 @@ public class ResizableMarginTests
         await Assert.That(areas.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("400");
     }
 
+    [Test]
+    public async Task Moving_to_another_screen_shows_its_width_and_the_next_change_saves_under_it()
+    {
+        using var context = new AppTestContext();
+        context.SettingsStore.Values["margin.pages.width"] = "300";
+        context.SettingsStore.Values["margin.area.width"] = "400";
+        var page = RenderResizable(context, "pages");
+
+        page.Render(parameters => parameters.Add(p => p.MarginId, "area"));
+
+        await Assert.That(page.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("400");
+        await Assert.That(context.SeparatorModule.Invocations["show"].Last().Arguments[1]).IsEqualTo(400);
+
+        await Press(page, "ArrowRight");
+        context.Time.Advance(TimeSpan.FromMilliseconds(300));
+        page.WaitForState(() => context.SettingsStore.Values["margin.area.width"] == "416");
+
+        await Assert.That(context.SettingsStore.Values["margin.pages.width"]).IsEqualTo("300");
+
+        page.Render(parameters => parameters.Add(p => p.MarginId, "pages"));
+
+        await Assert.That(page.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("300");
+    }
+
+    [Test]
+    public async Task A_change_waiting_to_be_saved_when_the_screen_changes_is_saved_for_the_screen_it_was_made_on()
+    {
+        using var context = new AppTestContext();
+        context.SettingsStore.Values["margin.pages.width"] = "300";
+        context.SettingsStore.Values["margin.area.width"] = "400";
+        var page = RenderResizable(context, "pages");
+        await Press(page, "ArrowLeft");
+        await Assert.That(context.SettingsStore.Values["margin.pages.width"]).IsEqualTo("300");
+
+        page.Render(parameters => parameters.Add(p => p.MarginId, "area"));
+        await context.Services.GetRequiredService<PendingSaves>().WaitAsync();
+        context.Time.Advance(TimeSpan.FromMilliseconds(500));
+
+        await Assert.That(context.SettingsStore.Values["margin.pages.width"]).IsEqualTo("284");
+        await Assert.That(context.SettingsStore.Values["margin.area.width"]).IsEqualTo("400");
+        await Assert.That(page.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("400");
+
+        // Nothing to save on the way back, since the width was only looked at.
+        page.Render(parameters => parameters.Add(p => p.MarginId, "pages"));
+        await Assert.That(page.Find("[role=separator]").GetAttribute("aria-valuenow")).IsEqualTo("284");
+        await Assert.That(context.SettingsStore.Values["margin.area.width"]).IsEqualTo("400");
+    }
+
     // The drawer
 
     [Test]

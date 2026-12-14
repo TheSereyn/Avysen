@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Avysen.Core.Areas;
 using Avysen.Core.Pages;
+using Avysen.Core.Settings;
 using Avysen.Core.Tasks;
 using Avysen.Data.Export;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,66 @@ public class AreaMarginTests
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Heading, new() { Name = "Home", Level = 1 })).ToBeVisibleAsync();
         await Assert.That(await host.Page.EvaluateAsync<bool>("() => window.__margin === document.querySelector('.area-margin')")).IsTrue();
         await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Moving_between_Pages_and_an_Area_shows_and_saves_each_ones_own_margin_width()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var settings = host.Services.GetRequiredService<SettingsService>();
+        await settings.SetAsync(new SettingKey<int>("margin.pages.width", 0), 334);
+        await settings.SetAsync(new SettingKey<int>("margin.area.width", 0), 350);
+        await host.OpenAsync("/pages");
+        var separator = host.Page.GetByRole(AriaRole.Separator);
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "334");
+
+        // Moving in the window, without a new page load, shows the Area's own width.
+        await host.Page.EvaluateAsync("() => { window.__loaded = true; }");
+        await host.Page.Locator(".sidebar").GetByRole(AriaRole.Link, new() { Name = "Home", Exact = true }).ClickAsync();
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/areas/{home.Id}$"));
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "350");
+        await Assert.That(await host.Page.EvaluateAsync<bool>("() => window.__loaded === true")).IsTrue();
+        await Assertions.Expect(host.Page.Locator(".page")).ToHaveCSSAsync("--margin-resized", "350px");
+
+        // A resize there saves the Area's width and leaves Pages' alone.
+        await separator.FocusAsync();
+        await host.Page.Keyboard.PressAsync("ArrowRight");
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "366");
+        await WaitUntilAsync(async () => await settings.GetAsync(new SettingKey<int>("margin.area.width", 0)) == 366);
+        await Assert.That(await settings.GetAsync(new SettingKey<int>("margin.pages.width", 0))).IsEqualTo(334);
+
+        // Going back shows Pages' width.
+        await host.Page.Locator(".sidebar").GetByRole(AriaRole.Link, new() { Name = "Pages", Exact = true }).ClickAsync();
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex("/pages$"));
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "334");
+        await Assert.That(await host.Page.EvaluateAsync<bool>("() => window.__loaded === true")).IsTrue();
+        await Assert.That(await host.Violations.ListAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_resize_still_waiting_to_be_saved_when_moving_to_an_Area_is_saved_for_Pages()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        var settings = host.Services.GetRequiredService<SettingsService>();
+        await settings.SetAsync(new SettingKey<int>("margin.pages.width", 0), 334);
+        await settings.SetAsync(new SettingKey<int>("margin.area.width", 0), 350);
+        await host.OpenAsync("/pages");
+        var separator = host.Page.GetByRole(AriaRole.Separator);
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "334");
+        await separator.FocusAsync();
+
+        // Pages' width changes and the screen moves on, all before the moment for saving is up.
+        await host.Page.Keyboard.PressAsync("ArrowLeft");
+        await host.Page.Locator(".sidebar").GetByRole(AriaRole.Link, new() { Name = "Home", Exact = true }).ClickAsync();
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/areas/{home.Id}$"));
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "350");
+
+        await WaitUntilAsync(async () => await settings.GetAsync(new SettingKey<int>("margin.pages.width", 0)) == 318);
+        await Task.Delay(500);
+        await Assert.That(await settings.GetAsync(new SettingKey<int>("margin.area.width", 0))).IsEqualTo(350);
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", "350");
     }
 
     [Test]
@@ -276,5 +337,14 @@ public class AreaMarginTests
     {
         await margin.GetByRole(AriaRole.Treeitem, new() { Name = title, Exact = true }).HoverAsync();
         await margin.GetByRole(AriaRole.Button, new() { Name = $"Actions for {title}" }).ClickAsync();
+    }
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!await condition())
+        {
+            await Task.Delay(50, timeout.Token);
+        }
     }
 }

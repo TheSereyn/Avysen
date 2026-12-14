@@ -212,6 +212,10 @@ public class FocusAfterActionTests
         await host.Page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Menu)).ToBeVisibleAsync();
 
+        // The menu opens on its first item, which takes focus once it has been drawn. A key pressed before then goes to
+        // the button, not the menu.
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Menuitem).First).ToBeFocusedAsync();
+
         await ChooseAsync(host, "Delete");
 
         await Assertions.Expect(MenuButton(host, "Home")).ToHaveCountAsync(0);
@@ -315,6 +319,10 @@ public class FocusAfterActionTests
         await Assertions.Expect(MenuButton(host, title)).ToBeFocusedAsync();
         await host.Page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Menu)).ToBeVisibleAsync();
+
+        // The menu opens on its first item, which takes focus once it has been drawn. A key pressed before then goes to
+        // the button, not the menu.
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Menuitem).First).ToBeFocusedAsync();
     }
 
     /// <summary>Tabs from an Area's link in the sidebar to its ⋯ and opens the menu.</summary>
@@ -326,6 +334,10 @@ public class FocusAfterActionTests
         await Assertions.Expect(MenuButton(host, area)).ToBeFocusedAsync();
         await host.Page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(host.Page.GetByRole(AriaRole.Menu)).ToBeVisibleAsync();
+
+        // The menu opens on its first item, which takes focus once it has been drawn. A key pressed before then goes to
+        // the button, not the menu.
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Menuitem).First).ToBeFocusedAsync();
     }
 
     /// <summary>Moves down the open menu to an item, a key at a time, and chooses it with Enter.</summary>
