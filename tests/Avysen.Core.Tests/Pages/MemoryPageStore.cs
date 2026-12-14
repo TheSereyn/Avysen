@@ -12,6 +12,12 @@ internal sealed class MemoryPageStore : IPageStore
     private readonly Dictionary<Guid, AreaPageEntry> _entries = [];
     private readonly Dictionary<Guid, DateTimeOffset> _contentEdited = [];
 
+    /// <summary>When set, a page added is stamped with this clock's time as its created time, as the real store does.</summary>
+    public TimeProvider? Time { get; set; }
+
+    /// <summary>Lists pages newest first, to show that callers don't depend on the store's order.</summary>
+    public bool ListNewestFirst { get; set; }
+
     public IReadOnlyList<RecordLink> Links => _links;
 
     /// <summary>Makes the next content save fail as a database error would.</summary>
@@ -22,10 +28,10 @@ internal sealed class MemoryPageStore : IPageStore
     public IEnumerable<AreaPageEntry> AreaEntries => _entries.Values.Select(Copy);
 
     public Task<IReadOnlyList<LibraryPage>> ListAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
+        Task.FromResult(Listed(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList()));
 
     public Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Select(Copy).ToList());
+        Task.FromResult(Listed(_pages.Values.Select(Copy).ToList()));
 
     public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_pages.TryGetValue(id, out var page) ? Copy(page) : null);
@@ -34,6 +40,11 @@ internal sealed class MemoryPageStore : IPageStore
     {
         page.Id = Guid.CreateVersion7();
         page.Revision = 1;
+        if (Time is not null)
+        {
+            page.CreatedAt = Time.GetUtcNow();
+        }
+
         _pages[page.Id] = Copy(page);
         if (content is not null)
         {
@@ -166,6 +177,16 @@ internal sealed class MemoryPageStore : IPageStore
         SchemaVersion = content.SchemaVersion,
         Revision = content.Revision,
     };
+
+    private IReadOnlyList<LibraryPage> Listed(List<LibraryPage> pages)
+    {
+        if (ListNewestFirst)
+        {
+            pages.Reverse();
+        }
+
+        return pages;
+    }
 
     private static LibraryPage Copy(LibraryPage page) => new()
     {
