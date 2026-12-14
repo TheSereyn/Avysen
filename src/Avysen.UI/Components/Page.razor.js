@@ -28,3 +28,30 @@ export async function focusFirst(panel) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
 }
+
+// Makes everything outside the drawer inert while it is open, as a Dialog does for the app: the keyboard can't reach it
+// and screen readers skip it. That is each sibling of the drawer and of every element it is inside, up to the document,
+// except the scrim, which closes it by a click, and live regions, which have to go on announcing. Whatever was inert
+// already is left alone, and left inert by release.
+const keep = ".scrim, [role=status], [role=alert], script, style, link";
+let inerted = [];
+
+export function makeModal(panel) {
+  release();
+  for (let node = panel; node.parentElement; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node && !sibling.inert && !sibling.matches(keep)) {
+        sibling.inert = true;
+        inerted.push(sibling);
+      }
+    }
+  }
+}
+
+export function release() {
+  for (const element of inerted) {
+    element.inert = false;
+  }
+
+  inerted = [];
+}

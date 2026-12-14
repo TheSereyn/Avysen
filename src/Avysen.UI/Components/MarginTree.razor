@@ -11,7 +11,7 @@
    after the rows so that nothing moves under the pointer when it appears. *@
 <div class="margin-tree @(_dragged is not null ? "dragging" : null)" @ref="_tree">
     <VirtualList Items="_rows" RowHeight="RowHeight" HoldPlace="false" class="tree" role="tree" aria-label="@Label" Context="row">
-        <li @key="row.Id" class="item">
+        <li @key="row.Id" class="item" role="none">
             <div class="row @(row.Id == OpenId ? "open" : null) @(row.Id == _over ? "over" : null)" role="treeitem" aria-label="@(row.Item.Note is null ? row.Item.Title : $"{row.Item.Title}, {row.Item.Note}")" data-id="@row.Id" tabindex="@(row.Id == TabStopId ? 0 : -1)"
                  aria-level="@row.Level" aria-setsize="@row.SiblingCount" aria-posinset="@row.Position"
                  aria-expanded="@(row.HasChildren ? (row.IsExpanded ? "true" : "false") : null)"

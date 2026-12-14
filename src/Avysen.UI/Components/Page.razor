@@ -7,7 +7,8 @@
 
    A page can use its margin for navigation instead, such as a tree, and let it be resized: give it the
    navigation, and an ID for the screen that keeps its width. Below 900 px the margin has no room, so
-   the navigation moves into a drawer that a button at the top of the page opens. *@
+   the navigation moves into a drawer that a button at the top of the page opens. The open drawer is modal, as a Dialog
+   is: everything outside it is inert, so focus stays inside and screen readers don't reach what is behind it. *@
 <div class="page @(Wide ? "wide" : null) @(MarginId is not null ? "resizable" : null) @(_drawerOpen ? "drawer-open" : null)">
     @if (Navigation is not null)
     {
@@ -19,15 +20,17 @@
         {
             <div class="scrim" @onclick="() => _drawerOpen = false"></div>
         }
-        <div class="margin-panel" id="@PanelId" @ref="_panel" tabindex="-1" @onkeydown="OnKeyDown">
-            <div class="margin-scroll">@Navigation</div>
+        <div class="margin-panel" id="@PanelId" @ref="_panel" tabindex="-1" @onkeydown="OnKeyDown"
+             role="@(_drawerOpen ? "dialog" : null)" aria-modal="@(_drawerOpen ? "true" : null)" aria-label="@(_drawerOpen ? NavigationLabel : null)">
+            <div class="margin-scroll"><CascadingValue Value="_keys" IsFixed="true">@Navigation</CascadingValue></div>
         </div>
     }
     @if (MarginId is not null)
     {
         <MarginSeparator ScreenId="@MarginId" />
     }
-    @ChildContent
+    @* Inert while the drawer is open, as is everything else outside it. Its elements come and go, so this is not left to the script. *@
+    <div class="page-content" inert="@_drawerOpen">@ChildContent</div>
 </div>
 
 @code {
@@ -36,7 +39,9 @@
     private ElementReference _panel;
     private IJSObjectReference? _module;
     private DotNetObjectReference<Page>? _self;
+    private readonly DrawerKeys _keys = new();
     private bool _drawerOpen;
+    private bool _modal;
     private bool _focusPanel;
     private bool _focusToggle;
 
@@ -66,13 +71,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_focusPanel && !_focusToggle)
+        if (!_focusPanel && !_focusToggle && _modal == _drawerOpen)
         {
             return;
         }
 
         try
         {
+            // Everything outside the drawer is inert while it is open. That ends before focus goes back to the button, which is among it.
+            if (_modal && !_drawerOpen && _module is not null)
+            {
+                _modal = false;
+                await _module.InvokeVoidAsync("release");
+            }
+
             if (_focusPanel)
             {
                 _focusPanel = false;
@@ -83,7 +95,12 @@
                     await _module.InvokeVoidAsync("watchLayout", _self);
                 }
 
-                await _module.InvokeVoidAsync("focusFirst", _panel);
+                if (_drawerOpen)
+                {
+                    _modal = true;
+                    await _module.InvokeVoidAsync("makeModal", _panel);
+                    await _module.InvokeVoidAsync("focusFirst", _panel);
+                }
             }
 
             if (_focusToggle && _toggle is not null)
@@ -107,7 +124,9 @@
 
     private void OnKeyDown(KeyboardEventArgs e)
     {
-        if (_drawerOpen && e.Key == "Escape")
+        // Something in the drawer that has used this Escape has said so, just before. It is claimed for one key only.
+        var used = _keys.TakeEscapeUsed();
+        if (_drawerOpen && e.Key == "Escape" && !used)
         {
             _drawerOpen = false;
             _focusToggle = true;
@@ -147,6 +166,12 @@
         {
             try
             {
+                // The drawer can go while it is open, such as when a page chosen in it is shown by another screen.
+                if (_modal)
+                {
+                    await _module.InvokeVoidAsync("release");
+                }
+
                 await _module.DisposeAsync();
             }
             catch (JSDisconnectedException)

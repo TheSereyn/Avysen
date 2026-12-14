@@ -67,6 +67,11 @@
   scrollbar-width: thin;
 }
 
+/* Only there to be made inert with the drawer open: it takes no part in the layout. */
+.page-content {
+  display: contents;
+}
+
 .drawer-toggle,
 .scrim {
   display: none;

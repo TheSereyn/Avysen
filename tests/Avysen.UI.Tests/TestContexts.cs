@@ -93,6 +93,8 @@ internal sealed class AppTestContext : BunitContext
         var pageModule = JSInterop.SetupModule("./_content/Avysen.UI/Components/Page.razor.js");
         pageModule.SetupVoid("watchLayout", _ => true).SetVoidResult();
         pageModule.SetupVoid("focusFirst", _ => true).SetVoidResult();
+        pageModule.SetupVoid("makeModal", _ => true).SetVoidResult();
+        pageModule.SetupVoid("release", _ => true).SetVoidResult();
         Editor = new TestEditor(JSInterop);
         // Getting the renderer builds the services, so this comes after every one is added.
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
