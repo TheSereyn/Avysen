@@ -5,6 +5,7 @@ using Avysen.UI.Layout;
 using Avysen.UI.Pages;
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using TUnit.Assertions.Enums;
 
 namespace Avysen.UI.Tests.Areas;
@@ -508,6 +509,28 @@ public class AreaMarginTests
 
         view.WaitForState(() => Titles(view).Count() == 0);
         await Assert.That((await context.Pages.FindAsync(plan.Id))!.IsArchived).IsTrue();
+    }
+
+    [Test]
+    public async Task A_read_of_the_area_s_pages_that_finishes_after_a_newer_one_is_not_shown()
+    {
+        using var context = new AppTestContext();
+        var home = await context.Areas.CreateAsync("Home");
+        var page = await context.Pages.CreateAsync("");
+        await context.Pages.AddToAreaAsync(page, home.Id);
+        var screen = Render(context, home.Id);
+        var actions = context.Services.GetRequiredService<PageActions>();
+
+        // A read that began before the page was renamed is still going when the rename has been read and shown.
+        var release = context.PageStore.HoldNextListOfAll();
+        await screen.InvokeAsync(actions.OpenPageWasSaved);
+        await context.Pages.RenameAsync(page, "Weekly sync");
+        await screen.InvokeAsync(actions.OpenPageWasSaved);
+        screen.WaitForState(() => Titles(screen).SequenceEqual(["Weekly sync"]));
+
+        await screen.InvokeAsync(release);
+        await Task.Delay(100);
+        await Assert.That(Titles(screen)).IsEquivalentTo(["Weekly sync"]);
     }
 
     private static IRenderedComponent<MainLayout> Render(AppTestContext context, Guid areaId, Guid? pageId = null)

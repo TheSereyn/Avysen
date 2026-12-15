@@ -65,6 +65,9 @@
     private IconButton? _add;
     private Dictionary<Guid, AreaPageNode> _nodes = [];
     private IReadOnlyList<MarginTreeItem> _items = [];
+
+    // Counted as the area's pages are read, so that a read that finishes after a newer one began is known by its number.
+    private int _loads;
     private Guid _loadedFor;
     private int _taskCount;
     private int _hiddenCount;
@@ -99,15 +102,27 @@
         }
     }
 
+    /// <summary>
+    /// Reads the area's pages and open tasks. Reads can overlap, as when pages change twice in quick succession, and finish
+    /// in any order, so only the newest is shown: an older one would put back what was there before the newer change.
+    /// </summary>
     private async Task LoadAsync()
     {
-        var tree = await Pages.GetAreaTreeAsync(Area.Id, includeHidden: true);
+        var load = ++_loads;
+        var areaId = Area.Id;
+        var tree = await Pages.GetAreaTreeAsync(areaId, includeHidden: true);
+        var taskCount = (await Tasks.FindAsync(TaskViews.OpenIn(areaId))).Count;
+        if (load != _loads)
+        {
+            return;
+        }
+
         var nodes = PageService.Flatten(tree).ToList();
         _nodes = nodes.ToDictionary(node => node.Page.Id);
         _hiddenCount = nodes.Count(node => !node.IsShown);
         _showHidden &= _hiddenCount > 0;
         _items = [.. nodes.Where(node => _showHidden || node.IsShown).Select(Describe)];
-        _taskCount = (await Tasks.FindAsync(TaskViews.OpenIn(Area.Id))).Count;
+        _taskCount = taskCount;
         _loaded = true;
     }
 
