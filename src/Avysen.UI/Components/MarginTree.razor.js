@@ -4,6 +4,11 @@
 const treeKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
 
 export function watchKeys(tree) {
+  // The tree can be gone by the time this runs, if the user has moved on.
+  if (!tree?.isConnected) {
+    return;
+  }
+
   tree.addEventListener("keydown", (event) => {
     if (treeKeys.has(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey && event.target.getAttribute("role") === "treeitem") {
       event.preventDefault();
@@ -14,7 +19,7 @@ export function watchKeys(tree) {
 // The ID of the row that has focus, or has something in it that does, such as its menu button. Null when focus is elsewhere.
 export function focusedRow(tree) {
   const row = document.activeElement?.closest('[role="treeitem"]');
-  return row && tree.contains(row) ? row.dataset.id : null;
+  return row && tree?.contains(row) ? row.dataset.id : null;
 }
 
 // A row that is out of view isn't in the page. Rows are all the same height, so scrolling to where it will be makes

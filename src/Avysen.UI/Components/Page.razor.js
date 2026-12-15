@@ -47,6 +47,11 @@ let inerted = [];
 
 export function makeModal(panel) {
   release();
+  // The drawer can be gone by the time this runs, if the user has moved on.
+  if (!panel?.isConnected) {
+    return;
+  }
+
   for (let node = panel; node.parentElement; node = node.parentElement) {
     for (const sibling of node.parentElement.children) {
       if (sibling !== node && !sibling.inert && !sibling.matches(keep)) {

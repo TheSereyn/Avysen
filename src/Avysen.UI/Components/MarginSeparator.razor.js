@@ -53,6 +53,10 @@ export function attach(separator, dotNet, minimum, maximum, width) {
 }
 
 export function show(separator, width) {
+  if (!separator?.isConnected) {
+    return;
+  }
+
   separator.closest(".page")?.style.setProperty(property, `${width / defaultTextSize}rem`);
   separator.setAttribute("aria-valuenow", String(width));
 }
