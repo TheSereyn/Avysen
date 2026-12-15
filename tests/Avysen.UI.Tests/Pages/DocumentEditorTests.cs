@@ -207,6 +207,42 @@ public class DocumentEditorTests
     }
 
     [Test]
+    public async Task An_editor_that_goes_while_its_script_is_loading_mounts_nothing()
+    {
+        using var context = new EditorContext(holdImport: true);
+        var told = 0;
+        var editor = context.RenderSaving(parameters => parameters.Add(component => component.OnReady, () => told++)).Instance;
+
+        await context.DisposeComponentsAsync();
+        context.Editor.FinishMounting();
+
+        // Mounting it would hand the island a listener that has been let go of, which ends the circuit.
+        await Task.Delay(100);
+        await Assert.That(context.Editor.Mounted).IsEqualTo(0);
+        await Assert.That(editor.IsReady).IsFalse();
+        await Assert.That(told).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task An_editor_that_goes_while_it_is_mounting_takes_the_island_down_once_it_has()
+    {
+        using var context = new EditorContext(holdMount: true);
+        var editor = context.RenderSaving().Instance;
+
+        await context.DisposeComponentsAsync();
+        context.Editor.FinishMounting();
+
+        for (var waited = 0; context.Editor.Destroyed == 0 && waited < 100; waited++)
+        {
+            await Task.Delay(100);
+        }
+
+        await Assert.That(context.Editor.Destroyed).IsEqualTo(1);
+        await Assert.That(context.Editor.Mounted).IsEqualTo(1);
+        await Assert.That(editor.IsReady).IsFalse();
+    }
+
+    [Test]
     public async Task The_cursor_is_given_only_to_a_ready_editor_and_the_page_is_told_when_it_is()
     {
         using var context = new EditorContext(holdMount: true);
@@ -246,13 +282,17 @@ public class DocumentEditorTests
     {
         public const string Document = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Seeds"}]}]}""";
 
-        public EditorContext(bool holdMount = false)
+        public EditorContext(bool holdMount = false, bool holdImport = false)
         {
             Services.AddSingleton<TimeProvider>(Time);
             Editor = new TestEditor(JSInterop);
             if (holdMount)
             {
                 Services.AddSingleton(Editor.HoldingMount(JSInterop.JSRuntime));
+            }
+            else if (holdImport)
+            {
+                Services.AddSingleton(Editor.HoldingImport(JSInterop.JSRuntime));
             }
 
             Editor.Contains(Document);

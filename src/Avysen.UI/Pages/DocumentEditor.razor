@@ -355,7 +355,16 @@
             _listener = Save is null && FindLinkTargets is null && CreateTask is null && AttachFile is null ? null : DotNetObjectReference.Create(this);
             _shownAreaIds = PageAreaIds;
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Avysen.UI/editor/editor.js"]}");
-            _editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new
+
+            // The editor can go while it is being set up, such as when a template replaces an empty page. What has been
+            // set up goes with it, and nothing is given what it has let go of.
+            if (_disposed)
+            {
+                await _module.DisposeAsync();
+                return;
+            }
+
+            var editor = await _module.InvokeAsync<IJSObjectReference>("mount", _element, new
             {
                 content = Content,
                 embeds = Embeds,
@@ -367,6 +376,14 @@
                 tasks = CreateTask is not null,
                 maxFileSize = AttachFile is null ? (long?)null : AttachmentService.MaxSize,
             });
+            if (_disposed)
+            {
+                await editor.InvokeVoidAsync("destroy");
+                await editor.DisposeAsync();
+                return;
+            }
+
+            _editor = editor;
         }
         catch (JSDisconnectedException)
         {

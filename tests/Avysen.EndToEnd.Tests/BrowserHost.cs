@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Avysen.Host;
+using Avysen.Host.Backups;
 using Avysen.UI.Layout;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Server;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
 
@@ -76,6 +78,11 @@ internal sealed class BrowserHost : IAsyncDisposable
                 builder.Logging.AddFilter<CapturedLogs>(null, LogLevel.Trace);
                 builder.Services.AddSingleton(new RouteAssemblies([typeof(BrowserHost).Assembly]));
                 builder.Services.AddScoped<TestPages.MountedEmbeds>();
+
+                // No workflow here is about backups, and a new data folder's daily backup is due at once: every host would
+                // write and check one as its test runs, and could still be writing it when the test removes the folder.
+                // The Host tests cover backups.
+                builder.Services.Remove(builder.Services.Single(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(BackupScheduler)));
                 builder.Services.Configure<CircuitOptions>(options =>
                     options.RootComponents.RegisterForJavaScript<TestPages.TestTaskEmbed>(TestPages.TestTaskEmbed.Identifier));
             });

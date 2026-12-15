@@ -18,6 +18,12 @@ internal sealed class MemoryPageStore : IPageStore
     /// <summary>Makes the next content save fail as a database error would.</summary>
     public Exception? FailNextContentSave { get; set; }
 
+    /// <summary>
+    /// When set, a page update waits for it, as a slow database would, holding the revision it was given as the update
+    /// sent to the database does.
+    /// </summary>
+    public Task? HoldPageUpdates { get; set; }
+
     /// <summary>When set, an Area entries save waits for it first, as a slow database would.</summary>
     public Task? HoldAreaEntrySaves { get; set; }
 
@@ -58,20 +64,24 @@ internal sealed class MemoryPageStore : IPageStore
         return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(IReadOnlyCollection<LibraryPage> pages, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(IReadOnlyCollection<LibraryPage> pages, CancellationToken cancellationToken = default)
     {
-        if (pages.FirstOrDefault(page => !_pages.TryGetValue(page.Id, out var stored) || stored.Revision != page.Revision) is { } stale)
+        var expected = pages.Select(page => (Page: page, page.Revision)).ToList();
+        if (HoldPageUpdates is { } hold)
+        {
+            await hold;
+        }
+
+        if (expected.FirstOrDefault(sent => !_pages.TryGetValue(sent.Page.Id, out var stored) || stored.Revision != sent.Revision) is { Page: { } stale })
         {
             throw new RecordConflictException(nameof(LibraryPage), stale.Id);
         }
 
-        foreach (var page in pages)
+        foreach (var (page, revision) in expected)
         {
-            page.Revision++;
+            page.Revision = revision + 1;
             _pages[page.Id] = Copy(page);
         }
-
-        return Task.CompletedTask;
     }
 
     public async Task<PageContent?> FindContentAsync(Guid pageId, CancellationToken cancellationToken = default)
