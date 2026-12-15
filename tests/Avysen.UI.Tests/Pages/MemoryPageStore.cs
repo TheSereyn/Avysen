@@ -9,6 +9,7 @@ internal sealed class MemoryPageStore : IPageStore
     private readonly Dictionary<Guid, LibraryPage> _pages = [];
     private readonly Dictionary<Guid, PageContent> _contents = [];
     private readonly List<RecordLink> _links = [];
+    private readonly Queue<TaskCompletionSource> _heldLists = new();
     private readonly Dictionary<Guid, AreaPageEntry> _entries = [];
     private readonly Dictionary<Guid, DateTimeOffset> _contentEdited = [];
     private readonly Dictionary<Guid, TaskCompletionSource> _heldReads = [];
@@ -43,8 +44,27 @@ internal sealed class MemoryPageStore : IPageStore
         return Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Where(page => !page.IsArchived && page.DeletedAt is null).Select(Copy).ToList());
     }
 
-    public Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<LibraryPage>>(_pages.Values.Select(Copy).ToList());
+    public async Task<IReadOnlyList<LibraryPage>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<LibraryPage> all = _pages.Values.Select(Copy).ToList();
+        if (_heldLists.TryDequeue(out var held))
+        {
+            await held.Task;
+        }
+
+        return all;
+    }
+
+    /// <summary>
+    /// Holds the next read of every page until the returned action is called, as a slow database would. It gives the pages
+    /// as they were when it was asked for, as a read that began before a change does.
+    /// </summary>
+    public Action HoldNextListOfAll()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldLists.Enqueue(held);
+        return held.SetResult;
+    }
 
     public Task<LibraryPage?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_pages.TryGetValue(id, out var page) ? Copy(page) : null);
