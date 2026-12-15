@@ -63,6 +63,34 @@ public class AreaMarginTests
     }
 
     [Test]
+    public async Task Moving_to_an_Area_before_the_Pages_tree_s_script_has_loaded_leaves_the_window_working()
+    {
+        await using var host = await BrowserHost.StartAsync();
+        var home = await host.Services.GetRequiredService<AreaService>().CreateAsync("Home");
+        await host.Services.GetRequiredService<PageService>().CreateAsync("Garden");
+
+        // The tree's script arrives only once the Pages tree has gone, so it is asked to watch a tree that isn't there.
+        var held = new TaskCompletionSource();
+        await host.Context.RouteAsync("**/MarginTree.*", async route =>
+        {
+            await held.Task;
+            await route.ContinueAsync();
+        });
+        await host.OpenAsync("/pages");
+        await host.Page.Locator(".sidebar").GetByRole(AriaRole.Link, new() { Name = "Home", Exact = true }).ClickAsync();
+        await Assertions.Expect(host.Page).ToHaveURLAsync(new Regex($"/areas/{home.Id}$"));
+        await Assertions.Expect(host.Page.GetByRole(AriaRole.Tree, new() { Name = "Pages", Exact = true })).ToHaveCountAsync(0);
+        held.SetResult();
+
+        var separator = host.Page.GetByRole(AriaRole.Separator);
+        var before = int.Parse((await separator.GetAttributeAsync("aria-valuenow"))!, System.Globalization.CultureInfo.InvariantCulture);
+        await separator.FocusAsync();
+        await host.Page.Keyboard.PressAsync("ArrowRight");
+        await Assertions.Expect(separator).ToHaveAttributeAsync("aria-valuenow", (before + 16).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await Assert.That(host.Logs.Entries.Where(entry => entry.Contains("Unhandled exception", StringComparison.Ordinal))).IsEmpty();
+    }
+
+    [Test]
     public async Task Moving_between_Pages_and_an_Area_shows_and_saves_each_ones_own_margin_width()
     {
         await using var host = await BrowserHost.StartAsync();

@@ -7,6 +7,11 @@ const watchers = new WeakMap();
 export function watch(container, rowSelector, targetSelector, fallbackSelector) {
   unwatch(container);
 
+  // The list can be gone by the time this runs, if the user has moved on.
+  if (!container?.isConnected) {
+    return;
+  }
+
   // The rows as they were when focus was last in the list, in the order they are on the page, and which had it.
   let rows = [];
   let focused = -1;
