@@ -234,6 +234,9 @@
     private ContentAction _contentAction;
     private bool _disposed;
 
+    // The newest change to the open page, which the next waits for.
+    private Task _pageWrites = Task.CompletedTask;
+
     // Counted as pages are opened and read, so that a read that finishes after a newer one began is known by its number.
     private int _openings;
     private int _shows;
@@ -593,8 +596,11 @@
         }
     }
 
-    private Task RenameAsync() =>
-        _node is not null && _title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, _title));
+    private Task RenameAsync()
+    {
+        var title = _title;
+        return _node is not null && title.Trim() == _node.Page.Title ? Task.CompletedTask : RunAsync(page => Pages.RenameAsync(page, title));
+    }
 
     private Task<IReadOnlyList<LinkTarget>> FindLinkTargetsAsync(string query) => Pages.FindLinkTargetsAsync(query, Id);
 
@@ -655,7 +661,33 @@
             _ => PageWidth.Readable,
         }));
 
+    /// <summary>
+    /// Changes the open page, once the changes before it are done. Two at once, such as the rename saved as the title is
+    /// left and the choice clicked that left it, would both write the revision they read, and the second would be refused.
+    /// </summary>
     private async Task RunAsync(Func<LibraryPage, Task> action)
+    {
+        var pageId = _node?.Page.Id;
+        var before = _pageWrites;
+        var done = new TaskCompletionSource();
+        _pageWrites = done.Task;
+        try
+        {
+            await before;
+
+            // A change waiting for one before it is dropped if another page has been opened meanwhile.
+            if (_node?.Page.Id == pageId)
+            {
+                await RunNowAsync(action);
+            }
+        }
+        finally
+        {
+            done.SetResult();
+        }
+    }
+
+    private async Task RunNowAsync(Func<LibraryPage, Task> action)
     {
         if (_node is null)
         {

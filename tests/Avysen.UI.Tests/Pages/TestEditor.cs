@@ -25,7 +25,13 @@ internal sealed class TestEditor
     /// The runtime to give the page so the call that mounts the island is not answered until <see cref="FinishMounting"/>,
     /// as when its answer is still on its way to .NET while the island is already there to type in.
     /// </summary>
-    public IJSRuntime HoldingMount(IJSRuntime runtime) => new HeldRuntime(runtime, _mounting.Task);
+    public IJSRuntime HoldingMount(IJSRuntime runtime) => new HeldRuntime(runtime, _mounting.Task, holdImport: false);
+
+    /// <summary>
+    /// The runtime to give the page so the island's script is not loaded until <see cref="FinishMounting"/>, as when it is
+    /// still on its way.
+    /// </summary>
+    public IJSRuntime HoldingImport(IJSRuntime runtime) => new HeldRuntime(runtime, _mounting.Task, holdImport: true);
 
     /// <summary>Answers the held call that mounts the island.</summary>
     public void FinishMounting() => _mounting.SetResult();
@@ -43,21 +49,27 @@ internal sealed class TestEditor
     /// <summary>The times the page put the cursor in the editor.</summary>
     public int Focuses => _handle.Invocations.Count(invocation => invocation.Identifier == "focus");
 
+    /// <summary>The times the island was mounted, and taken down.</summary>
+    public int Mounted => Mounts.Invocations["mount"].Count;
+
+    public int Destroyed => _handle.Invocations["destroy"].Count;
+
     /// <summary>The times the page asked the editor for its document.</summary>
     public int Reads => _handle.Invocations["getContentBytes"].Count;
 
-    private sealed class HeldRuntime(IJSRuntime inner, Task gate) : IJSRuntime
+    private sealed class HeldRuntime(IJSRuntime inner, Task gate, bool holdImport) : IJSRuntime
     {
-        public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
-        {
-            var result = await inner.InvokeAsync<TValue>(identifier, args);
-            return result is IJSObjectReference module ? (TValue)(object)new HeldModule(module, gate) : result;
-        }
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
 
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
+            if (holdImport && identifier == "import")
+            {
+                await gate;
+            }
+
             var result = await inner.InvokeAsync<TValue>(identifier, cancellationToken, args);
-            return result is IJSObjectReference module ? (TValue)(object)new HeldModule(module, gate) : result;
+            return result is IJSObjectReference module ? (TValue)(object)new HeldModule(module, holdImport ? Task.CompletedTask : gate) : result;
         }
     }
 

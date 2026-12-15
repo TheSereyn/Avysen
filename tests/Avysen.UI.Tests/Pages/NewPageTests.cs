@@ -132,6 +132,28 @@ public class NewPageTests
     }
 
     [Test]
+    public async Task A_template_chosen_while_the_title_left_for_it_is_saving_waits_for_it_and_both_are_kept()
+    {
+        using var context = new AppTestContext();
+        var page = await context.Pages.CreateAsync("");
+        var screen = context.Render<PageView>(parameters => parameters.Add(p => p.Id, page.Id));
+        var renaming = new TaskCompletionSource();
+        context.PageStore.HoldPageUpdates = renaming.Task;
+
+        // Clicking a template is what leaves the title, so its rename is still being saved when the template is chosen.
+        screen.Find("#page-title").Change("Weekly sync");
+        screen.FindAll(".template-choices button").Single(button => button.QuerySelector(".name")!.TextContent == "Meeting").Click();
+        context.PageStore.HoldPageUpdates = null;
+        renaming.SetResult();
+
+        screen.WaitForState(() => screen.FindAll(".template-choices").Count == 0);
+        var stored = (await context.Pages.FindAsync(page.Id))!;
+        await Assert.That((stored.Title, stored.DocumentType)).IsEqualTo(("Weekly sync", DocumentType.Meeting));
+        await Assert.That((await context.Pages.GetContentAsync(page)).Json).IsEqualTo(DocumentSchema.Write(DocumentTemplates.For(DocumentType.Meeting)!));
+        await Assert.That(screen.FindAll("[role=alert]")).IsEmpty();
+    }
+
+    [Test]
     public async Task A_template_chosen_for_a_page_changed_elsewhere_says_so_and_changes_nothing()
     {
         using var context = new AppTestContext();
